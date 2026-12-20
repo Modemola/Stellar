@@ -14,3 +14,6 @@
 .rrow{cursor:pointer}
 pre{margin:0;overflow:auto;background:#0f1115;color:#e6e6e6;border-radius:16px;padding:16px;font-size:13px;line-height:1.5}
 @media(max-width:760px){.pstage{grid-template-columns:minmax(0,1fr)}}
+.g5 .verdict.on{animation:enter .35s cubic-bezier(.2,.9,.25,1) both}
+.g5 .verdict b.big{letter-spacing:-.02em}
+.g5 .pcard h2{letter-spacing:-.02em}

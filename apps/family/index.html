@@ -1,35 +1,43 @@
 <!DOCTYPE html>
-<html lang="en" class="g3 g4">
+<html lang="en" class="g3 g4 g5">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pause: the scam firewall for Stellar</title>
 <meta name="description" content="A payment pauses only when the network says the recipient is risky. Live on Stellar testnet.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=optional" rel="stylesheet">
+<meta name="theme-color" content="#efece6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23141414'/%3E%3Crect x='10' y='8' width='4' height='16' rx='2' fill='%237cc7ff'/%3E%3Crect x='18' y='8' width='4' height='16' rx='2' fill='%237cc7ff'/%3E%3C/svg%3E">
+<link rel="preload" href="./src/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./src/base.css">
 <link rel="stylesheet" href="./src/app.css">
+<link rel="stylesheet" href="./src/v5.css">
 </head>
 <body>
+<div class="world">
+<div class="net" id="net" aria-hidden="true"></div>
 <header class="top">
-  <h1>Pause: the scam firewall for Stellar</h1>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span><span class="wm">Pause</span></div>
+  <h1>The scam firewall for Stellar</h1>
   <p>A payment pauses only when the network says the recipient is risky. Ada can undo it, her daughter Tolu can block it, and every real block warns every wallet on Stellar.</p>
-  <div class="live"><i></i>Live on Stellar testnet: every button here is a real transaction</div>
+  <div class="live"><i></i>Live on Stellar testnet<span class="long">: every button here is a real transaction</span></div>
   <div class="bar">
-    <button id="reset">Start over with new accounts</button>
+    <button id="reset">Start over<span class="long"> with new accounts</span></button>
     <a class="btn" id="partner-link" href="./partner.html" target="_blank" rel="noopener">What another wallet sees ↗</a>
   </div>
-  <div class="tabs" role="group" aria-label="Choose phone">
-    <button id="tab-o" aria-pressed="true">Ada's phone</button>
-    <button id="tab-g" aria-pressed="false">Tolu's phone<span class="dot" id="gdot"></span></button>
-  </div>
 </header>
+
+<div class="tabs" role="group" aria-label="Choose phone" data-tab="o">
+  <button id="tab-o" aria-pressed="true">Ada's phone</button>
+  <button id="tab-g" aria-pressed="false">Tolu's phone<span class="dot" id="gdot"></span></button>
+</div>
 
 <main class="stage">
   <section class="phone" id="po" aria-label="Ada's phone">
     <div class="toast" id="otoast" role="status"></div>
     <div class="setup" id="setup">
+      <div class="prog" aria-hidden="true"><i id="prog"></i></div>
+      <span class="mark big" aria-hidden="true"><i></i><i></i></span>
       <h2>Setting up Ada's account</h2>
       <p>Your browser is making two throwaway test accounts, Ada and her daughter Tolu, and opening Ada's Pause vault on Stellar testnet.</p>
       <ol class="steps" id="steps"></ol>
@@ -38,9 +46,11 @@
       <div class="why">No sign-up, no wallet, no secrets: the keys live only in this browser.</div>
     </div>
     <div class="call" id="call" hidden>
+      <div class="ctop"><span>Unknown caller ID</span></div>
       <div class="cav" aria-hidden="true"><i></i><i></i>B</div>
       <div class="cname">Bank Security Team</div>
       <div class="cnum" id="cnum">Incoming call · +1 555 0199</div>
+      <div class="wave" id="cwave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="caps" id="caps" aria-live="polite"></div>
       <div class="cacts" id="cacts"></div>
     </div>
@@ -64,6 +74,8 @@
     <div class="radar" id="radar"><h3>Scam radar</h3><p>Accounts that Pause families blocked in the last 30 days, read live from the shared firewall contract. Every wallet that checks it is warned.</p><div id="rrows"></div></div>
   </section>
 </main>
+<div class="legend" aria-hidden="true"><i></i>Wallets that can check the Pause firewall (illustration)</div>
+</div>
 <p class="note" id="note">Real Stellar testnet. Clocks are shortened so the story fits in minutes: a risky payment waits 2 or 10 minutes instead of 1 or 24 hours. Test dollars only. <a href="https://github.com/modemola/stellar">Source and contract IDs</a>.</p>
 <div class="coin" id="coin"></div>
 <script type="module" src="./src/app.js"></script>

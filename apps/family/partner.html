@@ -1,18 +1,19 @@
 <!DOCTYPE html>
-<html lang="en" class="g3 g4">
+<html lang="en" class="g3 g4 g5">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pause firewall: what another wallet sees</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=optional" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23141414'/%3E%3Crect x='10' y='8' width='4' height='16' rx='2' fill='%237cc7ff'/%3E%3Crect x='18' y='8' width='4' height='16' rx='2' fill='%237cc7ff'/%3E%3C/svg%3E">
+<link rel="preload" href="./src/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./src/base.css">
 <link rel="stylesheet" href="./src/app.css">
+<link rel="stylesheet" href="./src/v5.css">
 <link rel="stylesheet" href="./src/partner.css">
 </head>
 <body>
 <header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span><span class="wm">Pause</span></div>
   <h1>What another wallet sees</h1>
   <p>This page plays a different wallet, one that never saw Ada or Tolu. Before it sends a payment, it asks the shared Pause firewall contract on Stellar testnet about the recipient.</p>
   <div class="live"><i></i>Live read from the firewall contract</div>

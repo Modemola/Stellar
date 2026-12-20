@@ -11,7 +11,7 @@ const shots = process.env.SHOTS || "";
 (async () => {
   const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "localhost,127.0.0.1" } : undefined;
   const browser = await chromium.launch({ proxy });
-  const page = await (await browser.newContext({ viewport: { width: W, height: H } })).newPage();
+  const page = await (await browser.newContext({ viewport: { width: W, height: H }, colorScheme: process.env.SCHEME || "light" })).newPage();
   const errors = [];
   const perf = !!process.env.PERF;
   if (perf) {
@@ -76,6 +76,7 @@ const shots = process.env.SHOTS || "";
   await click("#call-answer");
   await page.waitForSelector("#call-end", { state: "visible", timeout: 20000 });
   await page.waitForFunction(() => getComputedStyle(document.getElementById("call-end")).visibility === "visible", null, { timeout: 20000 });
+  await shot("2talk");
   await click("#call-end");
   mark("hung up; scam payee prefilled");
   await page.waitForFunction(() => /waits/.test(document.getElementById("btn-send").textContent), null, { timeout: 20000 });

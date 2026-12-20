@@ -5,6 +5,7 @@
 import {
   Chain, CONTRACTS, PAYEES, PARAMS, ContractError, acctUrl, dollars, loadSession, newSession, saveSession, sleep, txUrl,
 } from "./chain.js";
+import { createNet } from "./net.js";
 
 const $ = (id) => document.getElementById(id);
 const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -43,12 +44,15 @@ const STEPS = [
   ["accept", "Tolu accepts"],
 ];
 
+const took = {}; // step -> seconds, for steps run in this visit
 function renderSteps(state, err) {
   $("steps").innerHTML = STEPS.map(([k, label]) => {
     const st = state[k] || "wait";
     const hash = session.log.find((e) => e.k === k)?.hash;
-    return `<li class="${st}"><span class="ic"></span><span>${esc(label)}</span>${hash ? txLink(hash) : ""}</li>`;
+    return `<li class="${st}"><span class="ic"></span><span>${esc(label)}</span><span class="dur">${st === "ok" && took[k] ? took[k].toFixed(1) + " s" : ""}</span>${hash ? txLink(hash) : ""}</li>`;
   }).join("");
+  const n = STEPS.filter(([k]) => state[k] === "ok").length;
+  $("prog").style.transform = `scaleX(${(n + (Object.values(state).includes("run") ? 0.35 : 0)) / STEPS.length})`;
   $("setup-err").hidden = !err;
   $("setup-err").textContent = err || "";
   $("setup-retry").hidden = !err;
@@ -61,7 +65,9 @@ async function setup() {
   const step = async (k, fn) => {
     if (done.has(k)) return;
     state[k] = "run"; renderSteps(state);
+    const t0 = performance.now();
     const r = await fn();
+    took[k] = (performance.now() - t0) / 1000;
     if (r?.hash) session.log.push({ k, hash: r.hash, at: Date.now() });
     done.add(k); session.done = [...done]; saveSession(session);
     state[k] = "ok"; renderSteps(state);
@@ -76,7 +82,7 @@ async function setup() {
     const accepting = step("accept", () => chain.accept());
     if (session.stage === "new") { session.stage = "medicine"; saveSession(session); }
     await refresh();
-    $("setup").hidden = true;
+    await closeSetup();
     stage();
     $("gname").textContent = "Tolu is accepting…";
     await accepting;
@@ -85,6 +91,14 @@ async function setup() {
     for (const k in state) if (state[k] === "run") state[k] = "err";
     renderSteps(state, friendly(e));
   }
+}
+
+async function closeSetup() {
+  const el = $("setup");
+  el.classList.add("ok");
+  if (motion) await el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-12px)" }], { duration: 320, easing: "ease-in" }).finished;
+  el.hidden = true;
+  net.rebuild();
 }
 
 function friendly(e) {
@@ -96,10 +110,11 @@ function friendly(e) {
 }
 
 // ----------------------------------------------------------- story stages
+const stepOf = (n, label) => `<span class="kick">Step ${n} of 3 · ${label}</span><span class="pips" aria-hidden="true">${[1, 2, 3].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>`;
 const TASKS = {
-  medicine: `<b>Ada needs her blood-pressure pills.</b>Pay Lagos Pharmacy $30. An everyday payment goes straight through.`,
-  missed: `<b>Missed call: Bank Security Team</b><button id="call-back">Call back</button>`,
-  scam: `<b>The caller is pushing Ada to send $900 to a "safe account".</b>Press Send and see what the network says.`,
+  medicine: `${stepOf(1, "An everyday payment")}<b>Ada needs her blood-pressure pills.</b>Pay Lagos Pharmacy $30. The network knows them, so it goes straight through.<span class="hint">Tap Lagos Pharmacy, then $30 ↓</span>`,
+  missed: `${stepOf(2, "The call")}<b>Missed call: Bank Security Team</b>Scammers call back until someone answers.<button id="call-back">Call back</button>`,
+  scam: `${stepOf(3, "The scam")}<b>The caller is pushing Ada to send $900 to a "safe account".</b>Press Send and see what the network says.<span class="hint">Send is ready below ↓</span>`,
 };
 function stage() {
   const t = $("task"), html = TASKS[session.stage] || "";
@@ -120,23 +135,25 @@ const LINES = [
   "Do it now, while I'm on the line. And don't tell your family. It will only worry them.",
 ];
 const CALLGAP = 1600;
-let callT = [];
+const PHONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.37 2.3.57 3.6.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>';
+let callT = [], callTick = 0;
 function callState(st) {
-  callT.forEach(clearTimeout); callT = [];
+  callT.forEach(clearTimeout); callT = []; clearInterval(callTick);
   const c = $("call"), acts = $("cacts"), caps = $("caps");
+  c.classList.toggle("ringing", st === "ring"); c.classList.toggle("talking", st === "talk");
   if (st === "off") { c.hidden = true; return; }
   c.hidden = false;
   if (st === "ring") {
     caps.innerHTML = ""; $("cnum").textContent = "Incoming call · +1 555 0199";
-    acts.innerHTML = `<button class="c-no" id="call-decline">Decline</button><button class="c-ok" id="call-answer">Answer</button>`;
+    acts.innerHTML = `<button class="c-no" id="call-decline" aria-label="Decline">${PHONE}<span>Decline</span></button><button class="c-ok" id="call-answer" aria-label="Answer">${PHONE}<span>Answer</span></button>`;
   } else if (st === "talk") {
-    $("cnum").textContent = "On call · 00:00";
-    acts.innerHTML = `<button class="c-no" id="call-end" style="visibility:hidden">Hang up</button>`;
-    caps.innerHTML = LINES.map((l) => `<p>${esc(l)}</p>`).join("");
     const t0 = Date.now();
+    const clock = () => { const s = Math.floor((Date.now() - t0) / 1000); $("cnum").textContent = `On call · ${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
+    clock(); callTick = setInterval(clock, 1000);
+    acts.innerHTML = `<button class="c-no" id="call-end" aria-label="Hang up" style="visibility:hidden">${PHONE}<span>Hang up</span></button>`;
+    caps.innerHTML = LINES.map((l) => `<p>${esc(l)}</p>`).join("");
     LINES.forEach((l, i) => callT.push(setTimeout(() => {
       caps.children[i].classList.add("on");
-      $("cnum").textContent = `On call · 00:${String(Math.floor((Date.now() - t0) / 1000)).padStart(2, "0")}`;
       if (i === LINES.length - 1) $("call-end").style.visibility = "visible";
     }, 300 + i * CALLGAP)));
   }
@@ -172,14 +189,25 @@ function renderWarn() {
     w.classList.add("on");
   } else w.classList.remove("on");
   b.disabled = !(p && S.amt) || S.busy || !S.acctReady || S.amt > S.bal;
-  b.textContent = S.busy ? "Checking with the network…" : !p ? "Choose who to pay" : !S.amt ? "Choose an amount" :
+  const risky = !S.busy && p && S.amt && v && v.level > 0 && S.amt <= S.bal;
+  const html = S.busy ? "Checking with the network…" : !p ? "Choose who to pay" : !S.amt ? "Choose an amount" :
     S.amt > S.bal ? "Not enough in the vault" : !v ? `Send ${money(S.amt)}` :
-    v.level === 0 ? `Send ${money(S.amt)} now` : v.level === 1 ? `Send ${money(S.amt)}: waits ${mins(PARAMS.hold_short)}` :
-    `Send ${money(S.amt)}: waits ${mins(PARAMS.hold_long)}, Tolu is told`;
+    v.level === 0 ? `Send ${money(S.amt)} now` : v.level === 1 ? `Send ${money(S.amt)}<small>It waits ${mins(PARAMS.hold_short)} first</small>` :
+    `Send ${money(S.amt)}<small>It waits ${mins(PARAMS.hold_long)} · Tolu is told</small>`;
+  if (b._h !== html) { b.innerHTML = html; b._h = html; }
+  b.classList.toggle("risky", !!risky);
 }
 
 const C = 2 * Math.PI * 28;
 const SHIELD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"/></svg>';
+const CHECK = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const BACK = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
+// The two strongest reasons, strongest first (the card has a fixed size).
+const reasons = (h) => [
+  h.flags > 0 ? [`${h.flags} ${h.flags === 1 ? "family" : "families"} blocked`, 1] : null,
+  h.unusual ? ["Unusual amount", 0] : null,
+  h.new_to_network ? ["New to the network", 0] : null,
+].filter(Boolean).slice(0, 2);
 const RECEIPT = {
   undone: "Undone. The money is back in Ada's vault.",
   blocked: "Stopped by Tolu. The money is back in Ada's vault.",
@@ -201,16 +229,23 @@ function renderHolds() {
   $("holds").innerHTML = (calm ? `<div class="calmcard"><b>Ada is protected by Pause</b>Everyday payments go straight through. A payment the network says is risky waits, and Tolu is told.</div>` : "") + live.map((h) => {
     const total = Number(h.release_at - h.created_at) || 1;
     const acting = S.acting.has(String(h.id));
-    return `<div class="hold" id="hold-${h.id}"><span class="halo"></span>
-      <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="28"/>
+    const why = reasons(h);
+    return `<div class="hold lv${h.level}" id="hold-${h.id}"><span class="halo"></span>
+      <div class="dial"><svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="28"/>
       <circle class="fg" id="ring-${h.id}" cx="32" cy="32" r="28" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - left(h) / total)}"/></svg>
-      <div><h3>${money(dollars(h.amount))} to ${esc(nameOf(h.to))} is paused</h3><p>Sends in <span id="left-${h.id}">${fmt(left(h))}</span>${h.level === 2 ? ". Tolu has been told." : "."}</p></div>
+      <span class="t" id="left-${h.id}" role="timer" aria-label="Time left">${fmt(left(h))}</span></div>
+      <div class="hd"><span class="kick">${h.level === 2 ? "Paused · danger" : "Paused · caution"}</span><h3>${money(dollars(h.amount))} to ${esc(nameOf(h.to))}</h3><p>${h.level === 2 ? "Tolu has been told." : "Sends when the timer ends."}</p></div>
+      ${why.length ? `<div class="chips">${why.map(([t, bad]) => `<span class="${bad ? "bad" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}
       <div class="acts"><button id="btn-undo" data-h="${h.id}" ${acting || h.pending ? "disabled" : ""}>${acting ? "Undoing…" : "Undo, give it back"}</button></div>
       ${h.pending ? `<span class="pending">Confirming on Stellar…</span>` : txLink(h.hash)}${all.length > 1 ? `<span class="more">+${all.length - 1} more paused</span>` : ""}</div>`;
-  }).join("") + recs.map(([id, r]) => `<div class="hold done" id="hold-${id}">${r.status === "blocked" ? `<span class="stamp on">${SHIELD}Stopped</span>` : ""}
-      <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="28"/></svg>
-      <div><h3>${money(r.amount)} to ${esc(nameOf(r.to))}</h3><p>${r.status === "blocked" || r.status === "undone" ? "Not sent" : "Sent"}</p></div>
-      <div class="msg">${esc(RECEIPT[r.status])}</div>${txLink(r.hash)}</div>`).join("");
+  }).join("") + recs.map(([id, r]) => {
+    const back = !["approved", "released"].includes(r.status);
+    const cls = r.status === "blocked" ? "stopped" : back ? "back" : "sent";
+    return `<div class="hold done ${cls}" id="hold-${id}">${r.status === "blocked" ? `<span class="stamp on">${SHIELD}Stopped</span>` : ""}
+      <div class="dial"><svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="28"/></svg>${back ? BACK : CHECK}</div>
+      <div class="hd"><span class="kick">${back ? "Not sent" : "Sent"}</span><h3>${money(r.amount)} to ${esc(nameOf(r.to))}</h3></div>
+      <div class="msg">${esc(RECEIPT[r.status])}</div>${txLink(r.hash)}</div>`;
+  }).join("");
 }
 function tickHolds() {
   for (const h of S.holds.values()) {
@@ -223,10 +258,15 @@ function tickHolds() {
 }
 
 const feed = { o: [], g: [] };
-function addFeed(which, t, s, k, hash) {
-  feed[which].push({ t, s, k, hash });
-  const row = (e) => `<div><span>${esc(e.t)}</span><span class="status st-${e.k}">${esc(e.s)}${e.hash ? txLink(e.hash, "↗") : ""}</span></div>`;
-  $(which === "o" ? "ofeed" : "gfeed").innerHTML = feed[which].slice(-4).reverse().map(row).join("");
+let feedSeq = 0;
+// `key` ties a row to a pause, so "Paused" becomes "Blocked by Tolu" in place.
+function addFeed(which, t, s, k, hash, key) {
+  const list = feed[which], old = key && list.find((e) => e.key === key);
+  if (old) { list.splice(list.indexOf(old), 1); list.push({ ...old, t, s, k, hash: hash || old.hash, changed: true }); }
+  else list.push({ t, s, k, hash, key, n: ++feedSeq, fresh: true });
+  const row = (e) => `<div class="${e.fresh ? "row-new" : ""}"><span>${esc(e.t)}</span><span class="status st-${e.k}${e.changed ? " bump" : ""}">${esc(e.s)}${e.hash ? txLink(e.hash, "↗") : ""}</span></div>`;
+  $(which === "o" ? "ofeed" : "gfeed").innerHTML = list.slice(-4).reverse().map(row).join("");
+  for (const e of list) { e.fresh = false; e.changed = false; }
 }
 
 function renderSlot() {
@@ -237,11 +277,12 @@ function renderSlot() {
   a._k = key;
   if (h) {
     const acting = S.acting.has(String(h.id));
-    const why = [h.flags > 0 ? `Blocked by ${h.flags} ${h.flags === 1 ? "family" : "families"} on Stellar` : "", h.new_to_network ? "Nobody has paid them through Pause" : "", h.unusual ? "Unusual amount for Mum" : ""].filter(Boolean);
+    const why = reasons(h);
     a.className = "slot alert";
-    a.innerHTML = `<div class="enter"><h3>Mum is paying someone the network doesn't trust</h3><div>${money(dollars(h.amount))} to <b>${esc(nameOf(h.to))}</b>. Paused for <span id="gleft" data-h="${h.id}">${fmt(left(h))}</span>.</div>
-      <div class="calm">${esc(why.join(" · "))}</div>
-      <div class="acts"><button class="block" id="g-block" data-h="${h.id}" ${acting ? "disabled" : ""}>${acting ? "Blocking…" : "Block it"}</button><button id="g-approve" data-h="${h.id}" ${acting ? "disabled" : ""}>Let it through</button></div></div>`;
+    a.innerHTML = `<div class="enter"><div class="ah"><i></i>Alert from Pause</div><h3>Mum is paying someone the network doesn't trust</h3><div>${money(dollars(h.amount))} to <b>${esc(nameOf(h.to))}</b>. Paused for <span id="gleft" data-h="${h.id}">${fmt(left(h))}</span>.</div>
+      ${why.length ? `<div class="chips">${why.map(([t, bad]) => `<span class="${bad ? "bad" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}
+      <div class="acts"><button class="block" id="g-block" data-h="${h.id}" ${acting ? "disabled" : ""}>${acting ? "Blocking…" : SHIELD + "Block it"}</button><button id="g-approve" data-h="${h.id}" ${acting ? "disabled" : ""}>Let it through</button></div></div>`;
+    if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate([60, 40, 60]);
   } else if (S.gdone) {
     const d = S.gdone;
     a.className = "slot alert done";
@@ -249,7 +290,7 @@ function renderSlot() {
     a.innerHTML = `<div class="enter"><h3>${{ blocked: "You stopped it", approved: "You let it through", undone: "Mum undid it herself", released: "Sent after the pause", returned: "Returned to Mum" }[d.status]}</h3>
       <div>${money(d.amount)} to <b>${esc(nameOf(d.to))}</b>${d.status !== "approved" && d.status !== "released" ? " is back in Mum's vault." : " was sent."}</div>
       ${flagged ? `<span class="chip">Now flagged by ${d.flags} ${d.flags === 1 ? "family" : "families"} on Stellar</span>
-        <div class="why">Every wallet that checks the Pause firewall is now warned about this account.</div>
+        <div class="spread"><span class="dots" aria-hidden="true">${Array.from({ length: 8 }, (_, i) => `<i style="--i:${i}"></i>`).join("")}</span><span>Every wallet that checks the Pause firewall is now warned about this account.</span></div>
         <a class="cta" href="./partner.html?addr=${encodeURIComponent(d.to)}" target="_blank" rel="noopener">See what another wallet sees ↗</a>` : ""}
       ${d.status === "blocked" && !flagged ? `<div class="why">This block protected Mum but didn't add a network warning: her account is too new. A family's block counts after ${PARAMS.min_payments} completed payment and ${PARAMS.min_age} seconds of history on testnet (2 payments and 7 days for real), so fake accounts can't smear anyone.</div>` : ""}
       ${txLink(d.hash)}</div>`;
@@ -283,11 +324,12 @@ function ago(t) {
 
 function renderBal(animate) {
   const el = $("bal");
-  if (!animate || !motion) { S.shown = S.bal; el.textContent = money(S.bal); return; }
+  const paint = (n) => { const [w, c] = money(n).split("."); el.innerHTML = `${w}<span class="c">.${c}</span>`; };
+  if (!animate || !motion) { S.shown = S.bal; paint(S.bal); return; }
   const from = S.shown, to = S.bal, t0 = performance.now(), D = 650;
   const step = (t) => {
     const k = Math.min(1, (t - t0) / D), e = 1 - (1 - k) ** 3;
-    S.shown = from + (to - from) * e; el.textContent = money(S.shown);
+    S.shown = from + (to - from) * e; paint(S.shown);
     if (k < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -364,7 +406,7 @@ async function preview() {
   const seq = ++previewSeq;
   try {
     const v = await chain.check(p.address, S.amt, S.typical, BigInt(Math.round(S.bal * 1e7)));
-    if (seq === previewSeq) { S.verdict = v; renderWarn(); }
+    if (seq === previewSeq) { S.verdict = v; renderWarn(); net.ping($("btn-send"), v.level); }
   } catch (e) { console.warn("check", e); }
 }
 
@@ -420,8 +462,8 @@ async function send() {
     }
     // A refresh may already have replaced the card with the chain's copy.
     for (const x of [h, S.holds.get(id)]) if (x) { x.pending = false; x.hash = hash; x.confirmedAt = Date.now(); }
-    addFeed("o", `${money(amt)} to ${p.label}`, "Paused", "undone", hash);
-    addFeed("g", `Alert: ${money(amt)} to ${p.label}`, "Paused", "undone", hash);
+    addFeed("o", `${money(amt)} to ${p.label}`, "Paused", "undone", hash, id);
+    addFeed("g", `Alert: ${money(amt)} to ${p.label}`, "Paused", "undone", hash, id);
     toast("gtoast", `Mum's ${money(amt)} to ${p.label} is paused.`);
     renderHolds(); renderSlot();
   } catch (e) {
@@ -446,7 +488,7 @@ async function act(kind, id) {
       if (r.result === undefined) { const now = await chain.flags(h.to); flags = now > (h.flags ?? 0) ? now : 0; }
     }
     settled(String(id), h, kind, r.hash, flags);
-    if (kind === "blocked") { S.myBlocks.add(h.to); refreshRadar(); }
+    if (kind === "blocked") { S.myBlocks.add(h.to); refreshRadar(); if (flags > 0) net.warn($("galert")); }
   } catch (e) {
     S.acting.delete(String(id));
     if (/Error\(Contract, #6\)/.test(String(e?.message))) {
@@ -481,8 +523,8 @@ function settled(id, h, status, hash, flags = 0) {
   S.receipts.set(id, rec);
   S.gdone = rec;
   const label = { undone: "Undone by Ada", blocked: "Blocked by Tolu", approved: "Let through by Tolu", released: "Sent after the pause", returned: "Returned to Ada" }[status];
-  addFeed("o", `${money(amount)} to ${nameOf(h.to)}`, label, status, hash);
-  addFeed("g", `${money(amount)} to ${nameOf(h.to)}`, { undone: "Mum undid it", blocked: "You blocked it", approved: "You let it through", released: "Sent after the pause", returned: "Returned to Mum" }[status], status, hash);
+  addFeed("o", `${money(amount)} to ${nameOf(h.to)}`, label, status, hash, id);
+  addFeed("g", `${money(amount)} to ${nameOf(h.to)}`, { undone: "Mum undid it", blocked: "You blocked it", approved: "You let it through", released: "Sent after the pause", returned: "Returned to Mum" }[status], status, hash, id);
   const ring = $("hold-" + id)?.querySelector(".ring");
   const from = ring?.getBoundingClientRect();
   if (back) S.bal += amount;
@@ -507,10 +549,15 @@ setInterval(() => {
 
 // ------------------------------------------------------------------ events
 function setTab(t) {
+  const was = S.tab;
   S.tab = t;
   $("tab-o").setAttribute("aria-pressed", t === "o"); $("tab-g").setAttribute("aria-pressed", t === "g");
+  document.querySelector(".tabs").dataset.tab = t;
   const narrow = matchMedia("(max-width:760px)").matches;
   $("po").hidden = narrow && t !== "o"; $("pg").hidden = narrow && t !== "g";
+  if (narrow && motion && was !== t) {
+    $(t === "o" ? "po" : "pg").animate([{ transform: `translateX(${t === "g" ? 28 : -28}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 280, easing: "cubic-bezier(.2,.9,.25,1)" });
+  }
   $("gdot").classList.toggle("on", t === "o" && [...S.holds.values()].some((h) => !h.pending));
 }
 
@@ -542,10 +589,11 @@ setInterval(() => { if (!document.hidden && session.stage !== "new") refresh(); 
 setInterval(() => { if (!document.hidden) refreshRadar(); }, 10000);
 
 // ------------------------------------------------------------------- start
+const net = createNet($("net"), () => [...document.querySelectorAll(".top .brand,.top h1,.top p,.top .live,.top .bar,.phone,.legend")]);
 setTab("o");
 $("partner-link").href = `./partner.html?addr=${encodeURIComponent(SCAM.address)}`;
 renderPayees(); renderSlot(); renderBal(false); refreshRadar();
-window.__pause = { S, session: () => session, chain: () => chain, CONTRACTS };
+window.__pause = { S, session: () => session, chain: () => chain, CONTRACTS, TASKS, render: () => { renderHolds(); renderSlot(); } };
 if (session.stage === "new" || !(session.done || []).includes("accept")) setup();
 else {
   $("setup").hidden = true;
