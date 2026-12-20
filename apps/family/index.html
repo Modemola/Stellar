@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" class="g3 g4">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pause: the scam firewall for Stellar</title>
+<meta name="description" content="A payment pauses only when the network says the recipient is risky. Live on Stellar testnet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./src/base.css">
+<link rel="stylesheet" href="./src/app.css">
+</head>
+<body>
+<header class="top">
+  <h1>Pause: the scam firewall for Stellar</h1>
+  <p>A payment pauses only when the network says the recipient is risky. Ada can undo it, her daughter Tolu can block it, and every real block warns every wallet on Stellar.</p>
+  <div class="live"><i></i>Live on Stellar testnet: every button here is a real transaction</div>
+  <div class="bar">
+    <button id="reset">Start over with new accounts</button>
+    <a class="btn" id="partner-link" href="./partner.html" target="_blank" rel="noopener">What another wallet sees ↗</a>
+  </div>
+  <div class="tabs" role="group" aria-label="Choose phone">
+    <button id="tab-o" aria-pressed="true">Ada's phone</button>
+    <button id="tab-g" aria-pressed="false">Tolu's phone<span class="dot" id="gdot"></span></button>
+  </div>
+</header>
+
+<main class="stage">
+  <section class="phone" id="po" aria-label="Ada's phone">
+    <div class="toast" id="otoast" role="status"></div>
+    <div class="setup" id="setup">
+      <h2>Setting up Ada's account</h2>
+      <p>Your browser is making two throwaway test accounts, Ada and her daughter Tolu, and opening Ada's Pause vault on Stellar testnet.</p>
+      <ol class="steps" id="steps"></ol>
+      <div class="err" id="setup-err" hidden></div>
+      <button id="setup-retry" hidden>Try again</button>
+      <div class="why">No sign-up, no wallet, no secrets: the keys live only in this browser.</div>
+    </div>
+    <div class="call" id="call" hidden>
+      <div class="cav" aria-hidden="true"><i></i><i></i>B</div>
+      <div class="cname">Bank Security Team</div>
+      <div class="cnum" id="cnum">Incoming call · +1 555 0199</div>
+      <div class="caps" id="caps" aria-live="polite"></div>
+      <div class="cacts" id="cacts"></div>
+    </div>
+    <div class="who"><b>Hi, Ada</b><span id="gname">Guardian: Tolu</span></div>
+    <div><div class="lbl">Balance in Pause</div><div class="bal" id="bal">$0.00</div></div>
+    <div class="task" id="task" hidden></div>
+    <div id="holds"></div>
+    <div class="lbl">Send to</div>
+    <div class="pay" id="payees"></div>
+    <div class="row amts" id="amts"></div>
+    <div class="warn" id="warn"></div>
+    <button class="send" id="btn-send" disabled>Choose who to pay</button>
+    <div class="feed" id="ofeed"></div>
+  </section>
+
+  <section class="phone" id="pg" aria-label="Tolu's phone">
+    <div class="toast" id="gtoast" role="status"></div>
+    <div class="who"><b>Protecting Mum</b><span>Tolu, guardian</span></div>
+    <div class="slot" id="galert"></div>
+    <div class="radar" id="radar"><h3>Scam radar</h3><p>Accounts that Pause families blocked in the last 30 days, read live from the shared firewall contract. Every wallet that checks it is warned.</p><div id="rrows"></div></div>
+    <div class="promise"><b>What you can do:</b> stop a payment, or let it through early.<br><b>What you can never do:</b> move or spend Mum's money.</div>
+    <div class="feed" id="gfeed"></div>
+  </section>
+</main>
+<p class="note" id="note">Real Stellar testnet. Clocks are shortened so the story fits in minutes: a risky payment waits 2 or 10 minutes instead of 1 or 24 hours. Test dollars only. <a href="https://github.com/modemola/stellar">Source and contract IDs</a>.</p>
+<div class="coin" id="coin"></div>
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>

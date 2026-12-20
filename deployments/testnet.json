@@ -1,53 +1,53 @@
 {
   "network": "testnet",
   "rpc": "https://soroban-testnet.stellar.org",
-  "deployedAt": "2026-12-20T18:51:40.877Z",
+  "deployedAt": "2026-12-20T19:14:34.190Z",
   "txs": {
-    "token_sac": "3fd3aaefaf711d82bf54754cc36a0def9e0b09b0eebf34ec4bb984c4c87a03e9",
-    "firewall_upload": "775dd533eae70f9d5ad7ef41975e76886f973be5ff94db8f40546b36186a2b74",
-    "firewall_deploy": "e093b9b3e781f960fe7b94deefc2ac007642816dfe156d99f815d8466ae4236d",
-    "vault_upload": "e3761aa34323bec5b9b2a31d2b78edf920e342e14f7ed0862fc4ea7f3366d5dc",
-    "vault_deploy": "e5a22749acdadf678996859cd3a5d42bf56b5a11f243ee514fba09361ad03973",
-    "faucet_upload": "06de0b24b6ce7c2732e645fdcfb784d25a9f219c0584c7d07ae46832e2245469",
-    "faucet_deploy": "6e95daf09c87238d9aae6277629518a86742920216980d567b50508064b5cba7",
-    "firewall_set_vault": "65a6c61752ed8f7c2219f8bcf0fc7a9631d78e6a57d8cb4a19eb9acef4347c6b",
-    "token_set_admin": "1453d5a5c20c7258a34ed0d6487665272f9c609eb2f5755463ecec52ae24925c",
-    "payee_pharmacy": "fd77451ff2e0c1576a605bda728e1dfd055608f888cdd6e9546e8659c83f738f",
-    "payee_scam": "960fe589a9eba02388b0fa0051062315ca99acbf06b929100b5a3562f53d7395",
-    "council_multisig": "9f4350d14671063c21cb1a0233b2600f1a48f19ac193b9cc9ea7561b4c406f31",
-    "firewall_propose_admin": "63800c7f5f0ee45c57386c65667181e5a2f5a28b55202bc7a097b656e24eaedf",
-    "firewall_accept_admin": "518e839335382b5fd33a17b8f439e3dc2c1d575f03dcf98464bb60ca37ebfb0c",
-    "issuer_locked": "5099d32a844c4c6493393d8c70d362f5dcebd30ae8c410713254564d1c26b599"
+    "token_sac": "73f0b801b58b96b023d56e0d19acb9b01db98d6f6515201e826d20828aa558ad",
+    "firewall_upload": "520acd1de1ca188076ea3de9ea6207456177731e20bd23027f0237c596d26108",
+    "firewall_deploy": "34fbf697ebd609e96cbce9a66bcef439c9ef12ae02e66bea1fcac823e5a3dbe3",
+    "vault_upload": "d2b1591f12ff70373fbb80018232f371330698351cc80e2ae6b62e41775ec604",
+    "vault_deploy": "3444c434f32f292d8d0580596c048c8bc42d6add91228d336fc6b4cc51477cc9",
+    "faucet_upload": "90fced039198190e93955942a827629d996695c1a6754e6f2591c5fbe9e02d25",
+    "faucet_deploy": "a352d7792ccbe482d34fc31ff4fc5eb2925e54aeee50564b7c749994ec430609",
+    "firewall_set_vault": "ec9df651ffb28742d6995dec82636e9af12add0507555c24e39d18a2bebeb704",
+    "token_set_admin": "5cb36df6f08959ca26b58ac296b0eeb59a97993f64a36490e4aead9c60b0a78f",
+    "payee_pharmacy": "b4ff3ad199b58ff0a5d0f8e1aa722d439f78fafb3ef3af3a226da15454a4eaf0",
+    "payee_scam": "cc5ef50a183645ab9eb5b1fb186021f5398e378cf0716e608008adcb3e97dbfe",
+    "council_multisig": "3e85ae0546a38bceaf8ed35a3e1396694828f10d9290a475ef83322cce16b062",
+    "firewall_propose_admin": "047f081d417566b96938545f0e47168d18fd24e4f322a87f0df0f3e344e8e243",
+    "firewall_accept_admin": "a8ecaed1e79370d2d141865e9a0b3b89c89b7f9602dfedf2a79a7fd842f38a4e",
+    "issuer_locked": "ffb325cbe97d6d8b14b69060fdbea2a12bcfd1dc4d574ac967a264dcab59055b"
   },
   "contracts": {
-    "firewall": "CAFXB6U5B2J3VKGIINNB2N5A7LZSFP6XL4EAI2RJ6GMXJB56MP3MWXRX",
-    "vault": "CBSYV4U3MSM77DG4MVNYXU7GQ4EIUUTKNRUJN5Z6OEOMUYRVHABNMF2R",
-    "faucet": "CCZ3MVLZKCBC7CSUO2HMX5YCWPMAXN6RUWHYYVOSJVWOETJ2BYFIOIST",
-    "token": "CCQUCLAACF63GKPJHQVYVDOOL5BZRJK5TMXOEUCB7OFOCTOW7MMMC5ES"
+    "firewall": "CBYDLGXX66ZDXRQ5PUPNZFLGBBUR4NSTSGLKNKPCT2N64PRETXLIA5AS",
+    "vault": "CDYPTX3D7RLBVUNHUPIQGXAUZWLE2G75ID4AXP4KMBIIGLBH5J5TS754",
+    "faucet": "CAW4G3RYLJLWHAEXQHY7MJTNPFEON4ZRGOWI5CSJEU4J7UJUFT7ZHZON",
+    "token": "CCK7M2USG4JBIMGCBIVHVGXXDH6T6O7CCKC3XHQWI4BAGEQEI65RUXCV"
   },
   "wasmHashes": {
-    "firewall": "7916a366fbc2cae88d73bb73e7dab6ec321b46c4cb1e482bbae7d833519b2509",
+    "firewall": "43a2efa70f082c11363df18e3b8dc90c61267dd7488b7fe807ca253c67c0685d",
     "vault": "e8cc93a2c4bf9a8bfc21a0e6bfb81d5836b0ec7dc2615b69894c54e22d988863",
     "faucet": "a0e214aa3af971d0c6e51cba553149e48444e5f92e41a5b7c56a95b8332d1c95"
   },
   "token": {
     "code": "USDP",
-    "issuer": "GCFJQCCXMPYWQILHUYIUWZWP26MQLAWLBIIY4DMYG2NL76F6PZBRESIR",
+    "issuer": "GAIEODZBDJYBDGU42VJ5GROKTL3L46PDISJ73F6K2XWQP2URDPE5G4AJ",
     "decimals": 7
   },
   "admin": {
-    "firewall": "GDZ77XHGRFPEMMUOKE4LK7G3NZYKASMHQHAZQJYMIIZPRH6ARTPNLODT",
+    "firewall": "GDRSNND5IXJ5QA2U3BPHWQVN2HMVYSUZP63P5KSGUSVJELDZFRF5MPGN",
     "firewallKind": "2-of-3 multisig account",
     "vault": "none",
     "issuer": "locked (master weight 0)"
   },
   "payees": {
     "pharmacy": {
-      "address": "GDBJELZQLYHFKZFI6OW3FSA4UMVPLXJW7WDZML6RSRBJF5NGT72VP32F",
+      "address": "GAF2RL5BCGWICGQ4Z4IRDKCL3HRCCV6GSRCEBAOCU2CM2K45GGMXWNVU",
       "label": "Lagos Pharmacy"
     },
     "scam": {
-      "address": "GDOACMZVN2JOD32VL65RINEJRU3UB3JY5OGHSCLTO7CHXJGPPI3WZTHS",
+      "address": "GC7LSI2TYDNXG5HDJ4ODLQWWZMFPRV3YKJ4AHZ4DYJ425K7KXFHCJCQI",
       "label": "Bank Security Team"
     }
   },
@@ -57,7 +57,7 @@
       "hold_long": 600,
       "settings_delay": 600,
       "min_payments": 1,
-      "min_age": 30,
+      "min_age": 10,
       "min_stake": 1000000000
     },
     "firewallMinFlagUsd": 50,

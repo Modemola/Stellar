@@ -297,3 +297,14 @@ fn each_family_vouches_once() {
     t.fw.record_success(&t.vault, &r, &id(&t.env));
     assert_eq!(t.fw.recipient(&r).successes, 2);
 }
+
+#[test]
+fn one_flag_never_makes_a_risky_payment_look_safer() {
+    let t = setup();
+    let r = Address::generate(&t.env);
+    block(&t, &r);
+    // New recipient + over half the balance is danger, flag or no flag.
+    let v = t.fw.check(&r, &900, &0, &1_240);
+    assert_eq!(v.flags, 1);
+    assert_eq!(v.level, Level::Danger);
+}
