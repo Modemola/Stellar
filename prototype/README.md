@@ -2,7 +2,9 @@
 
 A one-file, in-browser prototype for *feeling* the product before we build it on-chain. Everything is simulated; no blockchain calls.
 
-**Try:** open `index.html` (or serve the folder: `python3 -m http.server -d prototype 8765`). Press **Play the scam scenario**, or do it by hand: Mum picks *Bank Security Team* → $900 → Send → the payment pauses → on Tolu's phone, **Block it** → the money flies back.
+**Try:** open `index.html` (or serve the folder: `python3 -m http.server -d prototype 8765`). Press **Play the whole story**, or do it by hand: Mum's phone rings ("Bank Security Team") → **Answer** and read the scammer's script → **Hang up** (his "safe account" and $900 are filled in) → Send → the payment pauses → on Tolu's phone, **Block it** → the money flies back and the scam radar counts one more family.
+
+Tolu's phone shows a "Mum is protected" summary and a **scam radar**: accounts other families blocked this week, which updates live when Tolu blocks.
 
 ## Graphics levels (same logic, for fair measurement)
 Add `#g1` … `#g4` to the URL.
@@ -11,7 +13,23 @@ Add `#g1` … `#g4` to the URL.
 - **g3** g2 + motion (notification slide, freeze-in hold card, countdown ring, coin flight, balance roll)
 - **g4** (default) g3 + no-jank fixes + finishing touches (receipt cards instead of disappearing cards, shield stamp, "flagged for N families" chip, backdrop; no device frame on phones)
 
-## Performance
+## Performance (v2: with the scam call, summary and radar)
+
+Scenario now: answer call → captions → hang up → send → block. Medians of 9 runs, 4× slowed CPU.
+
+| Run | Frame p95 (ms) | Worst frame (ms) | Dropped frames | Longest stall (ms) | Tap→screen p50 / worst (ms) | Layout jumps (CLS) |
+|---|---|---|---|---|---|---|
+| desktop g1 | 16.7 | 33.3 | 0.15% | 0 | 24.1 / 29.2 | 0 |
+| **desktop g4** | 16.8 | 33.4 | 0.26% | 0 | 24.9 / 32.5 | **0** |
+| phone g1 | 16.7 | 33.4 | 0.14% | 0 | 23.5 / 26.5 | 0 |
+| **phone g4** | 16.8 | 33.4 | 0.25% | 0 | 23.6 / 39.1 | **0** |
+
+v2 fixes, each measured:
+- The new content first brought back layout jumps on **every** level (0.02–0.08), plain included: call captions pushed earlier lines up as each appeared. Fixed by placing all lines up front, hidden, and revealing them in place → 0.
+- Send started six things in one frame (lists, hold card, guardian alert, balance roll, coin, notifications); g4's worst frame was 50 ms. Spread over three frames → worst frame 33 ms, worst tap 56 → 33 ms (desktop).
+- Remaining gap: g4 misses about one more single frame per ~14 s story than plain (0.25% vs 0.15%). Single 33 ms frames are below what people notice; plain has them too.
+
+## Performance (v1: original scenario)
 `prototype/perf/measure.mjs` runs the scam scenario with Playwright on a **4× slowed CPU** (mid-range phone), desktop 1280×800 and phone 390×844, **7 runs each, medians**:
 
 ```
