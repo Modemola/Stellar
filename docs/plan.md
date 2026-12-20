@@ -1,10 +1,57 @@
-# Pre-mortem and build plan — Pause
+# Plan: Pause, the scam firewall for Stellar
 
-*Dec 20, 2026. Deadline **Dec 29** (DoraHacks countdown is the official clock).*
+*Updated Dec 20, 2026. Deadline **Dec 29** (DoraHacks countdown is the official clock).*
+**Judging (official, /100):** Working product 30 · Innovation 25 · Market fit 25 · Code quality 20. Judges clone, build and run; unconfirmable claims count as not done; video optional.
 
-**Judging (official, /100):** Working product 30 · Innovation 25 · Market fit 25 · Code quality 20. Judges clone, build and run; unconfirmable claims count as not done; video is optional.
+## The product in one line
+**Argent proved a pause and a guardian can protect one wallet. Pause makes every family's block protect every wallet on Stellar.**
 
-## Pre-mortem: "Results are out. We didn't place. Why?"
+A payment pauses only when the **network** says the recipient is risky. Your guardian can stop it, you can undo it, and every real block warns everyone else. Any Stellar wallet or payment company can plug in with one contract call.
+
+## What's new (and what isn't), stated up front
+| Not new (prior art we name) | New (what we claim and prove) |
+|---|---|
+| Per-wallet holds, daily limits, guardians, trusted addresses (Argent 2018–20; Safe Zodiac Delay; Optimism Safer Safes) | **Risk-based pausing from network signals**: the pause triggers on what the network knows about the *recipient*, not on blanket owner rules |
+| Report-button scam lists (Chainabuse, Stellar scam-report sites) | **Hard-to-fake signals**: a flag counts only when a real guardian blocks a real paused payment, weighted by *distinct, established* families, fading over time |
+| Browser-extension warnings | **Enforced on-chain at payment time** by a contract any wallet or payment company can call |
+
+## Architecture
+Two Soroban contracts plus two web apps.
+
+**1. `vault`: holds users' money and enforces the rules** (route decided in `docs/spike.md`)
+- Balances are kept inside the contract per owner (owner = any Stellar address: passkey smart account, normal wallet or demo key).
+- `pay(owner, to, amount)` asks the firewall for a verdict:
+  - **clear** → sent instantly;
+  - **caution** → short hold (1h) + warning, owner can undo;
+  - **danger** → 24h hold, guardian alerted, owner can undo, guardian can block or approve early, auto-release if nobody acts.
+- Trusted payees go instant **unless the firewall flags them** (safety beats convenience).
+- Protected settings (remove guardian, add trusted payee, raise limits) go through the same hold and alert the guardian.
+- Guardians can block or approve. They **can never move funds**; tests prove it.
+
+**2. `firewall`: the shared scam-signal registry**
+- `check(recipient, amount, payer_context) -> Verdict { level, reasons[] }`: a read-only call any wallet can use.
+- Signals:
+  - **flagged by families**: weighted count of verified blocks in the last 30 days;
+  - **new to the network**: recipient never paid successfully through Pause before;
+  - **unusual for you**: amount ≫ your typical payment, or > 50% of your balance (vault supplies this context).
+- `record_block(...)` is accepted **only from a registered vault, for a payment that was actually escrowed** (≥ a minimum amount) and blocked by that owner's guardian. A random caller can't add flags.
+- `record_success(...)` from vaults: completed, unblocked payments slowly build a recipient's good standing.
+
+**3. Family app** (from the prototype): scam call → pause → guardian block → radar ticks up, now **on testnet**, reading the radar from the firewall contract.
+
+**4. Partner console**: a second, separate app playing "a payment company / another wallet". It integrates the firewall in about 10 lines (shown on screen and in README) and sees the *same* flagged account the family just blocked. This proves the network effect live.
+
+## Anti-gaming design (the biggest risk; designed Dec 21, tested Dec 23)
+| Attack | Defence |
+|---|---|
+| Scammer uses a fresh account every time | "New to the network" is itself a signal: fresh recipients get *caution* on large amounts |
+| Rival flags an honest shop with fake families | A flag counts only for a real escrowed payment ≥ minimum, from an **established** owner (account age + completed payments in the vault), weighted per *distinct* family, and decaying over 30 days |
+| Flag storm against a recipient | Flags only ever cause a **pause, never a block**. The worst case for an honest shop is a delay, with the reason shown and a decision still left to humans |
+| Wrongly flagged business | **Verified recipient** status from a registered attester (e.g. a licensed payment company) caps them at *caution*; an appeal clears stale flags |
+| Owner talked into removing protections | Settings changes are themselves paused + guardian alerted |
+| Guardian turns malicious | Guardian can't move money; a block only returns money to the owner; owner can replace a guardian (delayed change) |
+
+## Pre-mortem (still applies)
 
 | # | Why we lost | What we didn't do |
 |---|---|---|
@@ -22,56 +69,37 @@
 | 12 | **It looked like a template.** Small grey text; not something you'd trust with your mum's money. | No design system, no "hero moment", no accessibility for older eyes. |
 | 13 | **It felt niche ("an app for old people").** | Didn't frame it as protection for everyone, with a guardian as an option. |
 
-## The 1000x idea: from a lock to an immune system
-A pause protects one person. A **shared, on-chain scam registry** protects everyone:
-when any guardian **blocks** a payee, that address gets a public warning score. The next Pause user who tries to pay it sees *"3 families blocked this account this week"* before they even send. Every block makes the network smarter.
 
-Because it lives on Stellar's public ledger, it's **an open anti-scam layer any Stellar wallet can query**, a public good for the ecosystem rather than a walled garden. This changes the pitch from "a safer wallet" to "**the scam firewall for Stellar**".
-Abuse control: warnings are weighted by how many *distinct* guardians blocked, decay over time, and only ever *warn*. They never block a payment on their own.
-
-## Fixes ranked by impact per day of work
-*Re-ranked against the official criteria (WP = Working product, In = Innovation, MF = Market fit, CQ = Code quality).*
-
+## Fixes ranked by impact per day (re-ranked for the firewall version)
 | Rank | Fix | Criterion | Impact /10 | Days | Impact/day |
 |---|---|---|---|---|---|
-| 1 | Name + one-line tagline | In, MF | 4 | 0.1 | 40 |
-| 2 | **Judge-proof run path**: fresh clone → 3 commands → works; live link on GitHub Pages; contract IDs + explorer links in README | WP | 10 | 0.5 | 20 |
-| 3 | CI on GitHub (fmt, clippy, contract tests, web build + tests) with a green badge | CQ | 6 | 0.3 | 20 |
-| 4 | Timeboxed spike: passkey smart account vs own vault contract; decide by end of Dec 21 | WP | 8 | 0.5 | 16 |
-| 5 | Smart defaults: trusted payees and small amounts are instant | MF | 7 | 0.5 | 14 |
-| 6 | Security changes (add trusted payee, raise limit, remove guardian) go through the delay + alert | In, CQ | 7 | 0.5 | 14 |
-| 7 | Real-user test with 5 people, documented with consent → market-fit evidence | MF | 7 | 0.5 | 14 |
-| 8 | Market-fit write-up: who pays, why now, evidence ($7.7B), diaspora wedge, wallet SDK model | MF | 6 | 0.5 | 12 |
-| 9 | **Zero-setup demo**: one link, split screen "Grandma \| Daughter", demo accounts funded automatically (no keys in repo) | WP | 10 | 1 | 10 |
-| 10 | Security tests: invariants ("guardian can never move funds", "held funds always return or release") + property tests | CQ | 7 | 0.75 | 9 |
-| 11 | **Shared scam registry** + risk warnings (new account, big share of balance, blocked by others) | In | 9 | 1.5 | 6 |
-| 12 | Design system + hero "pause" animation + large-text accessibility | WP, MF | 7 | 1.5 | 5 |
-| 13 | 2-minute story video (optional per rules; helps judges grasp it fast) | MF | 4 | 0.5 | 8 → done last |
-| 14 | Per-user deposit addresses on one contract via **muxed contract addresses** (Protocol 30) so relatives can fund a Pause account from any wallet | In, MF | 6 | 0.5 | 12 |
-| 15 | Publish to **Stellar Registry** with a reproducible build + "verified source" badge | CQ, WP | 5 | 0.5 | 10 |
-| — | *Cut:* real phone push alerts (judges test on one screen; split view covers it), cash in/out via anchor, AI-agent mode, AI scam coach, multi-language, social recovery, mainnet | | | | |
+| 1 | Name + one-line tagline (above) | In, MF | 4 | 0.1 | 40 |
+| 2 | **Judge-proof run path**: fresh clone → 3 commands → works; live link; contract IDs + explorer links | WP | 10 | 0.5 | 20 |
+| 3 | CI (fmt, clippy, contract tests, web build/tests) + green badge | CQ | 6 | 0.3 | 20 |
+| 4 | Prior-art table + market-fit write-up (UK 50:50 APP refunds, $7.7B elder fraud, payment companies as buyers) | In, MF | 7 | 0.5 | 14 |
+| 5 | Real-user test with 5 people, documented with consent | MF | 7 | 0.5 | 14 |
+| 6 | Protected settings changes paused + alerted | In, CQ | 7 | 0.5 | 14 |
+| 7 | **Firewall contract**: verdicts, verified blocks, weights, decay, verified recipients | In | 10 | 1 | 10 |
+| 8 | **Zero-setup demo** on testnet: one link, Mum + Tolu side by side, auto-funded demo keys | WP | 10 | 1 | 10 |
+| 9 | **Partner console** + "10-line integration" | In, MF | 8 | 1 | 8 |
+| 10 | Anti-gaming tests (each attack in the table is a test) + invariants | CQ, In | 8 | 1 | 8 |
+| 11 | Passkey sign-in (if the Dec 21 test passes) | WP, MF | 6 | 1 | 6 |
+| 12 | Design pass carried over from the prototype (it's already measured and smooth) | WP, MF | 6 | 1 | 6 |
+| 13 | Stellar Registry publish + verified-source badge | CQ | 5 | 0.5 | 10, if time |
+| 14 | 2-minute video (optional) | MF | 4 | 0.5 | last |
+| — | *Cut:* muxed deposit addresses, phone push alerts, cash in/out, AI agent mode, AI coach, multi-language, social recovery, mainnet | | | | |
 
-Framing (13) costs nothing and goes into every piece of writing: *"Protection for everyone; a guardian if you want one."*
-
-## Day-by-day plan (deadline Dec 29)
-
+## Day-by-day (deadline Dec 29)
 | Day | Date | Claude builds | You do |
 |---|---|---|---|
-| 0 | Sun Dec 20 | Plan; enable testnet access; contract design; start spike | Check the countdown's exact deadline time; check you meet the eligibility rules (18+, not in a sanctioned region, crypto legal where you live) |
-| 1 | Mon Dec 21 | **Spike → decision by evening.** Contract core: holds, undo, block/approve, auto-release, trusted payees, instant limits | Line up 5 test users for Dec 26–27 |
-| 2 | Tue Dec 22 | Protected security changes, scam registry, invariant tests, CI; **testnet deploy** | Suggest/approve a name |
-| 3 | Wed Dec 23 | Web app: sign-in, send / undo / hold screens | — |
-| 4 | Thu Dec 24 | Guardian side, split-screen demo, auto-funded demo accounts, **live link up** | Try it on your phone |
-| 5 | Fri Dec 25 | Risk warnings in the send flow (light day) | Christmas |
-| 6 | Sat Dec 26 | Design pass + hero animation; phone/desktop/slow-CPU tests | User tests #1–3 |
-| 7 | Sun Dec 27 | Fix what users found; README, diagram, threat model, market-fit section | User tests #4–5 |
-| 8 | Mon Dec 28 | **Feature freeze.** Judge simulation: fresh clone on a clean machine, follow README exactly. Optional video. PR → you say "merge" | Record voice-over (optional) |
-| 9 | Tue Dec 29 | Buffer only. | **Submit on DoraHacks early in the day** |
+| 1 | Mon Dec 21 | Passkey test (timeboxed ½ day). Write contract interfaces + anti-gaming spec. Start `vault` | Check the deadline time and your eligibility; line up 5 testers for Dec 26–27 |
+| 2 | Tue Dec 22 | `vault` complete: pay / hold / undo / block / approve / auto-release / protected settings; tests | Read the anti-gaming table in plain words; push back on anything that feels off |
+| 3 | Wed Dec 23 | `firewall` complete; anti-gaming tests; CI; **testnet deploy** | — |
+| 4 | Thu Dec 24 | Family app on testnet (prototype design, real contracts, demo keys); **live link** | Try it on your phone |
+| 5 | Fri Dec 25 | Radar from on-chain data; polish (light day) | Christmas |
+| 6 | Sat Dec 26 | Partner console + 10-line integration; performance re-check on slow CPU | User tests #1–3 |
+| 7 | Sun Dec 27 | Passkeys (if the test passed); fixes from user tests; README, diagram, prior-art table, threat model, market fit | User tests #4–5 |
+| 8 | Mon Dec 28 | **Feature freeze.** Judge simulation on a fresh clone. Optional video. PR → you say "merge" | Optional voice-over |
+| 9 | Tue Dec 29 | Buffer only | **Submit on DoraHacks early in the day** |
 
-**Rule:** at the end of each day the app works end to end, even if it's rough. Nothing is half-built overnight.
-
-## Notes from the organisers' inspiration list (Dec 20)
-- Pause isn't on their "already built a lot" list (shielded pools, x402 paywalls, agent registries/marketplaces, ZK KYC gates, proof-of-reserves, game clones).
-- Their closest prompt, "agent wallet with real limits", will be common; we mention an agent mode only as future work.
-- "A sharp, working mild project beats an unfinished moonshot": our scope rule.
-- Folded in: "No seed phrase, no fees" (already core), "One contract, a million deposit addresses" (#14), "Name it and prove it" (#15). All three are checked in the Dec 21 spike.
+**Rule:** at the end of every day the product works end to end, even if rough. Nothing is half-built overnight. If a day slips, cut from the bottom of the ranked list, never the run path, tests or README.
