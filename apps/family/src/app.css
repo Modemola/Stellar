@@ -58,7 +58,7 @@ a{color:inherit}
 .more{font-size:13px;color:var(--mute);grid-column:1/-1}
 /* Tolu's phone: fixed alert area and activity lists; the radar sits last so
    its rows can load without moving anything. */
-#galert{min-height:var(--galert,300px)}
+#galert{min-height:var(--galert,330px)}
 .feed{min-height:124px;justify-content:flex-end}
 #pg .feed{margin-top:0}
 #pg .radar{margin-top:auto}

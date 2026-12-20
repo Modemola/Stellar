@@ -87,6 +87,7 @@ The tests check each of these (`contracts/*/src/test.rs`):
 - **Only real, escrowed, blocked payments create flags.** The block must come from a registered vault, be at least $50, and come from an *established* family: one with payment history, account age, and money kept in its vault. Brand-new accounts can't flag anyone.
 - **One family counts once, and so does one guardian.** A person guarding many sock-puppet families adds one flag, not many. Flags fade after 30 days.
 - **The strongest signal wins.** A flag can never make a risky payment look safer.
+- **Storage is bounded.** The firewall keeps the 32 newest blocks per account and drops older ones, so the count shown tops out at 32. Danger needs only 3.
 - **Flags only ever pause, never block.** A business flagged unfairly can be *verified* by a registered attester, which caps it at a short caution pause.
 - **Good standing is as hard to fake as a flag.** "Known to the network" counts *distinct established* families who paid the recipient.
 - **Guardians can't take money.** Only the owner's signature moves funds. A guardian can't approve a payment to themselves, and blocking only returns money to the owner.
@@ -110,16 +111,20 @@ What is still not solved, and why, is in [`docs/threat-model.md`](docs/threat-mo
 
 ## Performance
 
-Measured with Playwright, CPU throttled 4× to phone speed, through the whole story (`PERF=1 node e2e/story.cjs`):
+Measured with Playwright through the whole story on testnet, CPU throttled 4× to phone speed. Single runs vary a lot (testnet replies land at different moments), so these are medians of several runs, alternating with the previous build to compare fairly (`PERF=1 node e2e/story.cjs`):
 
-| | Phone 390×844 | Desktop 1280×900 |
+| | Phone 390×844 (3 runs) | Desktop 1280×900 (5 runs) |
 |---|---|---|
-| Tap to next paint | 19–34 ms | 20–35 ms |
-| Frames over 33 ms | 0.19% | 0.30% |
-| Layout shift (CLS) | 0.000 | 0.000 |
+| Frames over 33 ms | 0.34% (previous build 0.23%) | 0.54% (previous build 0.47%) |
+| Tap to next paint | mostly 17–40 ms | mostly 18–40 ms |
+| Layout shift (CLS) | 0.000–0.002 | 0.000–0.001 |
 | Long tasks | ~250 ms SDK start-up at page load (before any input) | same |
 
+Both builds show rare taps of ~100 ms when a tap lands while the Stellar SDK is decoding a reply. Each animation was also measured on its own, with no testnet, 5 times each at 4× CPU: the network ping, the warning wave, the pause card and the coin each drop **0 frames**. All motion uses transform and opacity only, and nothing animates while idle.
+
 Each testnet transaction takes 3–6 s to reach a ledger. The app shows Ada's own actions at once and confirms them when the ledger closes. Each confirmed step links to the explorer.
+
+The app has also been run end to end with Playwright's Pixel 7, Galaxy S9+, iPhone SE and iPhone 14 Pro Max profiles (screen size, pixel density, touch taps; Chromium engine, not Safari): `DEVICE="Pixel 7" node e2e/story.cjs`.
 
 ## Repository
 
