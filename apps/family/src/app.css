@@ -1,0 +1,62 @@
+/* Additions for the live testnet app. */
+.live{display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;font-weight:600;padding:6px 12px;border-radius:999px;background:light-dark(#e7f6ef,#13231c);color:var(--good)}
+.live i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 0 currentColor;animation:livepulse 2s infinite}
+@keyframes livepulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 60%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
+a{color:inherit}
+.bar a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:14px;background:light-dark(#f2f0ec,#2a2926);text-decoration:none}
+.tx{font-size:12px;color:var(--mute);text-decoration:none;white-space:nowrap}
+.tx:hover{text-decoration:underline}
+.feed .tx{margin-left:6px}
+
+/* Set-up sheet: covers Mum's phone while her account is made on testnet. */
+.setup{position:absolute;inset:0;z-index:4;background:light-dark(#ffffff,#1d1c1a);border-radius:inherit;display:flex;flex-direction:column;gap:14px;padding:64px 22px 24px}
+.setup[hidden]{display:none}
+.setup h2{margin:0;font-size:22px;line-height:1.2}
+.setup p{margin:0;color:var(--mute);font-size:15px}
+.steps{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.steps li{display:grid;grid-template-columns:22px 1fr;gap:4px 10px;align-items:center;font-size:15px}
+.steps li .tx{grid-column:2}
+.steps .ic{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center}
+.steps li.run .ic{border-color:var(--hold);border-top-color:transparent;animation:spin .8s linear infinite}
+.steps li.ok .ic{background:var(--good);border-color:var(--good)}
+.steps li.ok .ic::after{content:"";width:9px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.steps li.err .ic{background:var(--bad);border-color:var(--bad)}
+.steps li.wait{color:var(--mute)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.setup .err{color:var(--bad);font-size:14px}
+.setup .why{margin-top:auto;font-size:13px;color:var(--mute)}
+
+/* What to do next, on Mum's phone. */
+.task{border-radius:16px;padding:12px 14px;background:light-dark(#fff7e0,#2a2414);box-shadow:0 0 0 1px light-dark(#f0dc9f,#4d4122) inset;font-size:15px}
+.task[hidden]{display:none}
+.task b{display:block;font-size:16px}
+.task button{margin-top:8px}
+
+.pending{font-size:13px;color:var(--mute)}
+.reasons{margin:6px 0 0;padding-left:18px}
+.hold .tx{grid-column:1/-1}
+.slot .tx{display:inline-block;margin-top:8px}
+.slot .why{font-size:14px;color:var(--mute);margin-top:8px}
+.cta{display:inline-flex;align-items:center;margin-top:10px;min-height:44px;padding:0 14px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none}
+.radar .empty{font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:8px}
+.rrow.me b::after{content:" · you blocked this";font-weight:500;color:var(--mute);font-size:13px}
+.note a{color:inherit}
+
+/* One fixed-height status area on Ada's phone: the task, the paused
+   payment, its receipt, or a calm card. Content changes never push the
+   payee list around (no layout shift). */
+.oslot{min-height:262px;display:grid}
+.oslot>*{min-height:100%}
+.oslot>[hidden]{display:none}
+#holds{display:grid}
+#holds:empty{display:none}
+.oslot .task{display:flex;flex-direction:column;justify-content:center}
+.calmcard{border-radius:20px;padding:14px;background:light-dark(#f7f6f3,#24231f);display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:15px}
+.calmcard b{font-size:17px}
+.more{font-size:13px;color:var(--mute);grid-column:1/-1}
+/* Tolu's phone: fixed alert area and activity lists; the radar sits last so
+   its rows can load without moving anything. */
+#galert{min-height:var(--galert,300px)}
+.feed{min-height:124px;justify-content:flex-end}
+#pg .feed{margin-top:0}
+#pg .radar{margin-top:auto}
