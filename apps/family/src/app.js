@@ -82,8 +82,8 @@ async function setup() {
     const accepting = step("accept", () => chain.accept());
     if (session.stage === "new") { session.stage = "medicine"; saveSession(session); }
     await refresh();
+    stage(); // render under the sheet, then fade the sheet: the fade is compositor-only
     await closeSetup();
-    stage();
     $("gname").textContent = "Tolu is accepting…";
     await accepting;
     refresh();
@@ -141,6 +141,7 @@ function callState(st) {
   callT.forEach(clearTimeout); callT = []; clearInterval(callTick);
   const c = $("call"), acts = $("cacts"), caps = $("caps");
   c.classList.toggle("ringing", st === "ring"); c.classList.toggle("talking", st === "talk");
+  $("po").classList.toggle("oncall", st !== "off");
   if (st === "off") { c.hidden = true; return; }
   c.hidden = false;
   if (st === "ring") {
@@ -170,10 +171,13 @@ function payees() {
   return ["medicine", "ringing", "missed", "new"].includes(session.stage) ? [PHARM] : [PHARM, SCAM];
 }
 function renderPayees() {
-  $("payees").innerHTML = payees().map((p) => `<button id="pay-${p.id}" aria-pressed="${S.sel === p.id}">
+  const ph = payees().map((p) => `<button id="pay-${p.id}" aria-pressed="${S.sel === p.id}">
     <span class="pname"><span class="avatar" style="background:${p.col}">${esc(p.label[0])}</span>${esc(p.label)}</span>
     <span class="tag ${p.id === "scam" ? "new" : ""}">${esc(p.note)}</span></button>`).join("");
-  $("amts").innerHTML = AMTS.map((a) => `<button id="amt-${a}" aria-pressed="${S.amt === a}">${money(a).replace(".00", "")}</button>`).join("");
+  const ah = AMTS.map((a) => `<button id="amt-${a}" aria-pressed="${S.amt === a}">${money(a).replace(".00", "")}</button>`).join("");
+  // Rebuild only on change: a button replaced mid-tap would lose the tap.
+  if ($("payees")._h !== ph) { $("payees").innerHTML = ph; $("payees")._h = ph; }
+  if ($("amts")._h !== ah) { $("amts").innerHTML = ah; $("amts")._h = ah; }
   renderWarn();
 }
 
@@ -226,14 +230,15 @@ function renderHolds() {
   const task = $("task");
   task.hidden = !!(live.length || recs.length) || !task._h;
   const calm = !live.length && !recs.length && !task._h;
-  $("holds").innerHTML = (calm ? `<div class="calmcard"><b>Ada is protected by Pause</b>Everyday payments go straight through. A payment the network says is risky waits, and Tolu is told.</div>` : "") + live.map((h) => {
+  const el = $("holds");
+  const html = (calm ? `<div class="calmcard"><b>Ada is protected by Pause</b>Everyday payments go straight through. A payment the network says is risky waits, and Tolu is told.</div>` : "") + live.map((h) => {
     const total = Number(h.release_at - h.created_at) || 1;
     const acting = S.acting.has(String(h.id));
     const why = reasons(h);
     return `<div class="hold lv${h.level}" id="hold-${h.id}"><span class="halo"></span>
-      <div class="dial"><svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="28"/>
-      <circle class="fg" id="ring-${h.id}" cx="32" cy="32" r="28" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - left(h) / total)}"/></svg>
-      <span class="t" id="left-${h.id}" role="timer" aria-label="Time left">${fmt(left(h))}</span></div>
+      <div class="dial"><svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="dg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cc3ff"/><stop offset="1" stop-color="#2b59ff"/></linearGradient></defs><circle class="bg" cx="32" cy="32" r="28"/>
+      <circle class="fg" id="ring-${h.id}" cx="32" cy="32" r="28" stroke-dasharray="${C}" stroke-dashoffset="0" style="stroke:url(#dg)"/><g class="knob" id="knob-${h.id}"><circle cx="32" cy="4" r="4.5"/></g></svg>
+      <span class="t" id="left-${h.id}" role="timer" aria-label="Time left"></span></div>
       <div class="hd"><span class="kick">${h.level === 2 ? "Paused · danger" : "Paused · caution"}</span><h3>${money(dollars(h.amount))} to ${esc(nameOf(h.to))}</h3><p>${h.level === 2 ? "Tolu has been told." : "Sends when the timer ends."}</p></div>
       ${why.length ? `<div class="chips">${why.map(([t, bad]) => `<span class="${bad ? "bad" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}
       <div class="acts"><button id="btn-undo" data-h="${h.id}" ${acting || h.pending ? "disabled" : ""}>${acting ? "Undoing…" : "Undo, give it back"}</button></div>
@@ -246,6 +251,7 @@ function renderHolds() {
       <div class="hd"><span class="kick">${back ? "Not sent" : "Sent"}</span><h3>${money(r.amount)} to ${esc(nameOf(r.to))}</h3></div>
       <div class="msg">${esc(RECEIPT[r.status])}</div>${txLink(r.hash)}</div>`;
   }).join("");
+  if (el._h !== html) { el.innerHTML = html; el._h = html; tickHolds(); }
 }
 function tickHolds() {
   for (const h of S.holds.values()) {
@@ -253,6 +259,7 @@ function tickHolds() {
     const total = Number(h.release_at - h.created_at) || 1;
     if (l) l.textContent = fmt(left(h));
     if (r) r.setAttribute("stroke-dashoffset", C * (1 - left(h) / total));
+    const k = $("knob-" + h.id); if (k) k.style.transform = `rotate(${(360 * left(h)) / total}deg)`;
     const g = $("gleft"); if (g && g.dataset.h === String(h.id)) g.textContent = fmt(left(h));
   }
 }
@@ -290,10 +297,12 @@ function renderSlot() {
     a.innerHTML = `<div class="enter"><h3>${{ blocked: "You stopped it", approved: "You let it through", undone: "Mum undid it herself", released: "Sent after the pause", returned: "Returned to Mum" }[d.status]}</h3>
       <div>${money(d.amount)} to <b>${esc(nameOf(d.to))}</b>${d.status !== "approved" && d.status !== "released" ? " is back in Mum's vault." : " was sent."}</div>
       ${flagged ? `<span class="chip">Now flagged by ${d.flags} ${d.flags === 1 ? "family" : "families"} on Stellar</span>
-        <div class="spread"><span class="dots" aria-hidden="true">${Array.from({ length: 8 }, (_, i) => `<i style="--i:${i}"></i>`).join("")}</span><span>Every wallet that checks the Pause firewall is now warned about this account.</span></div>
+        <div class="mininet" id="mininet" aria-hidden="true"></div><div class="spreadtxt">Every wallet that checks the firewall is now warned.</div>
         <a class="cta" href="./partner.html?addr=${encodeURIComponent(d.to)}" target="_blank" rel="noopener">See what another wallet sees ↗</a>` : ""}
       ${d.status === "blocked" && !flagged ? `<div class="why">This block protected Mum but didn't add a network warning: her account is too new. A family's block counts after ${PARAMS.min_payments} completed payment and ${PARAMS.min_age} seconds of history on testnet (2 payments and 7 days for real), so fake accounts can't smear anyone.</div>` : ""}
       ${txLink(d.hash)}</div>`;
+    miniPending = flagged;
+    playMini();
   } else {
     a.className = "slot";
     a.innerHTML = `<div class="enter"><h3>Mum is protected</h3>
@@ -301,6 +310,19 @@ function renderSlot() {
       <div class="calm">You'll hear from Pause only if the network warns about someone she's paying.</div></div>`;
   }
   $("gdot").classList.toggle("on", !!h && S.tab === "o");
+}
+
+// The small network in Tolu's card: the warning travels from her (left) to
+// every wallet. Plays once the card is on screen (it may be on a hidden tab).
+let miniPending = false;
+function playMini() {
+  const el = $("mininet");
+  if (!miniPending || !el || !el.offsetWidth) return;
+  miniPending = false;
+  requestAnimationFrame(() => {
+    const m = createNet(el, () => [], { step: 22, minWidth: 0, link: 40, keep: 0, watch: false });
+    m.warn({ x: 12, y: el.offsetHeight / 2 }, { speed: 0.32, radius: 420, stay: true });
+  });
 }
 
 function renderRadar() {
@@ -349,7 +371,21 @@ function fly(fromRect, toEl, done = () => {}) {
     { transform: `translate(${(x0 + x1) / 2}px,${Math.min(y0, y1) - 60}px) scale(1.1)`, opacity: 1, offset: 0.5 },
     { transform: `translate(${x1}px,${y1}px) scale(.8)`, opacity: 0.9 },
   ], { duration: 700, easing: "cubic-bezier(.3,.7,.3,1)" });
-  anim.onfinish = () => { c.style.display = "none"; done(); };
+  anim.onfinish = () => { c.style.display = "none"; sparkle(x1 + 14, y1 + 14); done(); };
+}
+// A small burst where the coin lands (transform/opacity only, 8 dots, 500 ms).
+// The dots are made once and reused: adding elements to the page at the
+// moment of landing would restyle the whole page.
+const sparks = [];
+function sparkle(x, y) {
+  if (!sparks.length) for (let i = 0; i < 8; i++) { const s = document.createElement("i"); s.className = "spark"; $("coin").after(s); sparks.push(s); }
+  for (let i = 0; i < 8; i++) {
+    const s = sparks[i], a = (i / 8) * Math.PI * 2, d = 26 + (i % 2) * 10;
+    s.animate([
+      { transform: `translate(${x - 3}px,${y - 3}px) scale(1)`, opacity: 1 },
+      { transform: `translate(${x - 3 + Math.cos(a) * d}px,${y - 3 + Math.sin(a) * d}px) scale(.2)`, opacity: 0 },
+    ], { duration: 520, easing: "cubic-bezier(.2,.7,.3,1)" });
+  }
 }
 
 // -------------------------------------------------------------- chain sync
@@ -555,6 +591,7 @@ function setTab(t) {
   document.querySelector(".tabs").dataset.tab = t;
   const narrow = matchMedia("(max-width:760px)").matches;
   $("po").hidden = narrow && t !== "o"; $("pg").hidden = narrow && t !== "g";
+  if (t === "g") playMini();
   if (narrow && motion && was !== t) {
     $(t === "o" ? "po" : "pg").animate([{ transform: `translateX(${t === "g" ? 28 : -28}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 280, easing: "cubic-bezier(.2,.9,.25,1)" });
   }
@@ -588,12 +625,16 @@ addEventListener("resize", () => setTab(S.tab));
 setInterval(() => { if (!document.hidden && session.stage !== "new") refresh(); }, 4000);
 setInterval(() => { if (!document.hidden) refreshRadar(); }, 10000);
 
+// The phones' status bars show the visitor's real time.
+const clock = () => { const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, ""); for (const e of document.querySelectorAll(".sclock")) e.textContent = t; };
+clock(); setInterval(clock, 15000);
+
 // ------------------------------------------------------------------- start
-const net = createNet($("net"), () => [...document.querySelectorAll(".top .brand,.top h1,.top p,.top .live,.top .bar,.phone,.legend")]);
+const net = createNet($("net"), () => [...document.querySelectorAll(".top .brand,.top h1,.top p,.top .live,.top .bar,.phone,.legend")], { fill: true });
 setTab("o");
 $("partner-link").href = `./partner.html?addr=${encodeURIComponent(SCAM.address)}`;
 renderPayees(); renderSlot(); renderBal(false); refreshRadar();
-window.__pause = { S, session: () => session, chain: () => chain, CONTRACTS, TASKS, render: () => { renderHolds(); renderSlot(); } };
+window.__pause = { S, session: () => session, chain: () => chain, CONTRACTS, TASKS, net: () => net, fly, render: () => { renderHolds(); renderSlot(); } };
 if (session.stage === "new" || !(session.done || []).includes("accept")) setup();
 else {
   $("setup").hidden = true;
