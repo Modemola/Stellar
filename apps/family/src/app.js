@@ -185,6 +185,7 @@ const RECEIPT = {
   blocked: "Stopped by Tolu. The money is back in Ada's vault.",
   approved: "Tolu let this through. Sent.",
   released: "The pause ended and nobody stopped it. Sent.",
+  returned: "Returned. The money is back in Ada's vault.",
 };
 const nameOf = (a) => NAMES[a] || "Unnamed account";
 const left = (h) => Math.max(0, Number(h.release_at) - Date.now() / 1000);
@@ -245,8 +246,8 @@ function renderSlot() {
     const d = S.gdone;
     a.className = "slot alert done";
     const flagged = d.status === "blocked" && d.flags > 0;
-    a.innerHTML = `<div class="enter"><h3>${{ blocked: "You stopped it", approved: "You let it through", undone: "Mum undid it herself", released: "Sent after the pause" }[d.status]}</h3>
-      <div>${money(d.amount)} to <b>${esc(nameOf(d.to))}</b>${d.status === "blocked" || d.status === "undone" ? " is back in Mum's vault." : " was sent."}</div>
+    a.innerHTML = `<div class="enter"><h3>${{ blocked: "You stopped it", approved: "You let it through", undone: "Mum undid it herself", released: "Sent after the pause", returned: "Returned to Mum" }[d.status]}</h3>
+      <div>${money(d.amount)} to <b>${esc(nameOf(d.to))}</b>${d.status !== "approved" && d.status !== "released" ? " is back in Mum's vault." : " was sent."}</div>
       ${flagged ? `<span class="chip">Now flagged by ${d.flags} ${d.flags === 1 ? "family" : "families"} on Stellar</span>
         <div class="why">Every wallet that checks the Pause firewall is now warned about this account.</div>
         <a class="cta" href="./partner.html?addr=${encodeURIComponent(d.to)}" target="_blank" rel="noopener">See what another wallet sees ↗</a>` : ""}
@@ -315,6 +316,7 @@ async function refresh() {
   if (refreshing) return refreshing;
   refreshing = (async () => {
     try {
+      const started = Date.now();
       const [acct, holds] = await Promise.all([chain.account(), chain.holds()]);
       S.acctReady = true;
       S.typical = acct.typical;
@@ -324,13 +326,18 @@ async function refresh() {
       for (const h of holds) {
         const id = String(h.id); seen.add(id);
         const old = S.holds.get(id);
-        S.holds.set(id, { ...h, hash: old?.hash }); // on chain, so no longer pending
+        if (old) old.miss = 0;
+        S.holds.set(id, { ...h, hash: old?.hash, confirmedAt: old?.confirmedAt }); // on chain, so no longer pending
       }
       for (const [id, h] of S.holds) {
-        if (seen.has(id) || h.pending) continue;
+        if (seen.has(id) || h.pending || S.acting.has(id)) continue;
+        // Reads that began before the hold was confirmed can't see it, and
+        // one RPC node can lag another: only believe it is gone when two
+        // fresh reads in a row agree.
+        if (!(h.confirmedAt < started) || (h.miss = (h.miss || 0) + 1) < 2) continue;
         // Gone from chain without our action in this tab: the pause ended.
         S.holds.delete(id);
-        if (!S.receipts.has(id)) settled(id, h, "released");
+        if (!S.receipts.has(id)) settledElsewhere(id, h, acct);
       }
       if (!S.busy && !pendingCount()) { S.bal = dollars(acct.balance); }
       renderAll();
@@ -384,7 +391,8 @@ async function send() {
     return;
   }
   // Held: show it now, confirm in the background.
-  const id = String(r.hold_id), now = BigInt(Math.floor(Date.now() / 1000));
+  let id = String(r.hold_id);
+  const now = BigInt(Math.floor(Date.now() / 1000));
   const wait = BigInt(r.verdict.level === 2 ? PARAMS.hold_long : PARAMS.hold_short);
   const h = { id: r.hold_id, owner: chain.mumId, to: p.address, amount: BigInt(amt * 1e7), level: r.verdict.level, flags: r.verdict.flags,
     new_to_network: r.verdict.new_to_network, unusual: r.verdict.unusual, created_at: now, release_at: now + wait, pending: true };
@@ -398,9 +406,20 @@ async function send() {
   });
   if (session.stage === "scam") { session.stage = "free"; saveSession(session); stage(); }
   try {
-    const { hash } = await chain.submit(pre.tx, p.address, amt);
+    const { hash, result } = await chain.submit(pre.tx, p.address, amt);
+    // Another family may have paused a payment between our simulation and
+    // the ledger, so the stored hold can have a later id than the preview's.
+    let real = result?.hold_id;
+    if (real === undefined) {
+      const mine = (await chain.holds()).filter((x) => x.to === p.address && x.amount === h.amount);
+      real = mine.length ? mine.reduce((a, b) => (b.id > a.id ? b : a)).id : r.hold_id;
+    }
+    if (String(real) !== id) {
+      const cur = S.holds.get(id) || h;
+      S.holds.delete(id); id = String(real); cur.id = h.id = real; S.holds.set(id, cur);
+    }
     // A refresh may already have replaced the card with the chain's copy.
-    for (const x of [h, S.holds.get(id)]) if (x) { x.pending = false; x.hash = hash; }
+    for (const x of [h, S.holds.get(id)]) if (x) { x.pending = false; x.hash = hash; x.confirmedAt = Date.now(); }
     addFeed("o", `${money(amt)} to ${p.label}`, "Paused", "undone", hash);
     addFeed("g", `Alert: ${money(amt)} to ${p.label}`, "Paused", "undone", hash);
     toast("gtoast", `Mum's ${money(amt)} to ${p.label} is paused.`);
@@ -429,22 +448,41 @@ async function act(kind, id) {
     settled(String(id), h, kind, r.hash, flags);
     if (kind === "blocked") { S.myBlocks.add(h.to); refreshRadar(); }
   } catch (e) {
+    S.acting.delete(String(id));
+    if (/Error\(Contract, #6\)/.test(String(e?.message))) {
+      // NoHold: the pause was already settled (its timer ran out, or the
+      // other phone acted first). Show what actually happened, not an error.
+      console.warn("hold already settled:", kind, id);
+      S.holds.delete(String(id));
+      try { settledElsewhere(String(id), h, await chain.account()); } catch { refresh(); }
+      return;
+    }
     console.error("action failed:", kind, e?.stack || e);
-    S.acting.delete(String(id)); renderHolds(); renderSlot();
+    renderHolds(); renderSlot();
     toast(kind === "undone" ? "otoast" : "gtoast", friendly(e));
   }
   refresh();
 }
 
+// A hold that left the chain without an action from this tab. The vault
+// deletes settled holds, so tell a refund from a payment by the balance:
+// a refund puts the amount back into Ada's spendable balance.
+function settledElsewhere(id, h, acct) {
+  if (S.receipts.has(id)) return;
+  const refunded = dollars(acct.balance) >= S.bal + dollars(h.amount) - 0.005;
+  settled(id, h, refunded ? "returned" : "released");
+  if (refunded) S.bal = dollars(acct.balance);
+}
+
 function settled(id, h, status, hash, flags = 0) {
-  const amount = dollars(h.amount), back = status === "undone" || status === "blocked";
+  const amount = dollars(h.amount), back = status === "undone" || status === "blocked" || status === "returned";
   const rec = { status, hash, flags, to: h.to, amount, show: true, id };
   for (const rc of S.receipts.values()) rc.show = false;
   S.receipts.set(id, rec);
   S.gdone = rec;
-  const label = { undone: "Undone by Ada", blocked: "Blocked by Tolu", approved: "Let through by Tolu", released: "Sent after the pause" }[status];
+  const label = { undone: "Undone by Ada", blocked: "Blocked by Tolu", approved: "Let through by Tolu", released: "Sent after the pause", returned: "Returned to Ada" }[status];
   addFeed("o", `${money(amount)} to ${nameOf(h.to)}`, label, status, hash);
-  addFeed("g", `${money(amount)} to ${nameOf(h.to)}`, { undone: "Mum undid it", blocked: "You blocked it", approved: "You let it through", released: "Sent after the pause" }[status], status, hash);
+  addFeed("g", `${money(amount)} to ${nameOf(h.to)}`, { undone: "Mum undid it", blocked: "You blocked it", approved: "You let it through", released: "Sent after the pause", returned: "Returned to Mum" }[status], status, hash);
   const ring = $("hold-" + id)?.querySelector(".ring");
   const from = ring?.getBoundingClientRect();
   if (back) S.bal += amount;

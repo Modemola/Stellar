@@ -1,7 +1,7 @@
 // Everything the app does on Stellar testnet. No secrets ship with the app:
 // each visitor's browser makes its own throwaway testnet keys for "Mum"
 // and "Tolu" (funded by Friendbot) and keeps them in localStorage.
-import { Keypair, Networks, contract } from "@stellar/stellar-sdk";
+import { Keypair, Networks, contract, rpc } from "@stellar/stellar-sdk";
 import dep from "../../../deployments/testnet.json";
 
 export const RPC = "https://soroban-testnet.stellar.org";
@@ -17,7 +17,9 @@ const READ_SOURCE = dep.admin.firewall;
 const readers = new Map();
 export function reader(contractId) {
   if (!readers.has(contractId)) {
-    readers.set(contractId, contract.Client.from({ contractId, networkPassphrase: PASS, rpcUrl: RPC, publicKey: READ_SOURCE }));
+    const p = contract.Client.from({ contractId, networkPassphrase: PASS, rpcUrl: RPC, publicKey: READ_SOURCE });
+    p.catch(() => readers.delete(contractId)); // a network blip must not stick
+    readers.set(contractId, p);
   }
   return readers.get(contractId);
 }
@@ -64,10 +66,12 @@ export class Chain {
   async client(contractId, kp) {
     const k = contractId + kp.publicKey();
     if (!this.clients.has(k)) {
-      this.clients.set(k, contract.Client.from({
+      const p = contract.Client.from({
         contractId, networkPassphrase: PASS, rpcUrl: RPC, publicKey: kp.publicKey(),
         ...contract.basicNodeSigner(kp, PASS),
-      }));
+      });
+      p.catch(() => this.clients.delete(k)); // a network blip must not stick
+      this.clients.set(k, p);
     }
     return this.clients.get(k);
   }
@@ -101,7 +105,14 @@ export class Chain {
   async send(tx) {
     const sent = await tx.signAndSend();
     const hash = sent.sendTransactionResponse?.hash;
-    const status = sent.getTransactionResponse?.status;
+    let status = sent.getTransactionResponse?.status;
+    if (status === "NOT_FOUND" && hash) {
+      // The SDK stopped waiting, but the transaction may still land. Never
+      // resend it blind (that would act twice); keep asking about this hash.
+      status = await this.await(hash);
+      if (status === "SUCCESS") return { hash, result: undefined };
+      if (status === "NOT_FOUND") throw new Error(`Testnet hasn't confirmed ${hash.slice(0, 8)}… yet. Refresh in a minute to see if it went through.`);
+    }
     if (status && status !== "SUCCESS") throw new TxFailed(`Transaction ${status.toLowerCase()} (${hash})`);
     // The tx is in a ledger. Decoding its return value occasionally fails in
     // the SDK; callers then read the facts from the contracts instead.
@@ -111,6 +122,18 @@ export class Chain {
       console.warn("could not decode return value of", hash, e?.message);
     }
     return { hash, result };
+  }
+
+  async await(hash) {
+    const server = (this.rpc ||= new rpc.Server(RPC));
+    for (let i = 0; i < 30; i++) {
+      await sleep(2000);
+      try {
+        const r = await server.getTransaction(hash);
+        if (r.status !== "NOT_FOUND") return r.status;
+      } catch (e) { console.warn("getTransaction", e?.message); }
+    }
+    return "NOT_FOUND";
   }
 
   // ------------------------------------------------------------- set-up
