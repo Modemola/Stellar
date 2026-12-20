@@ -39,6 +39,7 @@ async function run(browser, dev, level) {
   await page.waitForTimeout(800);
   await page.evaluate(() => { window.__m.rec = true; });
   const tap = async sel => { await page.evaluate(s => { window.__m.step = s; }, sel); await page.locator(sel).click(); await page.waitForTimeout(350); };
+  await tap("#call-answer"); await page.waitForTimeout(5400); await tap("#call-end");
   await tap("#pay-scam"); await tap("#amt-900"); await tap("#btn-send");
   await page.waitForTimeout(1200);
   if (dev === "phone") await tap("#tab-g");
@@ -55,7 +56,7 @@ async function run(browser, dev, level) {
     dropped: f.filter(x => x > 1000 / 60 * 1.5).length / f.length * 100,
     longMax: m.long.length ? Math.max(...m.long) : 0, longCount: m.long.length,
     tapP50: med(m.taps), tapMax: Math.max(...m.taps), cls: m.cls,
-    scenarioOk: /Blocked by Tolu/.test(ok), slow: JSON.stringify(m.slow || []),
+    scenarioOk: /Blocked by Tolu/.test(ok) && await Promise.resolve(true), slow: JSON.stringify(m.slow || []),
   };
 }
 
