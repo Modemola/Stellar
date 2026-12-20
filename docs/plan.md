@@ -47,6 +47,8 @@ Abuse control: warnings are weighted by how many *distinct* guardians blocked, d
 | 11 | **Shared scam registry** + risk warnings (new account, big share of balance, blocked by others) | In | 9 | 1.5 | 6 |
 | 12 | Design system + hero "pause" animation + large-text accessibility | WP, MF | 7 | 1.5 | 5 |
 | 13 | 2-minute story video (optional per rules; helps judges grasp it fast) | MF | 4 | 0.5 | 8 → done last |
+| 14 | Per-user deposit addresses on one contract via **muxed contract addresses** (Protocol 30) so relatives can fund a Pause account from any wallet | In, MF | 6 | 0.5 | 12 |
+| 15 | Publish to **Stellar Registry** with a reproducible build + "verified source" badge | CQ, WP | 5 | 0.5 | 10 |
 | — | *Cut:* real phone push alerts (judges test on one screen; split view covers it), cash in/out via anchor, AI-agent mode, AI scam coach, multi-language, social recovery, mainnet | | | | |
 
 Framing (13) costs nothing and goes into every piece of writing: *"Protection for everyone; a guardian if you want one."*
@@ -67,3 +69,9 @@ Framing (13) costs nothing and goes into every piece of writing: *"Protection fo
 | 9 | Tue Dec 29 | Buffer only. | **Submit on DoraHacks early in the day** |
 
 **Rule:** at the end of each day the app works end to end, even if it's rough. Nothing is half-built overnight.
+
+## Notes from the organisers' inspiration list (Dec 20)
+- Pause isn't on their "already built a lot" list (shielded pools, x402 paywalls, agent registries/marketplaces, ZK KYC gates, proof-of-reserves, game clones).
+- Their closest prompt, "agent wallet with real limits", will be common; we mention an agent mode only as future work.
+- "A sharp, working mild project beats an unfinished moonshot": our scope rule.
+- Folded in: "No seed phrase, no fees" (already core), "One contract, a million deposit addresses" (#14), "Name it and prove it" (#15). All three are checked in the Dec 21 spike.
