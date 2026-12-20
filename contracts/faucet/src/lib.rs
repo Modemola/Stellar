@@ -2,12 +2,18 @@
 //!
 //! Hands out a fixed amount of a testnet token so anyone (a judge, a tester)
 //! can try Pause with no setup. The faucet contract is the token's admin, so
-//! no issuer secret is needed after deployment. Each address can claim once
-//! per cooldown; the total ever minted is capped.
+//! no issuer key is needed after deployment. Each address can claim once
+//! per cooldown, and the total ever minted is capped.
+//!
+//! `fund_vault` puts the test dollars straight into an owner's Pause vault
+//! in one transaction, so a new user needs no trustline and no extra steps.
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, token::StellarAssetClient, Address, Env,
+    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
+    contract, contractclient, contracterror, contractimpl, contracttype, symbol_short,
+    token::StellarAssetClient,
+    vec, Address, Env, IntoVal,
 };
 
 #[cfg(test)]
@@ -23,10 +29,16 @@ pub enum Error {
     CapReached = 2,
 }
 
+#[contractclient(name = "VaultClient")]
+pub trait Vault {
+    fn deposit(env: Env, from: Address, owner: Address, amount: i128);
+}
+
 #[contracttype]
 #[derive(Clone)]
 enum Key {
     Token,
+    Vault,
     Amount,
     Cooldown,
     Cap,
@@ -39,9 +51,17 @@ pub struct FaucetContract;
 
 #[contractimpl]
 impl FaucetContract {
-    pub fn __constructor(env: Env, token: Address, amount: i128, cooldown: u64, cap: i128) {
+    pub fn __constructor(
+        env: Env,
+        token: Address,
+        vault: Address,
+        amount: i128,
+        cooldown: u64,
+        cap: i128,
+    ) {
         let s = env.storage().instance();
         s.set(&Key::Token, &token);
+        s.set(&Key::Vault, &vault);
         s.set(&Key::Amount, &amount);
         s.set(&Key::Cooldown, &cooldown);
         s.set(&Key::Cap, &cap);
@@ -50,13 +70,52 @@ impl FaucetContract {
 
     /// Mint the faucet amount to `to`. Returns the amount.
     pub fn claim(env: Env, to: Address) -> Result<i128, Error> {
+        let amount = Self::take(&env, &to)?;
+        StellarAssetClient::new(&env, &Self::token(&env)).mint(&to, &amount);
+        Ok(amount)
+    }
+
+    /// Mint the faucet amount straight into `owner`'s account in the Pause
+    /// vault (the owner must have opened one). Returns the amount.
+    pub fn fund_vault(env: Env, owner: Address) -> Result<i128, Error> {
+        let amount = Self::take(&env, &owner)?;
+        let token = Self::token(&env);
+        let vault: Address = env.storage().instance().get(&Key::Vault).unwrap();
+        let me = env.current_contract_address();
+        StellarAssetClient::new(&env, &token).mint(&me, &amount);
+        // The vault pulls the money from the faucet; authorise exactly that transfer.
+        env.authorize_as_current_contract(vec![
+            &env,
+            InvokerContractAuthEntry::Contract(SubContractInvocation {
+                context: ContractContext {
+                    contract: token,
+                    fn_name: symbol_short!("transfer"),
+                    args: (me.clone(), vault.clone(), amount).into_val(&env),
+                },
+                sub_invocations: vec![&env],
+            }),
+        ]);
+        VaultClient::new(&env, &vault).deposit(&me, &owner, &amount);
+        Ok(amount)
+    }
+
+    pub fn minted(env: Env) -> i128 {
+        env.storage().instance().get(&Key::Minted).unwrap()
+    }
+
+    fn token(env: &Env) -> Address {
+        env.storage().instance().get(&Key::Token).unwrap()
+    }
+
+    /// Apply the cooldown and cap; returns the amount to mint.
+    fn take(env: &Env, who: &Address) -> Result<i128, Error> {
         let s = env.storage().instance();
         let amount: i128 = s.get(&Key::Amount).unwrap();
         let cooldown: u64 = s.get(&Key::Cooldown).unwrap();
         let cap: i128 = s.get(&Key::Cap).unwrap();
         let minted: i128 = s.get(&Key::Minted).unwrap();
         let now = env.ledger().timestamp();
-        let key = Key::Last(to.clone());
+        let key = Key::Last(who.clone());
         if let Some(last) = env.storage().temporary().get::<_, u64>(&key) {
             if now < last + cooldown {
                 return Err(Error::TooSoon);
@@ -71,12 +130,6 @@ impl FaucetContract {
         env.storage()
             .temporary()
             .extend_ttl(&key, DAY_LEDGERS, DAY_LEDGERS * 2);
-        let token: Address = s.get(&Key::Token).unwrap();
-        StellarAssetClient::new(&env, &token).mint(&to, &amount);
         Ok(amount)
-    }
-
-    pub fn minted(env: Env) -> i128 {
-        env.storage().instance().get(&Key::Minted).unwrap()
     }
 }
