@@ -112,10 +112,10 @@ Measured with Playwright, CPU throttled 4× to phone speed, through the whole st
 
 | | Phone 390×844 | Desktop 1280×900 |
 |---|---|---|
-| Tap to next paint | 20–32 ms | 18–33 ms |
-| Frames over 33 ms | 0.17% | 0.25% |
-| Layout shift (CLS) | 0.019 | 0.007 |
-| Long tasks | ~300 ms SDK start-up at page load (before any input) | same |
+| Tap to next paint | 17–37 ms | 20–35 ms |
+| Frames over 33 ms | 0.25% | 0.28% |
+| Layout shift (CLS) | 0.022 | 0.003 |
+| Long tasks | ~250 ms SDK start-up at page load (before any input) | same |
 
 Each testnet transaction takes 3–6 s to reach a ledger. The app shows Ada's own actions at once and confirms them when the ledger closes. Each confirmed step links to the explorer.
 
