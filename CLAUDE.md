@@ -10,6 +10,9 @@ Build anything on Stellar, testnet or mainnet; no set theme.
 
 The goal is to win, not to finish. A previous hackathon was lost to mediocrity. Average is failure here.
 
+## Product
+**Pause, the scam firewall for Stellar.** A payment pauses only when the network says the recipient is risky; the owner can undo, a guardian can block, and every real block warns every wallet. Contracts: `vault` (money + holds) and `firewall` (shared signals). Prior art (Argent, Safe delay modules) is named openly; our claim is network-driven, hard-to-fake signals any Stellar wallet can enforce. Full plan: `docs/plan.md`.
+
 ## Quality bar
 - Before building anything big, think deeply and challenge the idea. If something is merely good, say so and propose better.
 - Be honest: say when an idea, design or result is weak, and what would make it stronger.
