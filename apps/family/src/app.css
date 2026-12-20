@@ -41,3 +41,22 @@ a{color:inherit}
 .radar .empty{font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:8px}
 .rrow.me b::after{content:" · you blocked this";font-weight:500;color:var(--mute);font-size:13px}
 .note a{color:inherit}
+
+/* One fixed-height status area on Ada's phone: the task, the paused
+   payment, its receipt, or a calm card. Content changes never push the
+   payee list around (no layout shift). */
+.oslot{min-height:262px;display:grid}
+.oslot>*{min-height:100%}
+.oslot>[hidden]{display:none}
+#holds{display:grid}
+#holds:empty{display:none}
+.oslot .task{display:flex;flex-direction:column;justify-content:center}
+.calmcard{border-radius:20px;padding:14px;background:light-dark(#f7f6f3,#24231f);display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:15px}
+.calmcard b{font-size:17px}
+.more{font-size:13px;color:var(--mute);grid-column:1/-1}
+/* Tolu's phone: fixed alert area and activity lists; the radar sits last so
+   its rows can load without moving anything. */
+#galert{min-height:var(--galert,300px)}
+.feed{min-height:124px;justify-content:flex-end}
+#pg .feed{margin-top:0}
+#pg .radar{margin-top:auto}
