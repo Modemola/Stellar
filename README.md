@@ -4,86 +4,124 @@ A payment pauses only when the network says the recipient is risky. The owner ca
 
 > Work in progress for Stellar Hacks: Full Orbit. This README lists only what is built and can be checked now.
 
-## What works today (testnet)
+## Try it
+
+The family app runs the whole story on **Stellar testnet** with zero setup. Your browser makes two throwaway test accounts (Ada and her daughter Tolu), so there's no wallet and no sign-up.
+
+```sh
+cd apps/family && npm ci && npm run dev     # then open http://localhost:5200
+```
+
+1. Ada's vault is opened and funded on testnet (~15 s, each step linked to the explorer).
+2. **Ada pays her pharmacy $30.** The network says *clear*, and it's sent at once.
+3. **The phone rings.** "Your bank" tells her to move $900 to a "safe account". She sends it. The network says *danger* (the account is new to the network and the amount is unusual), so the payment **pauses**.
+4. **Tolu's phone** reads the pause from the chain. She taps **Block**: the money goes back to Ada, and the scam account is **flagged for every wallet**. The count shown is the real number of families who blocked it, across everyone who has tried the app.
+5. **"What another wallet sees"** plays a different wallet that never saw Ada. It asks the shared firewall about the same account and gets the warning. It shows the ~10 lines of code any wallet needs.
+
+## What's on testnet
 
 | Piece | What it does | Contract |
 |---|---|---|
-| `firewall` | Shared scam-signal registry. `check(recipient, amount, typical, balance)` gives **clear / caution / danger** from: distinct families who blocked payments to that recipient (last 30 days), "new to the network" and "unusual amount for you". Only registered vaults can add flags. | [`CBCKM7CO…S7AYGE`](https://stellar.expert/explorer/testnet/contract/CBCKM7COY54324MRS2U3LF67QUFJESWKGJS4NBD2YWWXJUSKCJS7AYGE) |
-| `vault` | Holds money. Clear payments go at once; caution and danger payments wait; the owner can undo; the guardian can block (money returns, recipient gets flagged) or approve early; nobody acting means it goes through when the timer ends. Its rules are fixed at deploy. | [`CAUPQBEV…G7F7TWQ`](https://stellar.expert/explorer/testnet/contract/CAUPQBEVKH6ZG5DDQXLW5VO5AQ3RHHEBQQI7EUUFVMAMXDK3YG7F7TWQ) |
-| `faucet` | Hands out test dollars (USDP) so anyone can try it with no setup. It is the token's admin; no issuer key can mint. | [`CDIG2DEW…ZMSHNPH`](https://stellar.expert/explorer/testnet/contract/CDIG2DEWOFU56DKDOU3UESPWPTH5BE3OVBI4H5JSAJ4Z5PRO5ZMSHNPH) |
+| `firewall` | Shared scam-signal registry. `check(recipient, amount, typical, balance)` returns **clear / caution / danger**, and the strongest signal wins. The signals: distinct families who blocked payments to that recipient (last 30 days), "new to the network", and "unusual amount for you". Only registered vaults can add flags. | [`CBYDLGXX…TXLIA5AS`](https://stellar.expert/explorer/testnet/contract/CBYDLGXX66ZDXRQ5PUPNZFLGBBUR4NSTSGLKNKPCT2N64PRETXLIA5AS) |
+| `vault` | Holds money. Clear payments go at once; risky ones wait. The owner can undo; the guardian can block (money returns, recipient is flagged) or approve early; if nobody acts, the payment goes through when the timer ends. No admin, and its rules are fixed at deploy. | [`CDYPTX3D…H5J5TS754`](https://stellar.expert/explorer/testnet/contract/CDYPTX3D7RLBVUNHUPIQGXAUZWLE2G75ID4AXP4KMBIIGLBH5J5TS754) |
+| `faucet` | Test dollars (USDP) for anyone. `fund_vault` puts them straight into a vault in one transaction. It is the token's only minter: the issuer account is locked. | [`CAW4G3RY…FT7ZHZON`](https://stellar.expert/explorer/testnet/contract/CAW4G3RYLJLWHAEXQHY7MJTNPFEON4ZRGOWI5CSJEU4J7UJUFT7ZHZON) |
 
-All contract IDs and deployment transactions are in [`deployments/testnet.json`](deployments/testnet.json).
+All IDs and deployment transactions are in [`deployments/testnet.json`](deployments/testnet.json).
 
-### The scam story, on-chain
+**Check the deployment yourself:** `stellar contract build && cd scripts && npm ci && npm run verify`. It reads the chain and confirms that:
+- each deployed contract runs exactly the wasm built from this repo;
+- the firewall admin is a **2-of-3 multisig** account;
+- the token issuer is **locked**;
+- the vault is registered with the firewall.
 
-[`scripts/smoke.mjs`](scripts/smoke.mjs) replays it with fresh accounts. The latest run is in [`deployments/testnet-smoke.json`](deployments/testnet-smoke.json):
+### Proof, transaction by transaction
 
-1. Mum claims test dollars, opens a vault, deposits $1,240, and Tolu accepts being her guardian.
-2. Mum pays the pharmacy $30, and it is **sent at once** ([tx](https://stellar.expert/explorer/testnet/tx/730b550f68f2c01be93edb36118f04d27a82016359cf6704777c95f7603076f8)).
-3. A rival makes a **brand-new account** and has its "guardian" block a $900 payment to the pharmacy, trying to smear it. The block is **ignored**: the pharmacy gets 0 flags, because a family with no history can't flag anyone ([tx](https://stellar.expert/explorer/testnet/tx/68d1fd0c6d6632dd6f53b590af2271e58b24aa1aff93f477034b5ab0e92c4858)).
-4. A caller posing as her bank talks Mum into sending $900 to "Bank Security Team". The payment is **paused**: danger, because the recipient is new to the network and the amount is unusual ([tx](https://stellar.expert/explorer/testnet/tx/16bb5dc1cf4fb489649ebadb1cd4489613f70989109b449aee04025d547cda09)).
-5. Tolu **blocks** it. The money is back with Mum, and since her family now has history, the recipient is flagged on the shared firewall ([tx](https://stellar.expert/explorer/testnet/tx/788d7520ee7fdd005f7d3642964cac895e234ee979676b7611ef42ec41a0e750)).
-6. A different wallet, which never saw Mum, calls `check` on that recipient and gets a **caution** verdict with 1 flag.
-
-### Passkey wallets work with the vault
-
-A passkey smart-account wallet signs open, deposit, invite guardian, pay and withdraw against the deployed vault, in a real browser with a virtual authenticator. Every transaction is in [`deployments/testnet-passkey.json`](deployments/testnet-passkey.json); how to rerun it is in [`docs/spike.md`](docs/spike.md).
+- [`scripts/smoke.mjs`](scripts/smoke.mjs) replays the story with fresh accounts. Latest run: [`deployments/testnet-smoke.json`](deployments/testnet-smoke.json). It covers:
+  - a $30 payment [sent at once](https://stellar.expert/explorer/testnet/tx/f594b994d4c7f4f3defdec0c13880f9cb3bf12b4f70f3b6e7fe18bfef437348b);
+  - a brand-new sock-puppet account [trying and failing](https://stellar.expert/explorer/testnet/tx/3298eb8d825296f13ad0d854f3b92c9758f67854794007a693c3dbb4b7665ce1) to flag the pharmacy;
+  - the $900 scam payment [paused as danger](https://stellar.expert/explorer/testnet/tx/d515b5bbe2ea26c876a914fa22cd4e9aa8a078966a1192185038909bfa373cfa);
+  - Tolu's [block, which flags the scammer](https://stellar.expert/explorer/testnet/tx/a7ece3b75f5ad1cfb55b9124b083d7e4096179c1ff57a8626ed145dc24af687b);
+  - a second wallet's `check` seeing the flag.
+- **Passkey wallets work with the vault.** A passkey smart-account wallet signs open, deposit, invite guardian, pay and withdraw in a real browser. Every transaction is in [`deployments/testnet-passkey.json`](deployments/testnet-passkey.json); see [`docs/spike.md`](docs/spike.md) for how to rerun it.
+- **The app's end-to-end test** ([`apps/family/e2e/story.cjs`](apps/family/e2e/story.cjs)) plays the story as a first-time visitor against testnet, at phone and desktop sizes.
 
 ### Testnet clocks
 
-**Every rule is switched on in the testnet deployment.** Only the clocks are scaled down so the story fits in minutes:
+**Every rule is on in the testnet deployment**; only the clocks and amounts are scaled down so the story fits in minutes:
 
 | Rule | Testnet | Realistic (used in the contract tests) |
 |---|---|---|
 | Caution pause / danger pause | 2 min / 10 min | 1 h / 24 h |
 | Settings-change delay (with a guardian) | 10 min | 24 h |
-| A family's block counts after | 1 payment + 1 min | 2 payments + 7 days |
+| A family's block counts after | 1 payment, 10 s, $100 kept in the vault | 2 payments, 7 days, $200 kept |
 | A new vault or attester counts after | 1 min | 7 days |
 
-## Run it yourself
+## Run everything
 
-Requirements: Rust (stable) with the `wasm32v1-none` target, [Stellar CLI](https://github.com/stellar/stellar-cli) 30+, and Node 22+.
+Requirements: Rust (stable) with the `wasm32v1-none` target, [Stellar CLI](https://github.com/stellar/stellar-cli) 30+, Node 22+.
 
 ```sh
-cargo test                       # 44 contract tests
-stellar contract build           # builds the three .wasm files
+cargo test                        # 51 contract tests
+stellar contract build            # the three .wasm files
 
-cd scripts && npm install
-npm run smoke                    # replays the story against the deployed contracts (~1.5 min)
-npm run deploy                   # optional: deploy your own copy (writes deployments/testnet.json)
+cd scripts && npm ci
+npm run verify                    # the deployment matches this repo (see above)
+npm run smoke                     # replays the story on testnet (~1 min)
+npm run deploy                    # optional: deploy your own copy
+
+cd ../apps/family && npm ci
+npm run dev                       # the app, at http://localhost:5200
+npm run build && npm run preview  # production build, at http://localhost:5201
+node e2e/story.cjs                # end-to-end on testnet (needs Playwright + the preview running)
+PERF=1 node e2e/story.cjs http://localhost:5201/ 390 844   # same, at phone CPU speed, with frame and tap timings
 ```
-
-To check that the deployed contracts are this code, compare `sha256sum target/wasm32v1-none/release/*.wasm` with `wasmHashes` in `deployments/testnet.json`. They match, and each contract's wasm hash is also shown on its explorer page.
 
 ## Why it is hard to game
 
 The tests check each of these (`contracts/*/src/test.rs`):
 
-- **Only real, escrowed, blocked payments create flags.** The block must come from a registered vault, be at least $50, and come from an *established* family. Brand-new or too-young accounts can't flag anyone.
-- **One family counts once** per recipient, and flags fade after 30 days.
+- **Only real, escrowed, blocked payments create flags.** The block must come from a registered vault, be at least $50, and come from an *established* family: one with payment history, account age, and money kept in its vault. Brand-new accounts can't flag anyone.
+- **One family counts once, and so does one guardian.** A person guarding many sock-puppet families adds one flag, not many. Flags fade after 30 days.
+- **The strongest signal wins.** A flag can never make a risky payment look safer.
 - **Flags only ever pause, never block.** A business flagged unfairly can be *verified* by a registered attester, which caps it at a short caution pause.
+- **Good standing is as hard to fake as a flag.** "Known to the network" counts *distinct established* families who paid the recipient.
 - **Guardians can't take money.** Only the owner's signature moves funds. A guardian can't approve a payment to themselves, and blocking only returns money to the owner.
 - **Being talked out of protection is slow.** While there is a guardian, removing or replacing them, or trusting a new payee, waits out a delay the guardian can see. Large withdrawals are held too.
-- **A trusted payee is still paused if the network flags them.**
 - **Money is always accounted for.** A randomized test runs 300 mixed operations and checks after each one that the vault's token balance equals what owners hold plus what is paused.
-- **The tests can catch real mistakes.** Eleven safety rules were each broken on purpose, one at a time, and a test failed every time.
+- **The tests catch real mistakes.** 16 safety rules were each broken on purpose, one at a time, and a test failed every time.
 
-## What the admin can and can't do
+## Who controls what
 
-The firewall has one admin key, which today is the deployer's. It is meant to become a multisig of partner wallets. The contract limits that power:
+- **Vault:** no admin and no upgrade path. Nobody, including us, can shorten the pauses or change the rules after deploy.
+- **Firewall:** its admin is a **2-of-3 multisig** account (see `npm run verify`), meant to be partner wallets. The contract limits that admin:
+  - it **can't write flags**;
+  - a new vault or attester only counts **after a public delay**;
+  - **removing a vault voids every flag it wrote**;
+  - handing over the admin role takes two steps;
+  - the code can't be upgraded.
+- **Token:** the classic issuer account is locked, so only the faucet contract can mint, up to its cap.
+- **Privacy:** the shared firewall stores **hashes** of families and guardians, not their addresses.
 
-- The admin **can't write flags**. Only registered vaults can.
-- A **new vault or attester becomes active only after a public delay**, announced by an on-chain event, so everyone can see it coming.
-- **Removing a vault cancels every flag it wrote**, and removing an attester cancels its verifications. One bad partner can be cut out cleanly.
-- **Handing over the admin role takes two steps**: the current admin proposes, and the new one accepts.
-- **The vault has no admin at all**, and **no contract can be upgraded**. Nobody, including us, can shorten the pauses or change the rules after deploy.
+What is still not solved, and why, is in [`docs/threat-model.md`](docs/threat-model.md).
 
-The full list of attacks and what still isn't solved is in [`docs/threat-model.md`](docs/threat-model.md).
+## Performance
+
+Measured with Playwright, CPU throttled 4× to phone speed, through the whole story (`PERF=1 node e2e/story.cjs`):
+
+| | Phone 390×844 | Desktop 1280×900 |
+|---|---|---|
+| Tap to next paint | 20–32 ms | 18–33 ms |
+| Frames over 33 ms | 0.17% | 0.25% |
+| Layout shift (CLS) | 0.019 | 0.007 |
+| Long tasks | ~300 ms SDK start-up at page load (before any input) | same |
+
+Each testnet transaction takes 3–6 s to reach a ledger. The app shows Ada's own actions at once and confirms them when the ledger closes. Each confirmed step links to the explorer.
 
 ## Repository
 
 - `contracts/firewall`, `contracts/vault`, `contracts/faucet`: Soroban contracts (Rust, soroban-sdk 30)
-- `scripts/`: testnet deploy and on-chain story
-- `prototype/`: the clickable feel prototype (single HTML file)
-- `spikes/passkey/`: passkey wallet tests on testnet (see `docs/spike.md`)
-- `docs/plan.md`: plan and anti-gaming design
+- `apps/family`: the family app and the partner page (Vite, @stellar/stellar-sdk)
+- `scripts/`: deploy, on-chain story, deployment verification
+- `spikes/passkey/`: passkey wallet tests on testnet
+- `prototype/`: the original clickable prototype
+- `docs/`: plan, threat model, spike notes

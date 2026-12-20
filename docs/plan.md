@@ -3,6 +3,9 @@
 *Updated Dec 20, 2026. Deadline **Dec 29** (DoraHacks countdown is the official clock).*
 **Judging (official, /100):** Working product 30 · Innovation 25 · Market fit 25 · Code quality 20. Judges clone, build and run; unconfirmable claims count as not done; video optional.
 
+
+> **Status, Dec 20:** ahead of schedule. Contracts (vault, firewall, faucet) are done with 51 tests, deployed and verified on testnet. The family app and partner page run the full story on testnet with an end-to-end test and phone-speed measurements. Passkey wallets are proven against the vault. Next: live link (GitHub Pages from `main`), real-user tests, demo video, submission text.
+
 ## The product in one line
 **Every family's block protects every wallet on Stellar.**
 
