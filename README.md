@@ -6,6 +6,8 @@ A payment pauses only when the network says the recipient is risky. The owner ca
 
 ## Try it
 
+**Live app: https://modemola.github.io/Stellar/** (open it on your phone; nothing to install).
+
 The family app runs the whole story on **Stellar testnet** with zero setup. Your browser makes two throwaway test accounts (Ada and her daughter Tolu), so there's no wallet and no sign-up.
 
 ```sh
