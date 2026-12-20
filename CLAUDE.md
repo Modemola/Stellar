@@ -3,7 +3,8 @@
 ## Goal
 We are entering **Stellar Hacks: Full Orbit** on DoraHacks
 (https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail).
-Deadline: **Dec 30, 2026** (exact time and timezone: TBD — confirm on the DoraHacks page).
+Deadline: **Dec 29, 2026**; the DoraHacks countdown is the official clock (exact time TBD — check the countdown). Late = rejected.
+Official rules: last updated Dec 9, 2026 (summary below).
 Prize pool $10K: 1st $3,000 · 2nd $2,000 · 3rd $1,250 · 4th $1,000 · 5th $750 · 6th–10th $400.
 Build anything on Stellar, testnet or mainnet; no set theme.
 
@@ -16,7 +17,15 @@ The goal is to win, not to finish. A previous hackathon was lost to mediocrity. 
 - Only improve, never damage: after every change, rerun the tests and the end-to-end checks, and say plainly what passed and what didn't.
 - Nothing may lag: measure input latency and frame cost on a phone-speed CPU before and after visual or feature changes.
 - Test as a real first-time user on a phone (several screen sizes) and on a desktop, offline and logged out too.
-- Keep the judging criteria in mind: **TBD — paste from the DoraHacks page**. Every big decision should serve one of them.
+- Keep the judging criteria in mind. Every big decision should serve one of them. Judges **clone, build and run** the repo and score /100:
+  - **Working product — 30** (also the tie-breaker)
+  - **Innovation — 25**
+  - **Market fit — 25**
+  - **Code quality — 20**
+- **Claims the judges can't confirm count as not done.** Every README/submission claim needs proof: contract IDs, transaction hashes, explorer links, test commands.
+- Submission requirements: public source repo; runs on Stellar testnet or mainnet with contract IDs or tx hashes; clear run instructions or a live link. Demo video optional.
+- Only work done Dec 14–29 counts; **the repo as it stands at the deadline is what's judged**, so the final code must be merged to `main` before then.
+- Never: hidden/misleading content aimed at judges, fake on-chain evidence, multiple accounts, committed secrets or private keys (testnet included).
 
 ## Working style
 - Commit small, push to the working branch, and open a pull request when a milestone is ready; the user says "merge" when it should go to main.
