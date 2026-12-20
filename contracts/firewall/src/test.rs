@@ -2,7 +2,12 @@
 extern crate std;
 
 use super::*;
-use soroban_sdk::testutils::{Address as _, Ledger};
+use soroban_sdk::testutils::{Address as _, BytesN as _, Ledger};
+
+/// A random family or guardian hash.
+fn id(env: &Env) -> BytesN<32> {
+    BytesN::random(env)
+}
 
 struct T<'a> {
     env: Env,
@@ -22,8 +27,8 @@ fn setup() -> T<'static> {
 }
 
 fn block(t: &T, recipient: &Address) -> u32 {
-    let family = Address::generate(&t.env);
-    t.fw.record_block(&t.vault, recipient, &family, &100)
+    let family = id(&t.env);
+    t.fw.record_block(&t.vault, recipient, &family, &id(&t.env), &100)
 }
 
 #[test]
@@ -50,7 +55,7 @@ fn new_recipient_with_unusual_amount_is_danger() {
 fn known_recipient_with_unusual_amount_is_caution() {
     let t = setup();
     let r = Address::generate(&t.env);
-    t.fw.record_success(&t.vault, &r);
+    t.fw.record_success(&t.vault, &r, &id(&t.env));
     let v = t.fw.check(&r, &900, &0, &1_240);
     assert_eq!(v.level, Level::Caution);
     assert!(!v.new_to_network);
@@ -60,7 +65,7 @@ fn known_recipient_with_unusual_amount_is_caution() {
 fn flags_escalate_caution_then_danger() {
     let t = setup();
     let r = Address::generate(&t.env);
-    t.fw.record_success(&t.vault, &r);
+    t.fw.record_success(&t.vault, &r, &id(&t.env));
     assert_eq!(block(&t, &r), 1);
     assert_eq!(t.fw.check(&r, &10, &50, &1_000).level, Level::Caution);
     block(&t, &r);
@@ -75,9 +80,9 @@ fn flags_escalate_caution_then_danger() {
 fn one_family_counts_once() {
     let t = setup();
     let r = Address::generate(&t.env);
-    let family = Address::generate(&t.env);
+    let family = id(&t.env);
     for _ in 0..5 {
-        t.fw.record_block(&t.vault, &r, &family, &100);
+        t.fw.record_block(&t.vault, &r, &family, &id(&t.env), &100);
     }
     assert_eq!(t.fw.flags(&r), 1);
 }
@@ -100,19 +105,19 @@ fn only_registered_vaults_can_flag() {
     let t = setup();
     let r = Address::generate(&t.env);
     let stranger = Address::generate(&t.env);
-    let fam = Address::generate(&t.env);
+    let fam = id(&t.env);
     assert_eq!(
-        t.fw.try_record_block(&stranger, &r, &fam, &100),
+        t.fw.try_record_block(&stranger, &r, &fam, &id(&t.env), &100),
         Err(Ok(Error::NotVault))
     );
     assert_eq!(
-        t.fw.try_record_success(&stranger, &r),
+        t.fw.try_record_success(&stranger, &r, &id(&t.env)),
         Err(Ok(Error::NotVault))
     );
     // Removing a vault revokes it.
     t.fw.set_vault(&t.vault, &false);
     assert_eq!(
-        t.fw.try_record_block(&t.vault, &r, &fam, &100),
+        t.fw.try_record_block(&t.vault, &r, &fam, &id(&t.env), &100),
         Err(Ok(Error::NotVault))
     );
 }
@@ -121,9 +126,9 @@ fn only_registered_vaults_can_flag() {
 fn dust_payments_cannot_flag() {
     let t = setup();
     let r = Address::generate(&t.env);
-    let fam = Address::generate(&t.env);
+    let fam = id(&t.env);
     assert_eq!(
-        t.fw.try_record_block(&t.vault, &r, &fam, &9),
+        t.fw.try_record_block(&t.vault, &r, &fam, &id(&t.env), &9),
         Err(Ok(Error::AmountTooSmall))
     );
 }
@@ -192,12 +197,12 @@ fn a_new_vault_only_counts_after_the_public_delay() {
     let (env, fw, _) = setup_with_delay();
     let vault = Address::generate(&env);
     let r = Address::generate(&env);
-    let fam = Address::generate(&env);
+    let fam = id(&env);
     fw.set_vault(&vault, &true);
     assert_eq!(fw.vault_active_at(&vault), Some(1_000_000 + DELAY));
     assert!(!fw.is_vault(&vault));
     assert_eq!(
-        fw.try_record_block(&vault, &r, &fam, &100),
+        fw.try_record_block(&vault, &r, &fam, &id(&env), &100),
         Err(Ok(Error::NotVault))
     );
     // Re-adding doesn't restart or skip the clock.
@@ -206,7 +211,7 @@ fn a_new_vault_only_counts_after_the_public_delay() {
     assert!(!fw.is_vault(&vault));
     env.ledger().with_mut(|l| l.timestamp += 1);
     assert!(fw.is_vault(&vault));
-    assert_eq!(fw.record_block(&vault, &r, &fam, &100), 1);
+    assert_eq!(fw.record_block(&vault, &r, &fam, &id(&env), &100), 1);
 }
 
 #[test]
@@ -217,11 +222,11 @@ fn removing_a_vault_voids_its_flags() {
     t.fw.set_vault(&rogue, &true);
     let shop = Address::generate(&t.env);
     for _ in 0..3 {
-        let fam = Address::generate(&t.env);
-        t.fw.record_block(&rogue, &shop, &fam, &100);
+        let fam = id(&t.env);
+        t.fw.record_block(&rogue, &shop, &fam, &id(&t.env), &100);
     }
-    let fam = Address::generate(&t.env);
-    t.fw.record_block(&good, &shop, &fam, &100);
+    let fam = id(&t.env);
+    t.fw.record_block(&good, &shop, &fam, &id(&t.env), &100);
     assert_eq!(t.fw.flags(&shop), 4);
     assert_eq!(t.fw.check(&shop, &10, &0, &0).level, Level::Danger);
     t.fw.set_vault(&rogue, &false);
@@ -247,7 +252,7 @@ fn the_admin_cannot_write_flags_itself() {
     let (env, fw, admin) = setup_with_delay();
     let r = Address::generate(&env);
     assert_eq!(
-        fw.try_record_block(&admin, &r, &admin, &100),
+        fw.try_record_block(&admin, &r, &id(&env), &id(&env), &100),
         Err(Ok(Error::NotVault))
     );
 }
@@ -265,4 +270,30 @@ fn admin_handover_takes_two_steps() {
     );
     fw.accept_admin(&next);
     assert_eq!(fw.admin_id(), next);
+}
+
+// --------------------------------------------------------- sybil limits
+
+#[test]
+fn one_guardian_counts_once_across_many_families() {
+    let t = setup();
+    let r = Address::generate(&t.env);
+    let one_guardian = id(&t.env);
+    for _ in 0..5 {
+        t.fw.record_block(&t.vault, &r, &id(&t.env), &one_guardian, &100);
+    }
+    assert_eq!(t.fw.flags(&r), 1);
+}
+
+#[test]
+fn each_family_vouches_once() {
+    let t = setup();
+    let r = Address::generate(&t.env);
+    let fam = id(&t.env);
+    for _ in 0..5 {
+        t.fw.record_success(&t.vault, &r, &fam);
+    }
+    assert_eq!(t.fw.recipient(&r).successes, 1);
+    t.fw.record_success(&t.vault, &r, &id(&t.env));
+    assert_eq!(t.fw.recipient(&r).successes, 2);
 }

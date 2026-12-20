@@ -26,6 +26,7 @@ fn config() -> Config {
         settings_delay: DAY,
         min_payments: 2,
         min_age: 7 * DAY,
+        min_stake: 200,
     }
 }
 
@@ -252,6 +253,32 @@ fn dust_blocks_do_not_flag_but_still_refund() {
     assert_eq!(t.vault.block(&g, &id), 0);
     assert_eq!(t.fw.flags(&target), 1);
     assert_eq!(t.balance(&o), 1_960);
+}
+
+#[test]
+fn families_without_money_at_stake_cannot_flag() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.family(&g); // 1,960 in the vault
+    let target = t.addr();
+    // Pay almost everything: only 160 would be left in the vault, under the 200 stake.
+    let id = t.vault.pay(&o, &target, &1_800).hold_id;
+    assert_eq!(t.vault.block(&g, &id), 0);
+    assert_eq!(t.fw.flags(&target), 0);
+    assert_eq!(t.balance(&o), 1_960);
+}
+
+#[test]
+fn one_guardian_for_many_families_counts_once() {
+    let t = setup();
+    let g = t.addr();
+    let target = t.addr();
+    for _ in 0..4 {
+        let o = t.family(&g);
+        let id = t.vault.pay(&o, &target, &900).hold_id;
+        t.vault.block(&g, &id);
+    }
+    assert_eq!(t.fw.flags(&target), 1);
 }
 
 #[test]
