@@ -1,0 +1,11 @@
+{
+  "name": "pause-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Deploy Pause to Stellar testnet and replay the scam story on-chain.",
+  "scripts": {
+    "deploy": "node deploy.mjs",
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": { "@stellar/stellar-sdk": "17.4.0" }
+}
