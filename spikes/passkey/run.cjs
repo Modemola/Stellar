@@ -7,11 +7,11 @@ const { chromium } = require("playwright");
   const cdp = await ctx.newCDPSession(p);
   await cdp.send("WebAuthn.enable");
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
-  await p.goto("http://localhost:5199/");
+  await p.goto("http://localhost:5199/" + (process.argv[2] || ""));
   const t0 = Date.now();
-  while (Date.now() - t0 < 150000) {
+  while (Date.now() - t0 < 300000) {
     const r = await p.evaluate(() => window.__result);
-    if (r && /done|failed|error/.test(r.stage)) { console.log("RESULT", JSON.stringify(r).slice(0, 1500)); break; }
+    if (r && /done|failed|error/.test(r.stage)) { console.log("RESULT", JSON.stringify(r).slice(0, 4000)); break; }
     await p.waitForTimeout(1000);
   }
   const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId });

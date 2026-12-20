@@ -23,7 +23,9 @@
 //!   so "move it to a safe account" scams don't bypass the pause;
 //! * while there is a guardian, weakening changes (new guardian, removing the
 //!   guardian, adding a trusted payee) wait out a delay, and the guardian sees
-//!   them. The guardian can approve them early but can't veto them forever.
+//!   them. The guardian can approve them early but can't veto them forever;
+//! * the rules are fixed at deployment: the vault has no admin and can't be
+//!   upgraded.
 #![no_std]
 
 use soroban_sdk::{
@@ -184,7 +186,6 @@ pub struct PayResult {
 #[contracttype]
 #[derive(Clone)]
 enum Key {
-    Admin,
     Firewall,
     Token,
     Config,
@@ -257,25 +258,15 @@ pub struct VaultContract;
 
 #[contractimpl]
 impl VaultContract {
-    pub fn __constructor(
-        env: Env,
-        admin: Address,
-        firewall: Address,
-        token: Address,
-        config: Config,
-    ) {
+    /// The rules are fixed here, forever: there is no admin and no upgrade,
+    /// so nobody (including the people who deployed it) can shorten the
+    /// pauses or switch off the safety checks later.
+    pub fn __constructor(env: Env, firewall: Address, token: Address, config: Config) {
         let s = env.storage().instance();
-        s.set(&Key::Admin, &admin);
         s.set(&Key::Firewall, &firewall);
         s.set(&Key::Token, &token);
         s.set(&Key::Config, &config);
         s.set(&Key::NextId, &1u64);
-    }
-
-    pub fn set_config(env: Env, config: Config) {
-        let admin: Address = env.storage().instance().get(&Key::Admin).unwrap();
-        admin.require_auth();
-        env.storage().instance().set(&Key::Config, &config);
     }
 
     // ------------------------------------------------------------ accounts
