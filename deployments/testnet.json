@@ -1,45 +1,46 @@
 {
   "network": "testnet",
   "rpc": "https://soroban-testnet.stellar.org",
-  "deployedAt": "2026-12-20T18:00:03.152Z",
+  "deployedAt": "2026-12-20T18:15:47.328Z",
   "txs": {
-    "token_sac": "ad92c66923af7893924f6febc5a5593c7388d8d0200ec3c09f7079bc74b18c0a",
-    "firewall_upload": "cbef84b5bff535fa864d7b9bba5afec762a9bc234e7537be58f68fb0bf32c09f",
-    "firewall_deploy": "0305acd004a9ceaffa9d6de8ff12e6f3444538864d8fcb7efb6a78ce91dd1f12",
-    "vault_upload": "c93175818959e6dd3b2a702b66c0f7b2ff7a8c03adae58313480e3a6a0fd6b5a",
-    "vault_deploy": "b846957cf7db9f18746e86c7e0c955aecb79d026f393a2c38fc8602172c2c205",
-    "faucet_upload": "1316c126285c692e02148353c34a559c539fe208aca233d1a6d6a690582ebb02",
-    "faucet_deploy": "f5ca0dd5d9f0126b8280c22b13c59dbe9d82a3863e188faa9e046de586db0a87",
-    "firewall_set_vault": "b8edaf51734908df67cccaa4fef3015c826b84a2dbe54b8dbcf62516db2e8a11",
-    "token_set_admin": "8686ec373ec234b732618fc2860d61ac2c72052d9b38979dd88f99631f171c72"
+    "token_sac": "2f4c503e8c60d43b0d6c526087487daddfe9e507b327db66599a569d2e1f32d6",
+    "firewall_upload": "09c2f37ecedf739a4c3ff1b64ba524545b7990264c5f86b2d1767feb784fc40a",
+    "firewall_deploy": "f49951350cf0570e052a8d572e460ef62518ad56fb53fc97bf7aaed2878f6de2",
+    "vault_upload": "a51329627d5fad9b05f923c2c4431205631538db105667970fc3e4a6dc708b44",
+    "vault_deploy": "8c4838cc1e31dcc9d78dec391ca74223327836bb3a6e26b5c36513fb991e5758",
+    "faucet_upload": "6d9fbf8fb5be979571e707a34aae7191b4bd156121dbf5461a4c9644fbadb5b4",
+    "faucet_deploy": "e1e27e816f2473353952f5c05ab1bccedab5a0c6086a223fd3afb742a7eb440d",
+    "firewall_set_vault": "858ff1fcd606fa4f161ba14faefc148cd2b5f6371216594250e13217e3542059",
+    "token_set_admin": "cbe54b958f457a13169ca3ed90fd5373ef43665c7ff6a3ef18e099cc9081efbd"
   },
   "contracts": {
-    "firewall": "CDOSVSZ4JC6QXDQQLMNSOUREHTXSADRG2IJ66KJJVEPCYYBSYXI22P6X",
-    "vault": "CCGCI3ZOV35BFTDWAMP2AD2FO65JX6XD23GUOHZURYMEDS2YMNKMPURY",
-    "faucet": "CAGNG4RD6VCFCHPY4BGOBUQEVGVVYBOBQAQOAMYW5IV75G3RA6HMV7P7",
-    "token": "CCIGKKER6FBI24GPGOGWM7TYJEAPJAJS2CCJTWPDLZQI4UGNJ2W7VB5N"
+    "firewall": "CBCKM7COY54324MRS2U3LF67QUFJESWKGJS4NBD2YWWXJUSKCJS7AYGE",
+    "vault": "CAUPQBEVKH6ZG5DDQXLW5VO5AQ3RHHEBQQI7EUUFVMAMXDK3YG7F7TWQ",
+    "faucet": "CDIG2DEWOFU56DKDOU3UESPWPTH5BE3OVBI4H5JSAJ4Z5PRO5ZMSHNPH",
+    "token": "CCEM2PPK76VT56XN2L52TL5TQHYW4ONF4S5GBNXEH5NYRC4ON35HZTDE"
   },
   "wasmHashes": {
-    "firewall": "71b1a622129352865cb2232261ba32ac710d57110f09919eef126f918af4d71e",
-    "vault": "2a1d2395811cca4e697e2c2b8addf310c8f23e2b9676284942fc86f92272d4c2",
+    "firewall": "c1c516902cd4d297497e19c02b7272b78c7ccd00e00089f52d403a42f11c0b69",
+    "vault": "220fe512b8b3e27391838d3c68cbab456089176d6441b1371a49318dbcf18559",
     "faucet": "3337ab571d6862a3bcce921637f574a52286a01f593d93d9b949215ccd90761c"
   },
   "token": {
     "code": "USDP",
-    "issuer": "GD4PWMUZHW5JEJ35ZVFONCTIMHT5RNSDI7S2VHXXRIEW6YBYUDROHRVM",
+    "issuer": "GBFACUJWB4FINBCVR4BVDUGVR656ZS35OTMWK55F4QNRNNMY44TTOHV6",
     "decimals": 7
   },
-  "admin": "GD4PWMUZHW5JEJ35ZVFONCTIMHT5RNSDI7S2VHXXRIEW6YBYUDROHRVM",
+  "admin": "GBFACUJWB4FINBCVR4BVDUGVR656ZS35OTMWK55F4QNRNNMY44TTOHV6",
   "params": {
     "vault": {
       "hold_short": 120,
       "hold_long": 600,
       "settings_delay": 600,
-      "min_payments": 0,
-      "min_age": 0
+      "min_payments": 1,
+      "min_age": 60
     },
     "firewallMinFlagUsd": 50,
+    "firewallRoleDelaySecs": 60,
     "faucetUsdPerClaim": 2000,
-    "note": "Short testnet timings so the story fits in minutes; realistic values (as in the contract tests) are 1h/24h holds and 2 payments + 7 days before a family's block counts."
+    "note": "Every rule is on; testnet clocks are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay, 2 payments + 7 days before a family's block counts, 7-day delay for new vaults/attesters. Vault rules are fixed at deploy (no admin, no upgrade)."
   }
 }

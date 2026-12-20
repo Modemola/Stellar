@@ -13,6 +13,15 @@
 //!   can do to an honest recipient is delay payments, with the reason shown.
 //! * A recipient **verified** by a registered attester (e.g. a licensed payment
 //!   company) is capped at caution.
+//!
+//! Limits on the admin (the intended admin is a multisig of partner wallets):
+//! * the admin can't write flags itself: only registered vaults can;
+//! * a new vault or attester only becomes active after a public delay
+//!   (`role_delay`), announced by event, so wallets can see it coming;
+//! * removing a vault is instant and **voids every flag it wrote**; removing
+//!   an attester voids its verifications;
+//! * handing over the admin role takes two steps (propose, then accept);
+//! * the contract can't be upgraded: nobody can change these rules later.
 #![no_std]
 
 use soroban_sdk::{
@@ -42,6 +51,7 @@ pub enum Error {
     NotVault = 1,
     NotAttester = 2,
     AmountTooSmall = 3,
+    NotPendingAdmin = 4,
 }
 
 #[contracttype]
@@ -74,6 +84,8 @@ pub struct Verdict {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Block {
     pub family: Address,
+    /// The vault that reported it. If that vault is removed, the flag stops counting.
+    pub vault: Address,
     pub at: u64,
 }
 
@@ -82,7 +94,8 @@ pub struct Block {
 pub struct Recipient {
     pub blocks: Vec<Block>,
     pub successes: u32,
-    pub verified: bool,
+    /// The attester who verified this recipient, if any.
+    pub verified_by: Option<Address>,
 }
 
 #[contracttype]
@@ -97,7 +110,9 @@ pub struct RadarEntry {
 #[derive(Clone)]
 enum Key {
     Admin,
+    PendingAdmin,
     MinAmount,
+    RoleDelay,
     Vault(Address),
     Attester(Address),
     Recipient(Address),
@@ -111,6 +126,31 @@ pub struct Flagged {
     pub recipient: Address,
     pub family: Address,
     pub flags: u32,
+}
+
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum Role {
+    Vault = 0,
+    Attester = 1,
+}
+
+/// A vault or attester was added (active from `active_at`) or removed.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RoleChanged {
+    #[topic]
+    pub who: Address,
+    pub role: Role,
+    pub added: bool,
+    pub active_at: u64,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AdminChanged {
+    pub admin: Address,
 }
 
 #[contractevent]
@@ -129,9 +169,11 @@ pub struct FirewallContract;
 impl FirewallContract {
     /// `min_amount`: smallest escrowed payment whose block can create a flag
     /// (in the token's smallest units), so flags can't be made with dust.
-    pub fn __constructor(env: Env, admin: Address, min_amount: i128) {
+    /// `role_delay`: seconds before a newly added vault or attester counts.
+    pub fn __constructor(env: Env, admin: Address, min_amount: i128, role_delay: u64) {
         env.storage().instance().set(&Key::Admin, &admin);
         env.storage().instance().set(&Key::MinAmount, &min_amount);
+        env.storage().instance().set(&Key::RoleDelay, &role_delay);
         env.storage()
             .instance()
             .set(&Key::Radar, &Vec::<Address>::new(&env));
@@ -139,18 +181,53 @@ impl FirewallContract {
 
     // ----------------------------------------------------------- governance
 
+    /// Add (after `role_delay`) or remove (at once) a vault.
     pub fn set_vault(env: Env, vault: Address, allowed: bool) {
         Self::admin(&env).require_auth();
-        Self::set_flag(&env, Key::Vault(vault), allowed);
+        Self::set_role(&env, Role::Vault, vault, allowed);
     }
 
+    /// Add (after `role_delay`) or remove (at once) an attester.
     pub fn set_attester(env: Env, attester: Address, allowed: bool) {
         Self::admin(&env).require_auth();
-        Self::set_flag(&env, Key::Attester(attester), allowed);
+        Self::set_role(&env, Role::Attester, attester, allowed);
     }
 
+    /// Step 1 of handing over the admin role.
+    pub fn propose_admin(env: Env, new_admin: Address) {
+        Self::admin(&env).require_auth();
+        env.storage().instance().set(&Key::PendingAdmin, &new_admin);
+    }
+
+    /// Step 2: the new admin accepts.
+    pub fn accept_admin(env: Env, new_admin: Address) -> Result<(), Error> {
+        new_admin.require_auth();
+        let pending: Option<Address> = env.storage().instance().get(&Key::PendingAdmin);
+        if pending != Some(new_admin.clone()) {
+            return Err(Error::NotPendingAdmin);
+        }
+        env.storage().instance().set(&Key::Admin, &new_admin);
+        env.storage().instance().remove(&Key::PendingAdmin);
+        AdminChanged { admin: new_admin }.publish(&env);
+        Ok(())
+    }
+
+    pub fn admin_id(env: Env) -> Address {
+        Self::admin(&env)
+    }
+
+    /// Registered and past its delay.
     pub fn is_vault(env: Env, vault: Address) -> bool {
-        env.storage().persistent().has(&Key::Vault(vault))
+        Self::active_role(&env, Key::Vault(vault))
+    }
+
+    pub fn is_attester(env: Env, attester: Address) -> bool {
+        Self::active_role(&env, Key::Attester(attester))
+    }
+
+    /// When a vault becomes (or became) active; None if not registered.
+    pub fn vault_active_at(env: Env, vault: Address) -> Option<u64> {
+        env.storage().persistent().get(&Key::Vault(vault))
     }
 
     // -------------------------------------------------------------- signals
@@ -166,7 +243,7 @@ impl FirewallContract {
         amount: i128,
     ) -> Result<u32, Error> {
         vault.require_auth();
-        if !Self::is_vault(env.clone(), vault) {
+        if !Self::is_vault(env.clone(), vault.clone()) {
             return Err(Error::NotVault);
         }
         let min: i128 = env.storage().instance().get(&Key::MinAmount).unwrap_or(0);
@@ -188,6 +265,7 @@ impl FirewallContract {
         }
         r.blocks.push_back(Block {
             family: family.clone(),
+            vault,
             at: now,
         });
         while r.blocks.len() > MAX_BLOCKS {
@@ -226,15 +304,15 @@ impl FirewallContract {
         verified: bool,
     ) -> Result<(), Error> {
         attester.require_auth();
-        if !env
-            .storage()
-            .persistent()
-            .has(&Key::Attester(attester.clone()))
-        {
+        if !Self::is_attester(env.clone(), attester.clone()) {
             return Err(Error::NotAttester);
         }
         let mut r = Self::load(&env, &recipient);
-        r.verified = verified;
+        r.verified_by = if verified {
+            Some(attester.clone())
+        } else {
+            None
+        };
         Self::save(&env, &recipient, &r);
         Verified {
             recipient,
@@ -259,6 +337,10 @@ impl FirewallContract {
         let r = Self::load(&env, &recipient);
         let flags = Self::active(&env, &r.blocks, env.ledger().timestamp()).len();
         let new_to_network = r.successes == 0;
+        let verified = match &r.verified_by {
+            Some(a) => Self::is_attester(env.clone(), a.clone()),
+            None => false,
+        };
         let unusual = (typical > 0 && amount > typical.saturating_mul(3))
             || (balance > 0 && amount.saturating_mul(2) > balance);
         let mut level = if flags >= DANGER_FLAGS {
@@ -272,7 +354,7 @@ impl FirewallContract {
         } else {
             Level::Clear
         };
-        if r.verified && level == Level::Danger {
+        if verified && level == Level::Danger {
             level = Level::Caution;
         }
         Verdict {
@@ -280,7 +362,7 @@ impl FirewallContract {
             flags,
             new_to_network,
             unusual,
-            verified: r.verified,
+            verified,
         }
     }
 
@@ -324,21 +406,62 @@ impl FirewallContract {
         env.storage().instance().get(&Key::Admin).unwrap()
     }
 
-    fn set_flag(env: &Env, key: Key, on: bool) {
-        if on {
-            env.storage().persistent().set(&key, &true);
+    fn set_role(env: &Env, role: Role, who: Address, add: bool) {
+        let key = match role {
+            Role::Vault => Key::Vault(who.clone()),
+            Role::Attester => Key::Attester(who.clone()),
+        };
+        let mut active_at = 0;
+        if add {
+            // Re-adding an existing role keeps its original activation time.
+            active_at = match env.storage().persistent().get::<_, u64>(&key) {
+                Some(t) => t,
+                None => {
+                    let delay: u64 = env.storage().instance().get(&Key::RoleDelay).unwrap_or(0);
+                    env.ledger().timestamp() + delay
+                }
+            };
+            env.storage().persistent().set(&key, &active_at);
             env.storage()
                 .persistent()
                 .extend_ttl(&key, TTL_THRESHOLD, TTL);
         } else {
             env.storage().persistent().remove(&key);
         }
+        RoleChanged {
+            who,
+            role,
+            added: add,
+            active_at,
+        }
+        .publish(env);
     }
 
+    fn active_role(env: &Env, key: Key) -> bool {
+        match env.storage().persistent().get::<_, u64>(&key) {
+            Some(t) => env.ledger().timestamp() >= t,
+            None => false,
+        }
+    }
+
+    /// Blocks inside the window whose reporting vault is still registered.
     fn active(env: &Env, blocks: &Vec<Block>, now: u64) -> Vec<Block> {
         let mut out = Vec::new(env);
+        // Usually every block comes from the same few vaults: remember answers.
+        let mut seen: Vec<(Address, bool)> = Vec::new(env);
         for b in blocks.iter() {
-            if now.saturating_sub(b.at) < WINDOW_SECS {
+            if now.saturating_sub(b.at) >= WINDOW_SECS {
+                continue;
+            }
+            let ok = match seen.iter().find(|(v, _)| *v == b.vault) {
+                Some((_, ok)) => ok,
+                None => {
+                    let ok = Self::active_role(env, Key::Vault(b.vault.clone()));
+                    seen.push_back((b.vault.clone(), ok));
+                    ok
+                }
+            };
+            if ok {
                 out.push_back(b);
             }
         }
@@ -369,7 +492,7 @@ impl FirewallContract {
             .unwrap_or(Recipient {
                 blocks: Vec::new(env),
                 successes: 0,
-                verified: false,
+                verified_by: None,
             })
     }
 

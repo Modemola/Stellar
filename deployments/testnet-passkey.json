@@ -1,0 +1,63 @@
+{
+  "ranAt": "2026-12-20",
+  "how": "cd spikes/passkey && npm install && npx vite --host localhost, then node run.cjs vault.html (headless Chromium with a virtual WebAuthn authenticator)",
+  "wallet": "CD456CO6XWQJJI2UE7N2PHLKWBFD6Z66AN57OM5CWMLIG7ATQCQVP52B",
+  "vault": "CAUPQBEVKH6ZG5DDQXLW5VO5AQ3RHHEBQQI7EUUFVMAMXDK3YG7F7TWQ",
+  "steps": [
+    {
+      "what": "faucet: $2,000 to the passkey wallet",
+      "tx": "bb1cd102ea99056724da13a4d825403379940121705986f1fb98d59243810641",
+      "signer": "key",
+      "ms": 3126
+    },
+    {
+      "what": "open vault",
+      "tx": "5bc2fe2e54cfe8867b206c800af20fe1b7b911c1ecae47ca0dff7599107a757a",
+      "signer": "passkey",
+      "ms": 5104
+    },
+    {
+      "what": "deposit $1,240",
+      "tx": "f1e847172f1dab91a229f6356872fd1ce6d79f72c83d2a61b5b29509f4996335",
+      "signer": "passkey",
+      "ms": 5083
+    },
+    {
+      "what": "invite guardian",
+      "tx": "095141d3cd700335b7346fd65ecaf9b298924f0dd9c7ee1f2b6c621f3b38ff5a",
+      "signer": "passkey",
+      "ms": 5067
+    },
+    {
+      "what": "guardian accepts",
+      "tx": "f191fb58744eb2880404841413a4101b5b7496a4f99c511620731b82ecbacc1e",
+      "signer": "key",
+      "ms": 5657
+    },
+    {
+      "what": "pay $900 to a stranger (held: danger)",
+      "tx": "6b87238e8fbad55a5e7d1a46906e17a9e9c390cd92aafb96e82068e7a03e49c3",
+      "signer": "passkey",
+      "ms": 4028
+    },
+    {
+      "what": "guardian blocks it",
+      "tx": "1bc24f2f9fa56eba79b3f6dd1340087cf80f29483f87d538445279a3b418cd27",
+      "signer": "key",
+      "ms": 5585
+    },
+    {
+      "what": "withdraw $100 (small: instant)",
+      "tx": "61e7d2b7d6b8e30d856273b646376c7fdb0f830fed1b38aad9924a4be770b6f9",
+      "signer": "passkey",
+      "ms": 3886
+    }
+  ],
+  "after": {
+    "balance": 1140,
+    "held": 0,
+    "scammerFlags": 0,
+    "note": "0 flags is correct: a brand-new family's block doesn't count"
+  },
+  "passkeySignatures": 5
+}

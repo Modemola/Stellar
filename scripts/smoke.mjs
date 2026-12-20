@@ -18,10 +18,10 @@ const step = (what, hash, extra = "") => {
 };
 
 // People. Classic accounts need a trustline to hold the test dollar.
-const [mum, tolu, shop, scammer, partner] = await Promise.all(
-  Array.from({ length: 5 }, () => fundedKey()),
+const [mum, tolu, shop, scammer, partner, sock, accomplice] = await Promise.all(
+  Array.from({ length: 7 }, () => fundedKey()),
 );
-for (const kp of [mum, shop]) {
+for (const kp of [mum, shop, sock]) {
   await submitOps(kp, [Operation.changeTrust({ asset: usdp })], tb, { classic: true });
 }
 
@@ -30,6 +30,7 @@ const vt = await client(vault, tolu);
 const me = mum.publicKey();
 
 step("Mum claims $2,000 test dollars", (await invoke(await client(faucet, mum), "claim", { to: me })).hash);
+const opened = Date.now();
 step("Mum opens a Pause vault", (await invoke(vm, "open", { owner: me })).hash);
 step("Mum deposits $1,240", (await invoke(vm, "deposit", { from: me, owner: me, amount: dollars(1240) })).hash);
 step("Mum invites Tolu as guardian",
@@ -40,6 +41,28 @@ let r = await invoke(vm, "pay", { owner: me, to: shop.publicKey(), amount: dolla
 if (!r.result.sent) throw new Error("ordinary payment should be instant");
 step("Mum pays the pharmacy $30: sent at once", r.hash, `verdict level ${r.result.verdict.level}`);
 
+// A rival makes a brand-new account to smear the pharmacy. Its "guardian"
+// blocks a big payment, but a family with no history can't create flags.
+const vs = await client(vault, sock);
+const va = await client(vault, accomplice);
+const sk = sock.publicKey();
+await invoke(await client(faucet, sock), "claim", { to: sk });
+await invoke(vs, "open", { owner: sk });
+await invoke(vs, "deposit", { from: sk, owner: sk, amount: dollars(1000) });
+await invoke(vs, "propose", { owner: sk, change: { tag: "Guardian", values: [accomplice.publicKey()] } });
+await invoke(va, "accept_guardian", { guardian: accomplice.publicKey(), owner: sk });
+r = await invoke(vs, "pay", { owner: sk, to: shop.publicKey(), amount: dollars(900) });
+r = await invoke(va, "block", { guardian: accomplice.publicKey(), hold_id: r.result.hold_id });
+if (r.result !== 0) throw new Error("a brand-new family must not create flags");
+step("A brand-new sock-puppet account tries to flag the pharmacy: ignored", r.hash, `pharmacy flags ${r.result}`);
+
+// Mum's family is established once it has history (testnet: 1 payment + 60 s).
+const wait = 61_000 - (Date.now() - opened);
+if (wait > 0) {
+  console.log(`    (waiting ${Math.ceil(wait / 1000)}s until Mum's account is a minute old)`);
+  await new Promise((res) => setTimeout(res, wait));
+}
+
 r = await invoke(vm, "pay", { owner: me, to: scammer.publicKey(), amount: dollars(900) });
 if (r.result.sent) throw new Error("scam payment should be held");
 const holdId = r.result.hold_id;
@@ -48,6 +71,7 @@ step("Mum sends $900 to 'Bank Security Team': PAUSED", r.hash,
   `level ${vd.level} (2 = danger), new to network ${vd.new_to_network}, unusual ${vd.unusual}, hold #${holdId}`);
 
 r = await invoke(vt, "block", { guardian: tolu.publicKey(), hold_id: holdId });
+if (r.result !== 1) throw new Error("an established family's block should flag");
 step("Tolu blocks it: money back to Mum, scammer flagged", r.hash, `flags now ${r.result}`);
 
 const acct = await read(vm, "account", { owner: me });
@@ -63,7 +87,7 @@ if (verdict.flags < 1) throw new Error("scammer should be flagged");
 
 writeFileSync("../deployments/testnet-smoke.json", JSON.stringify({
   ranAt: new Date().toISOString(),
-  accounts: { mum: me, tolu: tolu.publicKey(), shop: shop.publicKey(), scammer: scammer.publicKey() },
+  accounts: { mum: me, tolu: tolu.publicKey(), shop: shop.publicKey(), scammer: scammer.publicKey(), sock: sk },
   steps,
   partnerCheck: { recipient: scammer.publicKey(), level: verdict.level, flags: verdict.flags },
   mumAfter: { balance: fromUnits(acct.balance), held: fromUnits(acct.held) },

@@ -35,11 +35,8 @@ fn setup() -> T<'static> {
     env.ledger().with_mut(|l| l.timestamp = 1_000_000);
     let admin = Address::generate(&env);
     let sac = env.register_stellar_asset_contract_v2(admin.clone());
-    let fw_id = env.register(FirewallContract, (admin.clone(), MIN_FLAG));
-    let vault_id = env.register(
-        VaultContract,
-        (admin.clone(), fw_id.clone(), sac.address(), config()),
-    );
+    let fw_id = env.register(FirewallContract, (admin.clone(), MIN_FLAG, 0u64));
+    let vault_id = env.register(VaultContract, (fw_id.clone(), sac.address(), config()));
     let fw = FirewallContractClient::new(&env, &fw_id);
     fw.set_vault(&vault_id, &true);
     T {

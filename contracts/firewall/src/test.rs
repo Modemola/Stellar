@@ -14,7 +14,7 @@ fn setup() -> T<'static> {
     let env = Env::default();
     env.mock_all_auths();
     let admin = Address::generate(&env);
-    let id = env.register(FirewallContract, (admin, 10i128));
+    let id = env.register(FirewallContract, (admin, 10i128, 0u64));
     let fw = FirewallContractClient::new(&env, &id);
     let vault = Address::generate(&env);
     fw.set_vault(&vault, &true);
@@ -172,4 +172,97 @@ fn block_list_is_bounded() {
         block(&t, &r);
     }
     assert_eq!(t.fw.flags(&r), MAX_BLOCKS);
+}
+
+// ------------------------------------------------------------ admin limits
+
+const DELAY: u64 = 7 * 24 * 3600;
+
+fn setup_with_delay() -> (Env, FirewallContractClient<'static>, Address) {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().with_mut(|l| l.timestamp = 1_000_000);
+    let admin = Address::generate(&env);
+    let id = env.register(FirewallContract, (admin.clone(), 10i128, DELAY));
+    (env.clone(), FirewallContractClient::new(&env, &id), admin)
+}
+
+#[test]
+fn a_new_vault_only_counts_after_the_public_delay() {
+    let (env, fw, _) = setup_with_delay();
+    let vault = Address::generate(&env);
+    let r = Address::generate(&env);
+    let fam = Address::generate(&env);
+    fw.set_vault(&vault, &true);
+    assert_eq!(fw.vault_active_at(&vault), Some(1_000_000 + DELAY));
+    assert!(!fw.is_vault(&vault));
+    assert_eq!(
+        fw.try_record_block(&vault, &r, &fam, &100),
+        Err(Ok(Error::NotVault))
+    );
+    // Re-adding doesn't restart or skip the clock.
+    env.ledger().with_mut(|l| l.timestamp += DELAY - 1);
+    fw.set_vault(&vault, &true);
+    assert!(!fw.is_vault(&vault));
+    env.ledger().with_mut(|l| l.timestamp += 1);
+    assert!(fw.is_vault(&vault));
+    assert_eq!(fw.record_block(&vault, &r, &fam, &100), 1);
+}
+
+#[test]
+fn removing_a_vault_voids_its_flags() {
+    let t = setup();
+    let good = t.vault.clone();
+    let rogue = Address::generate(&t.env);
+    t.fw.set_vault(&rogue, &true);
+    let shop = Address::generate(&t.env);
+    for _ in 0..3 {
+        let fam = Address::generate(&t.env);
+        t.fw.record_block(&rogue, &shop, &fam, &100);
+    }
+    let fam = Address::generate(&t.env);
+    t.fw.record_block(&good, &shop, &fam, &100);
+    assert_eq!(t.fw.flags(&shop), 4);
+    assert_eq!(t.fw.check(&shop, &10, &0, &0).level, Level::Danger);
+    t.fw.set_vault(&rogue, &false);
+    assert_eq!(t.fw.flags(&shop), 1);
+    assert_eq!(t.fw.check(&shop, &10, &0, &0).level, Level::Caution);
+    assert_eq!(t.fw.radar().get(0).unwrap().flags, 1);
+}
+
+#[test]
+fn removing_an_attester_voids_its_verifications() {
+    let t = setup();
+    let attester = Address::generate(&t.env);
+    t.fw.set_attester(&attester, &true);
+    let r = Address::generate(&t.env);
+    t.fw.set_verified(&attester, &r, &true);
+    assert!(t.fw.check(&r, &10, &0, &0).verified);
+    t.fw.set_attester(&attester, &false);
+    assert!(!t.fw.check(&r, &10, &0, &0).verified);
+}
+
+#[test]
+fn the_admin_cannot_write_flags_itself() {
+    let (env, fw, admin) = setup_with_delay();
+    let r = Address::generate(&env);
+    assert_eq!(
+        fw.try_record_block(&admin, &r, &admin, &100),
+        Err(Ok(Error::NotVault))
+    );
+}
+
+#[test]
+fn admin_handover_takes_two_steps() {
+    let (env, fw, admin) = setup_with_delay();
+    let next = Address::generate(&env);
+    let stranger = Address::generate(&env);
+    fw.propose_admin(&next);
+    assert_eq!(fw.admin_id(), admin);
+    assert_eq!(
+        fw.try_accept_admin(&stranger),
+        Err(Ok(Error::NotPendingAdmin))
+    );
+    fw.accept_admin(&next);
+    assert_eq!(fw.admin_id(), next);
 }

@@ -1,1 +1,4 @@
-export default { server: { port: 5199, strictPort: true }, define: { global: "globalThis" } };
+export default {
+  server: { port: 5199, strictPort: true, fs: { allow: ["../.."] } },
+  define: { global: "globalThis" },
+};
