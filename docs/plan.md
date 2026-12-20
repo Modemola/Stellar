@@ -1,6 +1,8 @@
 # Pre-mortem and build plan — Pause
 
-*Dec 20, 2026. Deadline Dec 30 (time/timezone TBD).*
+*Dec 20, 2026. Deadline **Dec 29** (DoraHacks countdown is the official clock).*
+
+**Judging (official, /100):** Working product 30 · Innovation 25 · Market fit 25 · Code quality 20. Judges clone, build and run; unconfirmable claims count as not done; video is optional.
 
 ## Pre-mortem: "Results are out. We didn't place. Why?"
 
@@ -28,40 +30,40 @@ Because it lives on Stellar's public ledger, it's **an open anti-scam layer any 
 Abuse control: warnings are weighted by how many *distinct* guardians blocked, decay over time, and only ever *warn*. They never block a payment on their own.
 
 ## Fixes ranked by impact per day of work
+*Re-ranked against the official criteria (WP = Working product, In = Innovation, MF = Market fit, CQ = Code quality).*
 
-| Rank | Fix | Solves | Impact /10 | Days | Impact/day |
+| Rank | Fix | Criterion | Impact /10 | Days | Impact/day |
 |---|---|---|---|---|---|
-| 1 | Get the official judging criteria & submission rules | 11 | 8 | 0.1 | 80 |
-| 2 | Pick a strong name + one-line tagline | 3, 12 | 4 | 0.1 | 40 |
-| 3 | Timeboxed spike: smart-account kit vs our own vault contract; decide by end of Dec 21 | 8 | 8 | 0.5 | 16 |
-| 4 | Smart defaults: trusted payees, small amounts and verified merchants are instant | 4 | 7 | 0.5 | 14 |
-| 5 | Security changes (add trusted payee, raise limit, remove guardian) go through the delay + alert | 6 | 7 | 0.5 | 14 |
-| 6 | Real-user test with 5 people (parents, relatives) → quotes for the video | 9 | 7 | 0.5 | 14 |
-| 7 | Submission polish: README, architecture diagram, threat model, contract & explorer links | 3, 10 | 7 | 0.5 | 14 |
-| 8 | **Zero-setup demo**: one link, pre-funded accounts, split screen "Grandma \| Daughter" on one device, works on a phone | 2 | 10 | 1 | 10 |
-| 9 | **Story-driven 2-minute video** (scam call → pause → block → money back → the network learns) | 1 | 10 | 1 | 10 |
-| 10 | Security tests: invariants ("guardian can never move funds", "held funds always return or release") + property tests | 6, 3 | 6 | 0.75 | 8 |
-| 11 | Real alerts to the guardian's phone (installable web app push, Telegram bot as fallback) | 7 | 7 | 1 | 7 |
-| 12 | **Shared scam registry** + risk signals (brand-new account, large share of balance, blocked by others) | 5, 3 | 9 | 1.5 | 6 |
-| 13 | Design system + the hero "pause" animation + large-text accessibility | 12 | 8 | 2 | 4 |
-| — | *Cut unless ahead:* cash in/out via anchor (3.3), AI-agent spending mode (2.7), AI "is this a scam?" coach (2.7), multi-language (3), social recovery (2), mainnet deploy (needs real funds) | | | | |
+| 1 | Name + one-line tagline | In, MF | 4 | 0.1 | 40 |
+| 2 | **Judge-proof run path**: fresh clone → 3 commands → works; live link on GitHub Pages; contract IDs + explorer links in README | WP | 10 | 0.5 | 20 |
+| 3 | CI on GitHub (fmt, clippy, contract tests, web build + tests) with a green badge | CQ | 6 | 0.3 | 20 |
+| 4 | Timeboxed spike: passkey smart account vs own vault contract; decide by end of Dec 21 | WP | 8 | 0.5 | 16 |
+| 5 | Smart defaults: trusted payees and small amounts are instant | MF | 7 | 0.5 | 14 |
+| 6 | Security changes (add trusted payee, raise limit, remove guardian) go through the delay + alert | In, CQ | 7 | 0.5 | 14 |
+| 7 | Real-user test with 5 people, documented with consent → market-fit evidence | MF | 7 | 0.5 | 14 |
+| 8 | Market-fit write-up: who pays, why now, evidence ($7.7B), diaspora wedge, wallet SDK model | MF | 6 | 0.5 | 12 |
+| 9 | **Zero-setup demo**: one link, split screen "Grandma \| Daughter", demo accounts funded automatically (no keys in repo) | WP | 10 | 1 | 10 |
+| 10 | Security tests: invariants ("guardian can never move funds", "held funds always return or release") + property tests | CQ | 7 | 0.75 | 9 |
+| 11 | **Shared scam registry** + risk warnings (new account, big share of balance, blocked by others) | In | 9 | 1.5 | 6 |
+| 12 | Design system + hero "pause" animation + large-text accessibility | WP, MF | 7 | 1.5 | 5 |
+| 13 | 2-minute story video (optional per rules; helps judges grasp it fast) | MF | 4 | 0.5 | 8 → done last |
+| — | *Cut:* real phone push alerts (judges test on one screen; split view covers it), cash in/out via anchor, AI-agent mode, AI scam coach, multi-language, social recovery, mainnet | | | | |
 
 Framing (13) costs nothing and goes into every piece of writing: *"Protection for everyone; a guardian if you want one."*
 
-## Day-by-day plan
+## Day-by-day plan (deadline Dec 29)
 
 | Day | Date | Claude builds | You do |
 |---|---|---|---|
-| 0 | Sun Dec 20 | Plan; contract design; start spike | Paste judging criteria + deadline time; approve testnet network access; think about names |
-| 1 | Mon Dec 21 | **Spike** (passkey smart account vs own vault). **Decision by evening.** | Line up 5 test users for Dec 27–28 |
-| 2 | Tue Dec 22 | Contract: holds, undo, guardian block/approve, auto-release, trusted payees, instant limits | — |
-| 3 | Wed Dec 23 | Contract: protected security changes, scam registry; full tests + invariants; testnet deploy | Review the threat model in plain words |
-| 4 | Thu Dec 24 | Web app: passkey sign-in, sponsored fees, send / undo / hold screens | — |
-| 5 | Fri Dec 25 | Guardian side, split-screen demo mode, pre-funded demo accounts | (Christmas — rest) |
-| 6 | Sat Dec 26 | Real alerts; risk warnings in the send flow | Try it on your phone; tell me what's confusing |
-| 7 | Sun Dec 27 | Design pass + hero animation; phone/desktop tests; performance on slow CPU | Run user tests #1–3 |
-| 8 | Mon Dec 28 | Fix what user tests found; README, diagram, threat model | User tests #4–5; collect quotes |
-| 9 | Tue Dec 29 | Video script + screen captures; submission text; final end-to-end checks | Record voice-over / phone footage |
-| 10 | Wed Dec 30 | **Buffer only.** Submit by morning. | Submit on DoraHacks |
+| 0 | Sun Dec 20 | Plan; enable testnet access; contract design; start spike | Check the countdown's exact deadline time; check you meet the eligibility rules (18+, not in a sanctioned region, crypto legal where you live) |
+| 1 | Mon Dec 21 | **Spike → decision by evening.** Contract core: holds, undo, block/approve, auto-release, trusted payees, instant limits | Line up 5 test users for Dec 26–27 |
+| 2 | Tue Dec 22 | Protected security changes, scam registry, invariant tests, CI; **testnet deploy** | Suggest/approve a name |
+| 3 | Wed Dec 23 | Web app: sign-in, send / undo / hold screens | — |
+| 4 | Thu Dec 24 | Guardian side, split-screen demo, auto-funded demo accounts, **live link up** | Try it on your phone |
+| 5 | Fri Dec 25 | Risk warnings in the send flow (light day) | Christmas |
+| 6 | Sat Dec 26 | Design pass + hero animation; phone/desktop/slow-CPU tests | User tests #1–3 |
+| 7 | Sun Dec 27 | Fix what users found; README, diagram, threat model, market-fit section | User tests #4–5 |
+| 8 | Mon Dec 28 | **Feature freeze.** Judge simulation: fresh clone on a clean machine, follow README exactly. Optional video. PR → you say "merge" | Record voice-over (optional) |
+| 9 | Tue Dec 29 | Buffer only. | **Submit on DoraHacks early in the day** |
 
-**Rule:** at the end of each day the app works end to end, even if it's rough. Nothing is ever half-built overnight.
+**Rule:** at the end of each day the app works end to end, even if it's rough. Nothing is half-built overnight.
