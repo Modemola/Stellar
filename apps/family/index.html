@@ -7,7 +7,7 @@
 <meta name="description" content="A payment pauses only when the network says the recipient is risky. Live on Stellar testnet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=optional" rel="stylesheet">
 <link rel="stylesheet" href="./src/base.css">
 <link rel="stylesheet" href="./src/app.css">
 </head>
@@ -46,8 +46,7 @@
     </div>
     <div class="who"><b>Hi, Ada</b><span id="gname">Guardian: Tolu</span></div>
     <div><div class="lbl">Balance in Pause</div><div class="bal" id="bal">$0.00</div></div>
-    <div class="task" id="task" hidden></div>
-    <div id="holds"></div>
+    <div class="oslot" id="oslot"><div class="task" id="task" hidden></div><div id="holds"></div></div>
     <div class="lbl">Send to</div>
     <div class="pay" id="payees"></div>
     <div class="row amts" id="amts"></div>
@@ -60,9 +59,9 @@
     <div class="toast" id="gtoast" role="status"></div>
     <div class="who"><b>Protecting Mum</b><span>Tolu, guardian</span></div>
     <div class="slot" id="galert"></div>
-    <div class="radar" id="radar"><h3>Scam radar</h3><p>Accounts that Pause families blocked in the last 30 days, read live from the shared firewall contract. Every wallet that checks it is warned.</p><div id="rrows"></div></div>
     <div class="promise"><b>What you can do:</b> stop a payment, or let it through early.<br><b>What you can never do:</b> move or spend Mum's money.</div>
     <div class="feed" id="gfeed"></div>
+    <div class="radar" id="radar"><h3>Scam radar</h3><p>Accounts that Pause families blocked in the last 30 days, read live from the shared firewall contract. Every wallet that checks it is warned.</p><div id="rrows"></div></div>
   </section>
 </main>
 <p class="note" id="note">Real Stellar testnet. Clocks are shortened so the story fits in minutes: a risky payment waits 2 or 10 minutes instead of 1 or 24 hours. Test dollars only. <a href="https://github.com/modemola/stellar">Source and contract IDs</a>.</p>

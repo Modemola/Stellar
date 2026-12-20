@@ -96,17 +96,15 @@ function friendly(e) {
 }
 
 // ----------------------------------------------------------- story stages
+const TASKS = {
+  medicine: `<b>Ada needs her blood-pressure pills.</b>Pay Lagos Pharmacy $30. An everyday payment goes straight through.`,
+  missed: `<b>Missed call: Bank Security Team</b><button id="call-back">Call back</button>`,
+  scam: `<b>The caller is pushing Ada to send $900 to a "safe account".</b>Press Send and see what the network says.`,
+};
 function stage() {
-  const t = $("task");
-  t.hidden = false;
-  if (session.stage === "medicine") {
-    t.innerHTML = `<b>Ada needs her blood-pressure pills.</b>Pay Lagos Pharmacy $30. An everyday payment goes straight through.`;
-  } else if (session.stage === "missed") {
-    t.innerHTML = `<b>Missed call: Bank Security Team</b><button id="call-back">Call back</button>`;
-  } else if (session.stage === "scam") {
-    t.innerHTML = `<b>The caller is pushing Ada to send $900 to a "safe account".</b>Press Send and see what the network says.`;
-  } else t.hidden = true;
-  renderPayees();
+  const t = $("task"), html = TASKS[session.stage] || "";
+  if (t._h !== html) { t.innerHTML = html; t._h = html; }
+  renderPayees(); renderHolds();
 }
 
 function afterMedicine() {
@@ -193,9 +191,13 @@ const left = (h) => Math.max(0, Number(h.release_at) - Date.now() / 1000);
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 function renderHolds() {
-  const live = [...S.holds.values()];
-  const recs = [...S.receipts.entries()].filter(([, r]) => r.show).slice(-1);
-  $("holds").innerHTML = live.map((h) => {
+  const all = [...S.holds.values()];
+  const live = all.slice(0, 1); // one card at a time keeps the area a fixed size
+  const recs = live.length ? [] : [...S.receipts.entries()].filter(([, r]) => r.show).slice(-1);
+  const task = $("task");
+  task.hidden = !!(live.length || recs.length) || !task._h;
+  const calm = !live.length && !recs.length && !task._h;
+  $("holds").innerHTML = (calm ? `<div class="calmcard"><b>Ada is protected by Pause</b>Everyday payments go straight through. A payment the network says is risky waits, and Tolu is told.</div>` : "") + live.map((h) => {
     const total = Number(h.release_at - h.created_at) || 1;
     const acting = S.acting.has(String(h.id));
     return `<div class="hold" id="hold-${h.id}"><span class="halo"></span>
@@ -203,7 +205,7 @@ function renderHolds() {
       <circle class="fg" id="ring-${h.id}" cx="32" cy="32" r="28" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - left(h) / total)}"/></svg>
       <div><h3>${money(dollars(h.amount))} to ${esc(nameOf(h.to))} is paused</h3><p>Sends in <span id="left-${h.id}">${fmt(left(h))}</span>${h.level === 2 ? ". Tolu has been told." : "."}</p></div>
       <div class="acts"><button id="btn-undo" data-h="${h.id}" ${acting || h.pending ? "disabled" : ""}>${acting ? "Undoing…" : "Undo, give it back"}</button></div>
-      ${h.pending ? `<span class="pending">Confirming on Stellar…</span>` : txLink(h.hash)}</div>`;
+      ${h.pending ? `<span class="pending">Confirming on Stellar…</span>` : txLink(h.hash)}${all.length > 1 ? `<span class="more">+${all.length - 1} more paused</span>` : ""}</div>`;
   }).join("") + recs.map(([id, r]) => `<div class="hold done" id="hold-${id}">${r.status === "blocked" ? `<span class="stamp on">${SHIELD}Stopped</span>` : ""}
       <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="28"/></svg>
       <div><h3>${money(r.amount)} to ${esc(nameOf(r.to))}</h3><p>${r.status === "blocked" || r.status === "undone" ? "Not sent" : "Sent"}</p></div>
