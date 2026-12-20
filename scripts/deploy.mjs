@@ -87,7 +87,7 @@ const configVal = xdr.ScVal.scvMap([
   new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("settings_delay"), val: u64(VAULT_CONFIG.settings_delay) }),
 ]);
 const vault = await deploy("vault", [addr(firewall.id), addr(tokenId), configVal]);
-const faucet = await deploy("faucet", [addr(tokenId), i128(FAUCET.amount), u64(FAUCET.cooldown), i128(FAUCET.cap)]);
+const faucet = await deploy("faucet", [addr(tokenId), addr(vault.id), i128(FAUCET.amount), u64(FAUCET.cooldown), i128(FAUCET.cap)]);
 
 // 3. Wire them up: the vault may report blocks; the faucet becomes the
 // token admin (the deployer can no longer mint).
