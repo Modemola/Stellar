@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en" class="g3 g4">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pause prototype</title>
+<meta name="claude:search" content="Interactive prototype of Pause, a money app with a pause button. Two phones side by side: a mother sends money to a new payee, the payment waits in a cooling-off hold, and her daughter, acting as guardian, can block it and send it back. Like a banking app demo with a scam-protection flow.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ---------- g1: plain, functional ---------- */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#5d5d66,#a9a9b3);--line:light-dark(#d9d9de,#34343a);--card:light-dark(#f4f4f6,#1c1c20);--acc:#2b59ff;--hold:light-dark(#0a6ab8,#7cc7ff);--holdbg:light-dark(#e6f3ff,#10263a);--bad:#d2412f;--good:light-dark(#0b7a5c,#4fd1a5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button[disabled]{opacity:.45;cursor:default}
+.top{padding:20px max(16px,4vw) 8px;max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 6px}
+.top p{margin:0;color:var(--mute);max-width:62ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tabs{display:none;gap:6px;margin:12px 0 0}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);margin-left:6px;vertical-align:middle;visibility:hidden}
+.dot.on{visibility:visible}
+.stage{display:grid;grid-template-columns:repeat(2,minmax(0,380px));justify-content:center;gap:clamp(16px,4vw,56px);padding:16px max(16px,4vw) 40px}
+.phone{border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;min-height:640px;position:relative;overflow:hidden}
+.who{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.who b{font-size:18px}
+.who span{color:var(--mute);font-size:14px}
+.bal{font-size:40px;font-weight:700;line-height:1.1}
+.lbl{color:var(--mute);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.pay{display:grid;grid-template-columns:1fr;gap:8px}
+.pay button{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pay button[aria-pressed=true]{border-color:var(--acc);outline:2px solid var(--acc)}
+.tag{font-size:13px;color:var(--mute)}
+.tag.new{color:var(--bad);font-weight:600}
+.amts button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.send{background:var(--acc);color:#fff;border:0;font-weight:700;width:100%;min-height:52px}
+.warn{background:light-dark(#fff1ee,#3a1a15);border:1px solid light-dark(#f3c5bb,#6b2c22);border-radius:12px;padding:10px 12px;font-size:14px;display:none}
+.warn.on{display:block}
+.warn ul{margin:4px 0 0;padding-left:18px}
+.hold{border:2px solid var(--hold);background:var(--holdbg);border-radius:14px;padding:14px;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+.ring{width:64px;height:64px}
+.ring circle{fill:none;stroke-width:6}
+.ring .bg{stroke:var(--line)}
+.ring .fg{stroke:var(--hold);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}
+.hold h3{margin:0;font-size:17px}
+.hold p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.hold .acts{grid-column:1/-1;display:flex;gap:8px}
+.hold .acts button{flex:1}
+.status{font-weight:700}
+.st-blocked{color:var(--bad)}.st-released,.st-approved,.st-instant{color:var(--good)}.st-undone{color:var(--mute)}
+.feed{display:flex;flex-direction:column;gap:6px;font-size:14px;margin-top:auto}
+.feed div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:6px}
+.slot{border:1px solid var(--line);border-radius:14px;padding:14px;min-height:196px}
+.slot.done{min-height:0}
+.slot.alert{border:2px solid var(--bad)}
+.slot.done{border:2px solid var(--good)}
+.slot h3{margin:0 0 4px;font-size:17px}
+.slot .acts{display:flex;gap:8px;margin-top:10px}
+.slot .acts button{flex:1}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.stats b{display:block;font-size:20px;line-height:1.15}
+.stats span{font-size:13px;color:var(--mute)}
+.radar h3{margin:0 0 2px;font-size:16px}
+.radar>p{margin:0 0 8px;font-size:13px;color:var(--mute)}
+.rrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.rrow small{grid-column:1/-1;color:var(--mute);font-size:13px}
+.rbar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.rbar i{display:block;height:100%;background:var(--bad);border-radius:3px}
+.call{position:absolute;inset:0;z-index:5;background:#0f1115;color:#f2f2f2;display:flex;flex-direction:column;align-items:center;padding:56px 20px 28px;gap:10px;text-align:center}
+.call[hidden]{display:none}
+.cav{position:relative;width:88px;height:88px;border-radius:50%;background:#d2412f;display:grid;place-items:center;font-size:34px;font-weight:800;margin-bottom:6px}
+.cav i{display:none}
+.cname{font-size:24px;font-weight:700}
+.cnum{color:#a9adb8;font-size:15px}
+.caps{flex:1;width:100%;display:flex;flex-direction:column;justify-content:flex-start;gap:8px;text-align:left;overflow:hidden}
+.caps p{visibility:hidden;margin:0;background:#1d2129;border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:15px;line-height:1.4}
+.caps p.on{visibility:visible}
+.cacts{display:flex;gap:14px;width:100%}
+.cacts button{flex:1;border:0;color:#fff;font-weight:700;min-height:56px;border-radius:28px}
+.cacts .c-ok{background:#1f9d55}.cacts .c-no{background:#d2412f}
+.block{background:var(--bad);color:#fff;border:0;font-weight:700}
+.calm{color:var(--mute);font-size:14px}
+.promise{font-size:14px;border:1px dashed var(--line);border-radius:12px;padding:10px 12px}
+.note{color:var(--mute);font-size:13px;text-align:center;padding:0 16px 24px}
+.toast{position:absolute;left:16px;right:16px;top:16px;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 14px;font-size:15px;display:none;z-index:2}
+.toast.on{display:block}
+.coin{position:fixed;left:0;top:0;width:28px;height:28px;border-radius:50%;background:#f2c94c;border:2px solid #b8860b;pointer-events:none;z-index:9;display:none}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}.tabs{display:flex}.phone[hidden]{display:none}}
+
+/* ---------- g2: polished visuals (static) ---------- */
+.g2 body,.g3 body{font-family:"Schibsted Grotesk",system-ui,sans-serif;background:light-dark(#efece6,#141311)}
+.g2 .top p,.g3 .top p{font-size:17px}
+.g2 h1,.g3 h1{font-weight:800;letter-spacing:-.02em}
+.g2 .phone,.g3 .phone{background:light-dark(#ffffff,#1d1c1a);border:0;border-radius:38px;padding:22px 18px;box-shadow:0 1px 0 light-dark(#fff,#2a2926) inset,0 24px 48px -20px light-dark(#0003,#000a),0 0 0 10px light-dark(#151515,#000),0 0 0 11px light-dark(#3a3a3a,#2c2c2c)}
+.g2 .phone::before,.g3 .phone::before{content:"";position:absolute;top:8px;left:50%;width:96px;height:22px;margin-left:-48px;border-radius:12px;background:light-dark(#151515,#000)}
+.g2 .who,.g3 .who{margin-top:20px}
+.g2 .bal,.g3 .bal{font-size:46px;font-weight:800;letter-spacing:-.02em}
+.g2 button,.g3 button{border-radius:14px;border-color:transparent;background:light-dark(#f2f0ec,#2a2926)}
+.g2 .pay button,.g3 .pay button{background:light-dark(#f7f6f3,#24231f);border:1px solid light-dark(#e6e3dc,#33312c);padding:10px 14px}
+.g2 .pay button[aria-pressed=true],.g3 .pay button[aria-pressed=true]{outline:0;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.g2 .avatar,.g3 .avatar{display:inline-grid}
+.avatar{display:none;place-items:center;width:34px;height:34px;border-radius:50%;font-weight:700;font-size:14px;color:#fff;margin-right:10px;flex:none}
+.pname{display:flex;align-items:center}
+.g2 .send,.g3 .send{background:var(--ink);color:var(--bg);border-radius:18px;min-height:56px;font-size:17px}
+.g2 .hold,.g3 .hold{border:0;background:linear-gradient(160deg,light-dark(#e9f5ff,#11273b),light-dark(#d4ebff,#0c1e2f));box-shadow:0 0 0 1px light-dark(#b9dcfa,#1f4a6e) inset;border-radius:20px}
+.g2 .slot,.g3 .slot{border:0;background:light-dark(#f7f6f3,#24231f);border-radius:20px}
+.g2 .slot.alert,.g3 .slot.alert{background:light-dark(#fff3f0,#2b1713);box-shadow:0 0 0 1px light-dark(#f2c2b7,#5a2a21) inset}
+.g2 .slot.done,.g3 .slot.done{background:light-dark(#effaf4,#13231c);box-shadow:0 0 0 1px light-dark(#cfe9dc,#1f4a3a) inset}
+.g2 .rbar,.g3 .rbar{background:light-dark(#ece9e2,#2c2b27)}
+.g2 .call,.g3 .call{background:linear-gradient(180deg,#1a1d24,#0b0c10);border-radius:inherit}
+.g2 .block,.g3 .block{background:var(--bad);color:#fff}
+.g2 .warn,.g3 .warn{border-radius:16px}
+.g2 .promise,.g3 .promise{border:0;background:light-dark(#f2f0ec,#24231f);border-radius:16px}
+.g2 .toast,.g3 .toast{top:auto;bottom:18px;border-radius:18px;box-shadow:0 12px 28px -8px #0006}
+.g2 .feed div,.g3 .feed div{border-color:light-dark(#ece9e2,#2c2b27)}
+.g2 .coin,.g3 .coin{background:radial-gradient(circle at 35% 30%,#ffe79a,#f2c94c 45%,#c9961a);border:0;box-shadow:0 2px 0 #9c720f,0 6px 12px -4px #0005}
+
+/* ---------- g3: motion (transform/opacity only; off for reduced motion) ---------- */
+.g3 .toast{display:block;transform:translateY(140%);opacity:0;transition:transform .45s cubic-bezier(.2,.9,.25,1.2),opacity .3s}
+.g3 .toast.on{transform:none;opacity:1}
+.g3 .enter{animation:enter .4s cubic-bezier(.2,.9,.25,1) both}
+@keyframes enter{0%{transform:translateY(10px);opacity:0}100%{transform:none;opacity:1}}
+.g3 .caps p.on{animation:enter .35s cubic-bezier(.2,.9,.25,1) both}
+.g3 .cav i{display:block;position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 2px #d2412f;animation:ring 1.6s ease-out infinite}
+.g3 .cav i+i{animation-delay:.8s}
+@keyframes ring{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.9);opacity:0}}
+.g3 .rbar i{transform-origin:left;transition:transform .6s cubic-bezier(.2,.9,.25,1)}
+.g4 .bump{animation:pop .45s cubic-bezier(.2,1.5,.4,1)}
+.g3 .ring .fg{transition:stroke-dashoffset 1s linear}
+.g3 .hold{animation:freeze .6s cubic-bezier(.2,.9,.25,1)}
+.g3 .hold.gone{animation:none;transform:scale(.96);opacity:.55;transition:transform .35s,opacity .35s}
+.g3 .send:active,.g3 button:active{transform:scale(.97)}
+.g3 button{transition:transform .12s}
+@keyframes freeze{0%{transform:scale(.9);opacity:0}60%{transform:scale(1.02);opacity:1}100%{transform:none}}
+.g3 .halo{position:absolute;inset:-6px;border-radius:24px;box-shadow:0 0 0 3px var(--hold);opacity:0;pointer-events:none;animation:halo 2.4s ease-out infinite}
+@keyframes halo{0%{opacity:.6;transform:scale(.98)}100%{opacity:0;transform:scale(1.06)}}
+.halo{display:none}.g3 .halo{display:block}
+.hold{position:relative}
+/* ---------- g4: no-jank fixes + finishing touches ---------- */
+.g4 .phone{contain:layout}
+.g4 .stage{position:relative;isolation:isolate}
+.g4 .stage::before{content:"";position:absolute;z-index:-1;inset:40px 0 0;background:light-dark(#e2ddd3,#1c1b18);border-radius:48px 48px 0 0;max-width:1100px;margin:0 auto}
+.g4 .hold.done{animation:none;background:light-dark(#f4f2ee,#22211e);box-shadow:0 0 0 1px light-dark(#e2ded6,#33312c) inset}
+.g4 .hold.done .ring{opacity:.35}
+.g4 .hold .msg{grid-column:1/-1;min-height:44px;display:flex;align-items:center;font-weight:700}
+.stamp{display:none}
+.g4 .stamp{display:flex;position:absolute;right:14px;top:12px;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:var(--bad);color:#fff;font-weight:800;font-size:13px;transform-origin:70% 50%}
+.g4 .hold.done h3{padding-right:100px}
+.g4 .stamp.on{animation:stamp .5s cubic-bezier(.2,1.4,.4,1) both}
+.g4 .stamp svg{width:16px;height:16px}
+@keyframes stamp{0%{transform:scale(1.8) rotate(-8deg);opacity:0}100%{transform:rotate(-4deg);opacity:1}}
+.g4 .chip{display:inline-block;margin-top:8px;padding:6px 12px;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:700;font-size:14px;animation:pop .45s .15s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:none;opacity:1}}
+@media(max-width:760px){.g2 .phone,.g3 .phone{border-radius:24px;padding:16px;box-shadow:0 1px 0 light-dark(#fff,#2a2926) inset,0 12px 24px -16px light-dark(#0004,#000a)}.g2 .phone::before,.g3 .phone::before{display:none}.g2 .who,.g3 .who{margin-top:0}.g4 .stage::before{display:none}}
+@media(prefers-reduced-motion:reduce){.g3 *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Pause: money with a pause button</h1>
+  <p>Payments to people you know go straight through. A payment to someone new waits 24 hours. You can undo it, and someone you trust can stop it. Nobody but you can ever move your money.</p>
+  <div class="bar">
+    <button id="play">Play the whole story</button>
+    <button id="ff">Skip ahead 24 hours</button>
+    <button id="reset">Start over (the phone rings)</button>
+  </div>
+  <div class="tabs" role="group" aria-label="Choose phone">
+    <button id="tab-o" aria-pressed="true">Mum's phone</button>
+    <button id="tab-g" aria-pressed="false">Tolu's phone<span class="dot" id="gdot"></span></button>
+  </div>
+</header>
+
+<main class="stage">
+  <section class="phone" id="po" aria-label="Mum's phone">
+    <div class="toast" id="otoast"></div>
+    <div class="call" id="call" hidden>
+      <div class="cav" aria-hidden="true"><i></i><i></i>B</div>
+      <div class="cname">Bank Security Team</div>
+      <div class="cnum" id="cnum">Incoming call · +1 555 0199</div>
+      <div class="caps" id="caps" aria-live="polite"></div>
+      <div class="cacts" id="cacts"></div>
+    </div>
+    <div class="who"><b>Hi, Ada</b><span>Guardian: Tolu</span></div>
+    <div><div class="lbl">Balance</div><div class="bal" id="bal">$1,240.00</div></div>
+    <div id="holds"></div>
+    <div class="lbl">Send to</div>
+    <div class="pay" id="payees"></div>
+    <div class="row amts" id="amts"></div>
+    <div class="warn" id="warn"></div>
+    <button class="send" id="btn-send" disabled>Choose who to pay</button>
+    <div class="feed" id="ofeed"></div>
+  </section>
+
+  <section class="phone" id="pg" aria-label="Tolu's phone">
+    <div class="toast" id="gtoast"></div>
+    <div class="who"><b>Protecting Mum</b><span>Tolu, guardian</span></div>
+    <div class="slot" id="galert"></div>
+    <div class="radar" id="radar"></div>
+    <div class="promise"><b>What you can do:</b> stop a payment, or let it through early.<br><b>What you can never do:</b> move or spend Mum's money.</div>
+    <div class="feed" id="gfeed"></div>
+  </section>
+</main>
+<p class="note">Prototype: everything here is simulated in your browser. Names and amounts are examples.</p>
+<div class="coin" id="coin"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const lvl = +(location.hash.match(/^#g([1234])$/) || [, "4"])[1];
+document.documentElement.className = lvl === 4 ? "g3 g4" : "g" + lvl;
+const motion = lvl >= 3 && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const g4 = lvl === 4;
+
+const HOLD = 24 * 3600, LIMIT = 200;
+const PAYEES = [
+  { id: "tolu", name: "Tolu", note: "Daughter · paid 14 times", trusted: true, col: "#0b7a5c" },
+  { id: "pharm", name: "Lagos Pharmacy", note: "Paid 6 times", trusted: true, col: "#2b59ff" },
+  { id: "scam", name: "Bank Security Team", note: "New payee", trusted: false, col: "#d2412f",
+    flags: ["Account created 2 hours ago", "Blocked by 3 families this week", "Asking for 73% of your balance"] },
+];
+const AMTS = [50, 120, 900];
+const money = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+let S;
+function fresh() { return { bal: 1240, shown: 1240, sel: null, amt: null, holds: [], feed: [], gfeed: [], blocks: 3, tab: "o", gdone: null }; }
+
+function renderPayees() {
+  $("payees").innerHTML = PAYEES.map(p => `<button id="pay-${p.id}" aria-pressed="${S.sel === p.id}">
+    <span class="pname"><span class="avatar" style="background:${p.col}">${esc(p.name[0])}</span>${esc(p.name)}</span>
+    <span class="tag ${p.trusted ? "" : "new"}">${esc(p.note)}</span></button>`).join("");
+  $("amts").innerHTML = AMTS.map(a => `<button id="amt-${a}" aria-pressed="${S.amt === a}">${money(a).replace(".00", "")}</button>`).join("");
+  const p = PAYEES.find(x => x.id === S.sel);
+  const w = $("warn");
+  if (p && !p.trusted) {
+    const flags = p.flags.map(f => f.startsWith("Blocked") ? `Blocked by ${S.blocks} families this week` : f);
+    w.innerHTML = `<b>Did someone call and tell you to move money to a "safe account"? Banks never do that.</b> Pause doesn't know this payee:<ul>${flags.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`;
+    w.classList.add("on");
+  } else w.classList.remove("on");
+  const b = $("btn-send");
+  b.disabled = !(p && S.amt);
+  b.textContent = !p ? "Choose who to pay" : !S.amt ? "Choose an amount" :
+    (p.trusted && S.amt <= LIMIT) ? `Send ${money(S.amt)} now` : `Send ${money(S.amt)} with a 24h pause`;
+}
+
+function fmt(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = Math.floor(sec % 60);
+  return `${h}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
+}
+const C = 2 * Math.PI * 28;
+const SHIELD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"/></svg>';
+const RECEIPT = { undone: "Undone. The money is back in your account.", blocked: "Stopped by Tolu. The money is back in your account.", approved: "Tolu let this through. Sent.", released: "24 hours passed. Sent." };
+function renderHolds() {
+  $("holds").innerHTML = S.holds.filter(h => h.status === "held" || h.receipt).map(h => {
+    if (h.status !== "held") return `<div class="hold done" id="hold-${h.id}">${h.status === "blocked" ? `<span class="stamp on">${SHIELD}Stopped</span>` : ""}
+      <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="28"/></svg>
+      <div><h3>${money(h.amount)} to ${esc(h.to)}</h3><p>${h.status === "blocked" || h.status === "undone" ? "Not sent" : "Sent"}</p></div>
+      <div class="msg">${esc(RECEIPT[h.status])}</div></div>`;
+    const frac = h.left / HOLD;
+    return `<div class="hold" id="hold-${h.id}"><span class="halo"></span>
+      <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="28"/>
+      <circle class="fg" id="ring-${h.id}" cx="32" cy="32" r="28" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - frac)}"/></svg>
+      <div><h3>${money(h.amount)} to ${esc(h.to)} is paused</h3><p>Sends in <span id="left-${h.id}">${fmt(h.left)}</span>. Tolu has been told.</p></div>
+      <div class="acts"><button id="btn-undo" data-h="${h.id}">Undo, give it back</button></div></div>`;
+  }).join("");
+}
+function tickHolds() {
+  for (const h of S.holds) if (h.status === "held") {
+    const l = $("left-" + h.id), r = $("ring-" + h.id);
+    if (l) l.textContent = fmt(h.left);
+    if (r) r.setAttribute("stroke-dashoffset", C * (1 - h.left / HOLD));
+  }
+}
+function renderFeeds() {
+  const row = e => `<div><span>${esc(e.t)}</span><span class="status st-${e.k}">${esc(e.s)}</span></div>`;
+  $("ofeed").innerHTML = S.feed.slice(-4).reverse().map(row).join("");
+  $("gfeed").innerHTML = S.gfeed.slice(-4).reverse().map(row).join("");
+  const h = S.holds.find(x => x.status === "held");
+  const a = $("galert");
+  const key = h ? "h" + h.id : g4 && S.gdone ? "d" + S.gdone.id + S.gdone.status : "q" + S.bal;
+  if (a._k !== key) { a._k = key; renderSlot(a, h); }
+  renderRadar();
+  $("gdot").classList.toggle("on", !!h && S.tab === "o");
+}
+function renderSlot(a, h) {
+  if (h) {
+    a.className = "slot alert";
+    a.innerHTML = `<div class="enter"><h3>Mum is paying someone new</h3><div>${money(h.amount)} to <b>${esc(h.to)}</b>. Paused for <span id="gleft">${fmt(h.left)}</span>.</div>
+      <div class="calm">${esc(PAYEES.find(p => p.name === h.to)?.flags?.slice(0, 2).join(" · ") || "First payment to this person")}</div>
+      <div class="acts"><button class="block" id="g-block" data-h="${h.id}">Block it</button><button id="g-approve" data-h="${h.id}">Let it through</button></div></div>`;
+  } else if (g4 && S.gdone) {
+    const d = S.gdone;
+    a.className = "slot alert done";
+    a.innerHTML = `<div class="enter"><h3>${d.status === "blocked" ? "You stopped it" : d.status === "approved" ? "You let it through" : d.status === "undone" ? "Mum undid it herself" : "Sent after 24 hours"}</h3>
+      <div>${money(d.amount)} to <b>${esc(d.to)}</b>${d.status === "blocked" || d.status === "undone" ? " is back in Mum's account." : " was sent."}</div>
+      ${d.status === "blocked" && d.to === "Bank Security Team" ? `<span class="chip">Now flagged for ${S.blocks} families</span>` : ""}</div>`;
+  } else {
+    a.className = "slot";
+    a.innerHTML = `<div class="enter"><h3>Mum is protected</h3>
+      <div class="stats"><div><b>${money(S.bal).replace(".00", "")}</b><span>in her account</span></div><div><b>2</b><span>people she pays instantly</span></div><div><b>24h</b><span>pause for anyone new</span></div></div>
+      <div class="calm">You'll hear from Pause only if she pays someone new.</div></div>`;
+  }
+}
+const RADAR = [
+  { name: "QuickDouble Investments", note: "Promises to double your money in a week", n: 12 },
+  { name: "Customs Release Office", note: "Asks for a fee to release a parcel", n: 7 },
+  { name: "Bank Security Team", note: "Calls pretending to be your bank", n: 0 },
+];
+function renderRadar() {
+  RADAR[2].n = S.blocks;
+  const max = Math.max(...RADAR.map(r => r.n)), el = $("radar");
+  const rows = [...RADAR].sort((x, y) => y.n - x.n);
+  if (!el.firstChild) el.innerHTML = `<h3>Scam radar</h3><p>Accounts other Pause families blocked this week. Everyone is warned before paying them.</p>` +
+    rows.map(r => `<div class="rrow" id="rr-${r.n === S.blocks && r.name === "Bank Security Team" ? "bst" : r.n}"><b>${esc(r.name)}</b><span class="rn">${r.n} families</span><small>${esc(r.note)}</small><div class="rbar"><i></i></div></div>`).join("");
+  for (const r of RADAR) {
+    const row = [...el.querySelectorAll(".rrow")].find(x => x.querySelector("b").textContent === r.name);
+    const n = row.querySelector(".rn"), txt = r.n + " families";
+    if (n.textContent !== txt) { n.textContent = txt; if (g4) { n.classList.remove("bump"); void n.offsetWidth; n.classList.add("bump"); } }
+    const bar = row.querySelector("i");
+    if (lvl >= 3) { bar.style.width = "100%"; bar.style.transform = `scaleX(${r.n / max})`; } else bar.style.width = r.n / max * 100 + "%";
+  }
+}
+function renderBal(animate) {
+  const el = $("bal");
+  if (!animate || !motion) { S.shown = S.bal; el.textContent = money(S.bal); return; }
+  const from = S.shown, to = S.bal, t0 = performance.now(), D = 650;
+  const step = t => {
+    const k = Math.min(1, (t - t0) / D), e = 1 - (1 - k) ** 3;
+    S.shown = from + (to - from) * e; el.textContent = money(S.shown);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function render() { renderPayees(); renderHolds(); renderFeeds(); renderBal(false); }
+function resetRadar() { $("radar").innerHTML = ""; $("galert")._k = null; }
+
+function toast(which, msg) {
+  const t = $(which); t.textContent = msg; t.classList.add("on");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600);
+}
+function fly(fromEl, toEl, done) {
+  if (!motion || !fromEl || !toEl) { done(); return; }
+  const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect(), c = $("coin");
+  const x0 = a.left + a.width / 2 - 14, y0 = a.top + a.height / 2 - 14, x1 = b.left + b.width / 2 - 14, y1 = b.top + b.height / 2 - 14;
+  c.style.display = "block";
+  const anim = c.animate([
+    { transform: `translate(${x0}px,${y0}px) scale(.6)`, opacity: 0 },
+    { transform: `translate(${(x0 + x1) / 2}px,${Math.min(y0, y1) - 60}px) scale(1.1)`, opacity: 1, offset: .5 },
+    { transform: `translate(${x1}px,${y1}px) scale(.8)`, opacity: .9 },
+  ], { duration: 700, easing: "cubic-bezier(.3,.7,.3,1)" });
+  anim.onfinish = () => { c.style.display = "none"; done(); };
+}
+
+const LINES = [
+  "Good afternoon, Mrs Ada. This is the security team at your bank.",
+  "Someone is trying to empty your account right now.",
+  "To protect it, move $900 to our safe account immediately. I'll give you the details.",
+  "Do it now, while I'm on the line. And don't tell your family. It will only worry them.",
+];
+let callT = [];
+function callState(st) {
+  callT.forEach(clearTimeout); callT = [];
+  const c = $("call"), acts = $("cacts"), caps = $("caps");
+  if (st === "off") { c.hidden = true; return; }
+  c.hidden = false;
+  if (st === "ring") {
+    caps.innerHTML = ""; $("cnum").textContent = "Incoming call · +1 555 0199";
+    acts.innerHTML = `<button class="c-no" id="call-decline">Decline</button><button class="c-ok" id="call-answer">Answer</button>`;
+  } else if (st === "talk") {
+    $("cnum").textContent = "On call · 00:00"; acts.innerHTML = `<button class="c-no" id="call-end" style="visibility:hidden">Hang up</button>`;
+    caps.innerHTML = LINES.map(l => `<p>${esc(l)}</p>`).join("");
+    let t0 = Date.now();
+    const clock = () => { const s = Math.floor((Date.now() - t0) / 1000); $("cnum").textContent = `On call · 00:${String(s).padStart(2, "0")}`; };
+    LINES.forEach((l, i) => callT.push(setTimeout(() => {
+      caps.children[i].classList.add("on"); clock();
+      if (i === LINES.length - 1) $("call-end").style.visibility = "visible";
+    }, 300 + i * CALLGAP)));
+  }
+}
+const CALLGAP = 1600;
+function hangUp(paid) {
+  callState("off");
+  if (paid) { S.sel = "scam"; S.amt = 900; renderPayees(); toast("otoast", "The caller read out his \"safe account\". Ada typed it in."); }
+}
+
+let nid = 1;
+function send() {
+  const p = PAYEES.find(x => x.id === S.sel), amt = S.amt;
+  if (!p || !amt || amt > S.bal) return;
+  S.bal -= amt;
+  if (p.trusted && amt <= LIMIT) {
+    S.feed.push({ t: `${money(amt)} to ${p.name}`, s: "Sent instantly", k: "instant" });
+    S.sel = S.amt = null; render(); renderBal(true);
+    toast("otoast", `Sent ${money(amt)} to ${p.name}.`);
+    return;
+  }
+  const h = { id: nid++, to: p.name, amount: amt, left: HOLD, status: "held" };
+  S.holds.push(h);
+  S.gfeed.push({ t: `Alert: ${money(amt)} to ${p.name}`, s: "Paused", k: "undone" });
+  S.sel = S.amt = null;
+  const src = $("btn-send");
+  if (g4) {
+    S.holds.forEach(x => { if (x.id !== h.id) x.receipt = false; }); S.gdone = null;
+    const from = src.getBoundingClientRect();
+    renderPayees(); renderHolds();
+    // Spread the rest over the next frames so no single frame does everything.
+    requestAnimationFrame(() => {
+      fly({ getBoundingClientRect: () => from }, $("ring-" + h.id), () => {});
+      requestAnimationFrame(() => { renderBal(true); requestAnimationFrame(() => { renderFeeds(); toast("gtoast", `Mum's ${money(amt)} to ${p.name} is paused.`); }); });
+    });
+    return;
+  } else {
+    render(); renderBal(true);
+    fly(src, $("ring-" + h.id), () => {});
+  }
+  toast("gtoast", `Mum's ${money(amt)} to ${p.name} is paused.`);
+}
+function settle(id, status, by) {
+  const h = S.holds.find(x => x.id === id);
+  if (!h || h.status !== "held") return;
+  const card = $("hold-" + id), src = card && card.querySelector(".ring");
+  h.status = status;
+  const back = status === "undone" || status === "blocked";
+  const label = { undone: "Undone by you", blocked: "Blocked by Tolu", approved: "Let through by Tolu", released: "Sent after 24h" }[status];
+  S.feed.push({ t: `${money(h.amount)} to ${h.to}`, s: label, k: status });
+  S.gfeed.push({ t: `${money(h.amount)} to ${h.to}`, s: { undone: "Mum undid it", blocked: "You blocked it", approved: "You let it through", released: "Sent after 24h" }[status], k: status });
+  if (status === "blocked" && h.to === "Bank Security Team") S.blocks++;
+  if (g4) { h.receipt = true; S.gdone = h; }
+  const finish = () => {
+    if (back) S.bal += h.amount;
+    if (g4) { renderHolds(); renderFeeds(); } else render();
+    renderBal(back);
+    toast("otoast", back ? `${money(h.amount)} is back in your account.` : `${money(h.amount)} sent to ${h.to}.`);
+    if (status === "blocked") toast("gtoast", `Blocked. ${h.to} is now flagged for ${S.blocks} families.`);
+  };
+  if (card && motion && g4) {
+    renderFeeds();
+    if (back) requestAnimationFrame(() => fly(src, $("bal"), finish)); else finish();
+  } else if (card && motion) {
+    card.classList.add("gone");
+    if (back) fly(src, $("bal"), finish); else setTimeout(finish, 350);
+  } else finish();
+}
+
+function setTab(t) {
+  S.tab = t;
+  $("tab-o").setAttribute("aria-pressed", t === "o"); $("tab-g").setAttribute("aria-pressed", t === "g");
+  const narrow = matchMedia("(max-width:760px)").matches;
+  $("po").hidden = narrow && t !== "o"; $("pg").hidden = narrow && t !== "g";
+  $("gdot").classList.toggle("on", t === "o" && S.holds.some(h => h.status === "held"));
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const id = b.id;
+  if (g4 && (id.startsWith("pay-") || id.startsWith("amt-")) && S.holds.some(h => h.receipt)) { S.holds.forEach(h => h.receipt = false); renderHolds(); }
+  if (id.startsWith("pay-")) { S.sel = id.slice(4); renderPayees(); }
+  else if (id.startsWith("amt-")) { S.amt = +id.slice(4); renderPayees(); }
+  else if (id === "btn-send") send();
+  else if (id === "btn-undo") settle(+b.dataset.h, "undone");
+  else if (id === "g-block") settle(+b.dataset.h, "blocked");
+  else if (id === "g-approve") settle(+b.dataset.h, "approved");
+  else if (id === "call-answer") callState("talk");
+  else if (id === "call-decline") hangUp(false);
+  else if (id === "call-end") hangUp(true);
+  else if (id === "tab-o") setTab("o");
+  else if (id === "tab-g") setTab("g");
+  else if (id === "ff") { for (const h of S.holds) if (h.status === "held") { h.left = 0; settle(h.id, "released"); } }
+  else if (id === "reset") { stopPlay(); S = fresh(); resetRadar(); setTab("o"); render(); callState("ring"); }
+  else if (id === "play") play();
+});
+addEventListener("resize", () => setTab(S.tab));
+
+setInterval(() => {
+  let changed = false;
+  for (const h of S.holds) if (h.status === "held") { h.left = Math.max(0, h.left - 1); changed = true; if (!h.left) settle(h.id, "released"); }
+  if (changed) { tickHolds(); const g = $("gleft"), h = S.holds.find(x => x.status === "held"); if (g && h) g.textContent = fmt(h.left); }
+}, 1000);
+
+let timers = [];
+function stopPlay() { timers.forEach(clearTimeout); timers = []; }
+function play() {
+  stopPlay(); S = fresh(); resetRadar(); setTab("o"); render(); callState("ring");
+  const narrow = () => matchMedia("(max-width:760px)").matches;
+  const steps = [
+    [1500, () => $("call-answer").click()], [LINES.length * CALLGAP + 900, () => $("call-end")?.click()], [1800, () => $("btn-send").click()],
+    [1800, () => { if (narrow()) setTab("g"); }], [1600, () => $("g-block")?.click()], [2200, () => { if (narrow()) setTab("o"); }],
+  ];
+  let t = 0; for (const [d, f] of steps) { t += d; timers.push(setTimeout(f, t)); }
+}
+
+S = fresh(); setTab("o"); render(); callState("ring");
+}
+</script>
+</body>
+</html>

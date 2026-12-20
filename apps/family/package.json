@@ -1,0 +1,12 @@
+{
+  "name": "pause-family",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host localhost",
+    "build": "vite build",
+    "preview": "vite preview --host localhost"
+  },
+  "dependencies": { "@stellar/stellar-sdk": "17.4.0" },
+  "devDependencies": { "vite": "^6.4.0" }
+}
