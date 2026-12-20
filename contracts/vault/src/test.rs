@@ -1,0 +1,613 @@
+#![cfg(test)]
+extern crate std;
+
+use super::*;
+use firewall::{FirewallContract, FirewallContractClient};
+use soroban_sdk::testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke};
+use soroban_sdk::{token::StellarAssetClient, IntoVal};
+
+const HOUR: u64 = 3600;
+const DAY: u64 = 24 * HOUR;
+/// Firewall minimum for a block to count as a flag.
+const MIN_FLAG: i128 = 50;
+
+struct T<'a> {
+    env: Env,
+    vault: VaultContractClient<'a>,
+    fw: FirewallContractClient<'a>,
+    token: token::Client<'a>,
+    mint: StellarAssetClient<'a>,
+}
+
+fn config() -> Config {
+    Config {
+        hold_short: HOUR,
+        hold_long: DAY,
+        settings_delay: DAY,
+        min_payments: 2,
+        min_age: 7 * DAY,
+    }
+}
+
+fn setup() -> T<'static> {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().with_mut(|l| l.timestamp = 1_000_000);
+    let admin = Address::generate(&env);
+    let sac = env.register_stellar_asset_contract_v2(admin.clone());
+    let fw_id = env.register(FirewallContract, (admin.clone(), MIN_FLAG));
+    let vault_id = env.register(
+        VaultContract,
+        (admin.clone(), fw_id.clone(), sac.address(), config()),
+    );
+    let fw = FirewallContractClient::new(&env, &fw_id);
+    fw.set_vault(&vault_id, &true);
+    T {
+        vault: VaultContractClient::new(&env, &vault_id),
+        fw,
+        token: token::Client::new(&env, &sac.address()),
+        mint: StellarAssetClient::new(&env, &sac.address()),
+        env,
+    }
+}
+
+impl T<'_> {
+    fn addr(&self) -> Address {
+        Address::generate(&self.env)
+    }
+
+    fn skip(&self, secs: u64) {
+        self.env.ledger().with_mut(|l| l.timestamp += secs);
+    }
+
+    /// An owner with `amount` in the vault and the given guardian.
+    fn owner(&self, amount: i128, guardian: Option<&Address>) -> Address {
+        let o = self.addr();
+        self.vault.open(&o);
+        self.mint.mint(&o, &amount);
+        self.vault.deposit(&o, &o, &amount);
+        if let Some(g) = guardian {
+            self.vault.propose(&o, &Change::Guardian(Some(g.clone())));
+            self.vault.accept_guardian(g, &o);
+        }
+        o
+    }
+
+    /// An owner whose guardian's blocks count on the network: a week old,
+    /// with two completed small payments.
+    fn family(&self, guardian: &Address) -> Address {
+        let o = self.owner(2_000, Some(guardian));
+        let shop = self.addr();
+        assert!(self.vault.pay(&o, &shop, &20).sent);
+        assert!(self.vault.pay(&o, &shop, &20).sent);
+        self.skip(7 * DAY);
+        o
+    }
+
+    fn balance(&self, o: &Address) -> i128 {
+        self.vault.account(o).balance
+    }
+
+    fn assert_solvent(&self, owners: &[Address]) {
+        let mut total = 0;
+        for o in owners {
+            let a = self.vault.account(o);
+            assert!(a.balance >= 0 && a.held >= 0);
+            total += a.balance + a.held;
+        }
+        assert_eq!(self.token.balance(&self.vault.address), total);
+    }
+}
+
+// --------------------------------------------------------------- the story
+
+#[test]
+fn scam_call_story_guardian_blocks_and_network_is_warned() {
+    let t = setup();
+    let tolu = t.addr();
+    let mum = t.family(&tolu);
+    let scammer = t.addr();
+
+    // 900 of ~1,960 to a recipient nobody has paid: danger, 24h hold.
+    let r = t.vault.pay(&mum, &scammer, &900);
+    assert!(!r.sent);
+    assert_eq!(r.verdict.level, Level::Danger);
+    assert!(r.verdict.new_to_network && r.verdict.unusual);
+    let h = t.vault.hold(&r.hold_id);
+    assert_eq!(h.release_at - h.created_at, DAY);
+    assert_eq!(t.token.balance(&scammer), 0);
+
+    // Tolu blocks: money is back, and the scammer now carries a flag.
+    assert_eq!(t.vault.block(&tolu, &r.hold_id), 1);
+    assert_eq!(t.balance(&mum), 1_960);
+    assert_eq!(t.fw.flags(&scammer), 1);
+    assert_eq!(t.token.balance(&scammer), 0);
+    assert!(t.vault.holds_of(&mum).is_empty());
+    t.assert_solvent(&[mum]);
+}
+
+#[test]
+fn three_families_make_a_recipient_dangerous_for_everyone() {
+    let t = setup();
+    let scammer = t.addr();
+    for _ in 0..3 {
+        let g = t.addr();
+        let o = t.family(&g);
+        let id = t.vault.pay(&o, &scammer, &900).hold_id;
+        t.vault.block(&g, &id);
+    }
+    assert_eq!(t.fw.flags(&scammer), 3);
+    // A fourth family sending a small, ordinary amount is still paused long.
+    let o = t.owner(2_000, None);
+    let r = t.vault.pay(&o, &scammer, &20);
+    assert!(!r.sent);
+    assert_eq!(r.verdict.level, Level::Danger);
+    assert_eq!(r.verdict.flags, 3);
+}
+
+#[test]
+fn ordinary_payment_goes_straight_through() {
+    let t = setup();
+    let o = t.owner(2_000, None);
+    let shop = t.addr();
+    let r = t.vault.pay(&o, &shop, &30);
+    assert!(r.sent);
+    assert_eq!(r.verdict.level, Level::Clear);
+    assert_eq!(t.token.balance(&shop), 30);
+    assert_eq!(t.balance(&o), 1_970);
+    t.assert_solvent(&[o]);
+}
+
+#[test]
+fn caution_waits_an_hour_and_owner_can_undo() {
+    let t = setup();
+    let o = t.owner(2_000, None);
+    let shop = t.addr();
+    t.vault.pay(&o, &shop, &100);
+    // An established family has paid the shop, so it is known to the network.
+    let g = t.addr();
+    let fam = t.family(&g);
+    t.vault.pay(&fam, &shop, &20);
+    // 1,000 is over 3x this owner's typical payment (100): unusual, so caution.
+    let r = t.vault.pay(&o, &shop, &1_000);
+    assert_eq!(r.verdict.level, Level::Caution);
+    assert!(r.verdict.unusual && !r.verdict.new_to_network);
+    let h = t.vault.hold(&r.hold_id);
+    assert_eq!(h.release_at - h.created_at, HOUR);
+    t.vault.cancel(&o, &r.hold_id);
+    assert_eq!(t.balance(&o), 1_900);
+    assert_eq!(t.vault.try_hold(&r.hold_id), Err(Ok(Error::NoHold)));
+    t.assert_solvent(&[o, fam]);
+}
+
+#[test]
+fn nobody_acting_means_it_goes_through_after_the_timer() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, Some(&g));
+    let to = t.addr();
+    let id = t.vault.pay(&o, &to, &1_500).hold_id;
+    assert_eq!(t.vault.try_release(&id), Err(Ok(Error::NotYet)));
+    t.skip(DAY - 1);
+    assert_eq!(t.vault.try_release(&id), Err(Ok(Error::NotYet)));
+    t.skip(1);
+    t.vault.release(&id); // anyone may call
+    assert_eq!(t.token.balance(&to), 1_500);
+    assert_eq!(t.vault.account(&o).held, 0);
+    // Already done: can't be released, cancelled or blocked twice.
+    assert_eq!(t.vault.try_release(&id), Err(Ok(Error::NoHold)));
+    assert_eq!(t.vault.try_block(&g, &id), Err(Ok(Error::NoHold)));
+    t.assert_solvent(&[o]);
+}
+
+#[test]
+fn guardian_can_approve_early() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, Some(&g));
+    let landlord = t.addr();
+    let id = t.vault.pay(&o, &landlord, &1_500).hold_id;
+    t.vault.approve(&g, &id);
+    assert_eq!(t.token.balance(&landlord), 1_500);
+}
+
+// ------------------------------------------------------------ anti-gaming
+
+#[test]
+fn new_families_cannot_create_flags() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, Some(&g)); // no history, opened just now
+    let rival_shop = t.addr();
+    let id = t.vault.pay(&o, &rival_shop, &1_500).hold_id;
+    assert_eq!(t.vault.block(&g, &id), 0);
+    assert_eq!(t.fw.flags(&rival_shop), 0);
+    assert_eq!(t.balance(&o), 2_000);
+}
+
+#[test]
+fn established_but_too_young_cannot_create_flags() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, Some(&g));
+    let shop = t.addr();
+    t.vault.pay(&o, &shop, &20);
+    t.vault.pay(&o, &shop, &20);
+    t.skip(7 * DAY - 1);
+    let target = t.addr();
+    let id = t.vault.pay(&o, &target, &1_500).hold_id;
+    assert_eq!(t.vault.block(&g, &id), 0);
+}
+
+#[test]
+fn dust_blocks_do_not_flag_but_still_refund() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.family(&g);
+    let target = t.addr();
+    // Make a dust payment risky by trusting nothing and pausing via a flag.
+    let g2 = t.addr();
+    let o2 = t.family(&g2);
+    let id = t.vault.pay(&o2, &target, &900).hold_id;
+    t.vault.block(&g2, &id);
+    let id = t.vault.pay(&o, &target, &(MIN_FLAG - 1)).hold_id;
+    assert_ne!(id, 0);
+    assert_eq!(t.vault.block(&g, &id), 0);
+    assert_eq!(t.fw.flags(&target), 1);
+    assert_eq!(t.balance(&o), 1_960);
+}
+
+#[test]
+fn one_family_blocking_again_still_counts_once() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.family(&g);
+    let target = t.addr();
+    for _ in 0..3 {
+        let id = t.vault.pay(&o, &target, &900).hold_id;
+        t.vault.block(&g, &id);
+    }
+    assert_eq!(t.fw.flags(&target), 1);
+}
+
+#[test]
+fn blocking_a_withdrawal_never_flags_the_owner() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.family(&g);
+    let r = t.vault.withdraw(&o, &1_500);
+    assert!(!r.sent);
+    t.vault.block(&g, &r.hold_id);
+    assert_eq!(t.fw.flags(&o), 0);
+    assert_eq!(t.balance(&o), 1_960);
+}
+
+#[test]
+fn trusted_payee_is_instant_unless_the_network_flags_them() {
+    let t = setup();
+    let o = t.owner(2_000, None);
+    let son = t.addr();
+    t.vault.propose(&o, &Change::Trust(son.clone()));
+    assert!(t.vault.pay(&o, &son, &1_500).sent);
+
+    let o = t.owner(2_000, None);
+    let fake_son = t.addr();
+    t.vault.propose(&o, &Change::Trust(fake_son.clone()));
+    let g = t.addr();
+    let fam = t.family(&g);
+    let id = t.vault.pay(&fam, &fake_son, &900).hold_id;
+    t.vault.block(&g, &id);
+    let r = t.vault.pay(&o, &fake_son, &10);
+    assert!(!r.sent, "a flagged payee is paused even when trusted");
+}
+
+#[test]
+fn verified_business_is_only_ever_paused_briefly() {
+    let t = setup();
+    let shop = t.addr();
+    let attester = t.addr();
+    for _ in 0..3 {
+        let g = t.addr();
+        let o = t.family(&g);
+        let id = t.vault.pay(&o, &shop, &900).hold_id;
+        t.vault.block(&g, &id);
+    }
+    t.fw.set_attester(&attester, &true);
+    t.fw.set_verified(&attester, &shop, &true);
+    let o = t.owner(2_000, None);
+    let r = t.vault.pay(&o, &shop, &20);
+    assert_eq!(r.verdict.level, Level::Caution);
+    let h = t.vault.hold(&r.hold_id);
+    assert_eq!(h.release_at - h.created_at, HOUR);
+}
+
+// ------------------------------------------------------- guardian limits
+
+#[test]
+fn guardian_cannot_approve_payment_to_themselves() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, Some(&g));
+    let id = t.vault.pay(&o, &g, &1_500).hold_id;
+    assert_eq!(
+        t.vault.try_approve(&g, &id),
+        Err(Ok(Error::GuardianIsRecipient))
+    );
+}
+
+#[test]
+fn strangers_cannot_block_or_approve() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, Some(&g));
+    let id = t.vault.pay(&o, &t.addr(), &1_500).hold_id;
+    let stranger = t.addr();
+    assert_eq!(
+        t.vault.try_block(&stranger, &id),
+        Err(Ok(Error::NotGuardian))
+    );
+    assert_eq!(
+        t.vault.try_approve(&stranger, &id),
+        Err(Ok(Error::NotGuardian))
+    );
+    assert_eq!(t.vault.try_cancel(&stranger, &id), Err(Ok(Error::NoHold)));
+}
+
+#[test]
+fn only_the_owner_can_move_their_money() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, Some(&g));
+    let thief = t.addr();
+    // Only the guardian signs: paying or withdrawing from the owner fails.
+    t.env.set_auths(&[]);
+    let pay_args = (o.clone(), thief.clone(), 100i128).into_val(&t.env);
+    let res = t
+        .vault
+        .mock_auths(&[MockAuth {
+            address: &g,
+            invoke: &MockAuthInvoke {
+                contract: &t.vault.address,
+                fn_name: "pay",
+                args: pay_args,
+                sub_invokes: &[],
+            },
+        }])
+        .try_pay(&o, &thief, &100);
+    assert!(res.is_err());
+    let wd_args = (o.clone(), 100i128).into_val(&t.env);
+    let res = t
+        .vault
+        .mock_auths(&[MockAuth {
+            address: &g,
+            invoke: &MockAuthInvoke {
+                contract: &t.vault.address,
+                fn_name: "withdraw",
+                args: wd_args,
+                sub_invokes: &[],
+            },
+        }])
+        .try_withdraw(&o, &100);
+    assert!(res.is_err());
+    assert_eq!(t.balance(&o), 2_000);
+}
+
+#[test]
+fn pay_requires_the_owner_signature() {
+    let t = setup();
+    let o = t.owner(2_000, None);
+    let to = t.addr();
+    t.vault.pay(&o, &to, &10);
+    let auths = t.env.auths();
+    assert_eq!(auths.len(), 1);
+    assert_eq!(auths[0].0, o);
+}
+
+// ------------------------------------------------------------ withdrawals
+
+#[test]
+fn small_withdrawal_is_instant_large_one_is_held_with_a_guardian() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, Some(&g));
+    assert!(t.vault.withdraw(&o, &500).sent);
+    assert_eq!(t.token.balance(&o), 500);
+    let r = t.vault.withdraw(&o, &1_000);
+    assert!(!r.sent);
+    assert_eq!(t.vault.hold(&r.hold_id).kind, HoldKind::Withdrawal);
+    t.skip(DAY);
+    t.vault.release(&r.hold_id);
+    assert_eq!(t.token.balance(&o), 1_500);
+    t.assert_solvent(&[o]);
+}
+
+#[test]
+fn without_a_guardian_withdrawal_is_instant() {
+    let t = setup();
+    let o = t.owner(2_000, None);
+    assert!(t.vault.withdraw(&o, &2_000).sent);
+    assert_eq!(t.token.balance(&o), 2_000);
+}
+
+// --------------------------------------------------------------- settings
+
+#[test]
+fn removing_the_guardian_waits_and_alerts() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, Some(&g));
+    t.vault.propose(&o, &Change::Guardian(None));
+    assert_eq!(t.vault.account(&o).guardian, Some(g.clone()));
+    assert_eq!(t.vault.try_apply_change(&o), Err(Ok(Error::NotYet)));
+    t.skip(DAY);
+    t.vault.apply_change(&o);
+    assert_eq!(t.vault.account(&o).guardian, None);
+    assert!(t.vault.guarding(&g).is_empty());
+}
+
+#[test]
+fn owner_can_cancel_a_change_and_guardian_can_approve_early() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, Some(&g));
+    let p = t.addr();
+    t.vault.propose(&o, &Change::Trust(p.clone()));
+    t.vault.cancel_change(&o);
+    assert!(t.vault.pending_change(&o).is_none());
+    t.vault.propose(&o, &Change::Trust(p.clone()));
+    assert!(!t.vault.account(&o).trusted.contains(&p));
+    t.vault.approve_change(&g, &o);
+    assert!(t.vault.account(&o).trusted.contains(&p));
+}
+
+#[test]
+fn a_new_guardian_must_accept() {
+    let t = setup();
+    let o = t.owner(2_000, None);
+    let g = t.addr();
+    t.vault.propose(&o, &Change::Guardian(Some(g.clone())));
+    assert_eq!(t.vault.account(&o).guardian, None);
+    let impostor = t.addr();
+    assert_eq!(
+        t.vault.try_accept_guardian(&impostor, &o),
+        Err(Ok(Error::NotGuardian))
+    );
+    t.vault.accept_guardian(&g, &o);
+    assert_eq!(t.vault.account(&o).guardian, Some(g.clone()));
+    assert_eq!(t.vault.guarding(&g).len(), 1);
+    // Replacing them later waits out the delay.
+    let g2 = t.addr();
+    t.vault.propose(&o, &Change::Guardian(Some(g2.clone())));
+    assert_eq!(t.vault.try_accept_guardian(&g2, &o), Err(Ok(Error::NotYet)));
+    t.skip(DAY);
+    t.vault.accept_guardian(&g2, &o);
+    assert!(t.vault.guarding(&g).is_empty());
+    assert_eq!(t.vault.guarding(&g2).len(), 1);
+}
+
+#[test]
+fn untrusting_is_instant() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, Some(&g));
+    let p = t.addr();
+    t.vault.propose(&o, &Change::Trust(p.clone()));
+    t.vault.approve_change(&g, &o);
+    t.vault.untrust(&o, &p);
+    assert!(t.vault.account(&o).trusted.is_empty());
+}
+
+// ------------------------------------------------------------- input rules
+
+#[test]
+fn bad_inputs_are_refused() {
+    let t = setup();
+    let o = t.owner(1_000, None);
+    let to = t.addr();
+    assert_eq!(t.vault.try_pay(&o, &to, &0), Err(Ok(Error::BadAmount)));
+    assert_eq!(t.vault.try_pay(&o, &to, &-5), Err(Ok(Error::BadAmount)));
+    assert_eq!(
+        t.vault.try_pay(&o, &to, &1_001),
+        Err(Ok(Error::InsufficientFunds))
+    );
+    assert_eq!(t.vault.try_pay(&o, &o, &10), Err(Ok(Error::BadRecipient)));
+    assert_eq!(t.vault.try_open(&o), Err(Ok(Error::AccountExists)));
+    assert_eq!(t.vault.try_pay(&to, &o, &10), Err(Ok(Error::NoAccount)));
+    assert_eq!(
+        t.vault.try_withdraw(&o, &1_001),
+        Err(Ok(Error::InsufficientFunds))
+    );
+    assert_eq!(
+        t.vault.try_propose(&o, &Change::Guardian(Some(o.clone()))),
+        Err(Ok(Error::BadGuardian))
+    );
+}
+
+#[test]
+fn open_holds_are_bounded() {
+    let t = setup();
+    let o = t.owner(100_000, None);
+    let to = t.addr();
+    // Flag the recipient so even 1-unit payments are held.
+    let g = t.addr();
+    let fam = t.family(&g);
+    let id = t.vault.pay(&fam, &to, &900).hold_id;
+    t.vault.block(&g, &id);
+    for _ in 0..MAX_HOLDS {
+        assert!(!t.vault.pay(&o, &to, &1).sent);
+    }
+    assert_eq!(t.vault.try_pay(&o, &to, &1), Err(Ok(Error::TooManyHolds)));
+}
+
+// -------------------------------------------------------------- invariant
+
+#[test]
+fn money_is_always_accounted_for() {
+    let t = setup();
+    let gs: std::vec::Vec<Address> = (0..3).map(|_| t.addr()).collect();
+    let owners: std::vec::Vec<Address> = gs.iter().map(|g| t.family(g)).collect();
+    let payees: std::vec::Vec<Address> = (0..4).map(|_| t.addr()).collect();
+    let mut seed: u64 = 42;
+    let mut next = |n: u64| {
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (seed >> 33) % n
+    };
+    let (mut held, mut blocked, mut cancelled, mut released, mut sent) = (0, 0, 0, 0, 0);
+    for _ in 0..300 {
+        let i = next(3) as usize;
+        let o = &owners[i];
+        let g = &gs[i];
+        let bal = t.balance(o);
+        match next(7) {
+            0 | 1 if bal > 0 => {
+                // Half everyday amounts, half anything up to the balance.
+                let cap = if next(2) == 0 { bal.min(40) } else { bal };
+                let amt = 1 + next(cap as u64) as i128;
+                let to = &payees[next(4) as usize];
+                match t.vault.try_pay(o, to, &amt) {
+                    Ok(Ok(r)) if r.sent => sent += 1,
+                    Ok(Ok(_)) => held += 1,
+                    _ => {}
+                }
+            }
+            2 if bal > 0 => {
+                let _ = t.vault.try_withdraw(o, &(1 + next(bal as u64) as i128));
+            }
+            3 => {
+                if let Some(h) = t.vault.holds_of(o).first() {
+                    if t.vault.try_block(g, &h.id).is_ok() {
+                        blocked += 1;
+                    }
+                }
+            }
+            4 => {
+                if let Some(h) = t.vault.holds_of(o).first() {
+                    if t.vault.try_cancel(o, &h.id).is_ok() {
+                        cancelled += 1;
+                    }
+                }
+            }
+            5 => {
+                t.skip(next(2 * DAY));
+                for h in t.vault.holds_of(o).iter() {
+                    if t.vault.try_release(&h.id).is_ok() {
+                        released += 1;
+                    }
+                }
+            }
+            _ => {
+                let amt = 1 + next(500) as i128;
+                t.mint.mint(o, &amt);
+                t.vault.deposit(o, o, &amt);
+            }
+        }
+        t.assert_solvent(&owners);
+    }
+    // The run really exercised every path, not just the easy one.
+    std::println!(
+        "sent {sent} held {held} blocked {blocked} cancelled {cancelled} released {released}"
+    );
+    assert!(sent > 5 && held > 20 && blocked > 5 && cancelled > 5 && released > 5);
+}
