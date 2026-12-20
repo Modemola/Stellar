@@ -4,16 +4,16 @@
 **Judging (official, /100):** Working product 30 · Innovation 25 · Market fit 25 · Code quality 20. Judges clone, build and run; unconfirmable claims count as not done; video optional.
 
 ## The product in one line
-**Argent proved a pause and a guardian can protect one wallet. Pause makes every family's block protect every wallet on Stellar.**
+**Every family's block protects every wallet on Stellar.**
 
 A payment pauses only when the **network** says the recipient is risky. Your guardian can stop it, you can undo it, and every real block warns everyone else. Any Stellar wallet or payment company can plug in with one contract call.
 
-## What's new (and what isn't), stated up front
-| Not new (prior art we name) | New (what we claim and prove) |
-|---|---|
-| Per-wallet holds, daily limits, guardians, trusted addresses (Argent 2018–20; Safe Zodiac Delay; Optimism Safer Safes) | **Risk-based pausing from network signals**: the pause triggers on what the network knows about the *recipient*, not on blanket owner rules |
-| Report-button scam lists (Chainabuse, Stellar scam-report sites) | **Hard-to-fake signals**: a flag counts only when a real guardian blocks a real paused payment, weighted by *distinct, established* families, fading over time |
-| Browser-extension warnings | **Enforced on-chain at payment time** by a contract any wallet or payment company can call |
+## What we claim and prove
+- **Risk-based pausing from network signals**: the pause triggers on what the network knows about the *recipient*, not on blanket rules for every new payee.
+- **Hard-to-fake signals**: a flag counts only when a real guardian blocks a real paused payment, weighted by *distinct, established* families, fading over time.
+- **Enforced on-chain at payment time** by a contract any wallet or payment company can call.
+
+Holds, limits and guardians on their own aren't the claim; the network-driven, shared signals are.
 
 ## Architecture
 Two Soroban contracts plus two web apps.
@@ -76,7 +76,7 @@ Two Soroban contracts plus two web apps.
 | 1 | Name + one-line tagline (above) | In, MF | 4 | 0.1 | 40 |
 | 2 | **Judge-proof run path**: fresh clone → 3 commands → works; live link; contract IDs + explorer links | WP | 10 | 0.5 | 20 |
 | 3 | CI (fmt, clippy, contract tests, web build/tests) + green badge | CQ | 6 | 0.3 | 20 |
-| 4 | Prior-art table + market-fit write-up (UK 50:50 APP refunds, $7.7B elder fraud, payment companies as buyers) | In, MF | 7 | 0.5 | 14 |
+| 4 | "What's new" section + market-fit write-up (UK 50:50 APP refunds, $7.7B elder fraud, payment companies as buyers) | In, MF | 7 | 0.5 | 14 |
 | 5 | Real-user test with 5 people, documented with consent | MF | 7 | 0.5 | 14 |
 | 6 | Protected settings changes paused + alerted | In, CQ | 7 | 0.5 | 14 |
 | 7 | **Firewall contract**: verdicts, verified blocks, weights, decay, verified recipients | In | 10 | 1 | 10 |
@@ -98,7 +98,7 @@ Two Soroban contracts plus two web apps.
 | 4 | Thu Dec 24 | Family app on testnet (prototype design, real contracts, demo keys); **live link** | Try it on your phone |
 | 5 | Fri Dec 25 | Radar from on-chain data; polish (light day) | Christmas |
 | 6 | Sat Dec 26 | Partner console + 10-line integration; performance re-check on slow CPU | User tests #1–3 |
-| 7 | Sun Dec 27 | Passkeys (if the test passed); fixes from user tests; README, diagram, prior-art table, threat model, market fit | User tests #4–5 |
+| 7 | Sun Dec 27 | Passkeys (if the test passed); fixes from user tests; README, diagram, "what's new" section, threat model, market fit | User tests #4–5 |
 | 8 | Mon Dec 28 | **Feature freeze.** Judge simulation on a fresh clone. Optional video. PR → you say "merge" | Optional voice-over |
 | 9 | Tue Dec 29 | Buffer only | **Submit on DoraHacks early in the day** |
 

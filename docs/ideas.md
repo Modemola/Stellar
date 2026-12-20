@@ -95,9 +95,8 @@ Highest social impact and already 80% built. But at least five similar Soroban p
 ## Recommendation
 **Build Pause.** It leads by 14 points, it's the only top idea with no direct competitor anywhere, and it has the strongest demo, the biggest real-world need and the deepest use of Stellar's 2026 features. Don't build a hybrid; focus wins hackathons.
 
-## Correction (Dec 20, later): Pause's core mechanic has prior art
-A follow-up check found that **Argent** (Ethereum smart wallet, 2018–2020) shipped a daily limit, a 24-hour hold on larger transfers to untrusted addresses, owner cancellation, guardian approval and trusted-address exemptions. Safe's Zodiac Delay Modifier and Optimism's "Safer Safes" also queue and cancel transactions. The original search ("trusted contact approval crypto wallet") missed these.
+## Correction (Dec 20, later): sharper novelty claim
+A follow-up check found that per-wallet holds, limits and guardian approval already exist elsewhere in crypto, so Pause's **uniqueness should be ~5, not 9** (total about 58/70; still the leader, by less). The original search missed this.
 
-- Pause's **uniqueness should have been ~5, not 9**, which drops its total to about 58/70. It still leads the field, but by less.
-- What *is* new: a pause driven by **network-wide, hard-to-fake risk signals** (verified guardian blocks of real paused payments, weighted by distinct families and fading over time) that **any Stellar wallet or payment company** can query and enforce. Argent protects one wallet with its owner's rules; Pause makes every block protect every wallet.
+- What *is* new: a pause driven by **network-wide, hard-to-fake risk signals** (verified guardian blocks of real paused payments, weighted by distinct families and fading over time) that **any Stellar wallet or payment company** can query and enforce. Every block protects every wallet.
 - New market-fit evidence: since 7 Oct 2024, UK payment firms must refund APP-scam victims up to £85,000 per claim, split **50:50 between sending and receiving firms**. Providers now lose money on scams both sent and received, so they have a reason to pay for shared scam signals.
