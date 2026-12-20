@@ -30,7 +30,7 @@
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype, token,
-    Address, Env, Vec,
+    xdr::ToXdr, Address, BytesN, Env, Vec,
 };
 
 #[cfg(test)]
@@ -74,10 +74,11 @@ pub trait Firewall {
         env: Env,
         vault: Address,
         recipient: Address,
-        family: Address,
+        family: BytesN<32>,
+        guardian: BytesN<32>,
         amount: i128,
     ) -> u32;
-    fn record_success(env: Env, vault: Address, recipient: Address);
+    fn record_success(env: Env, vault: Address, recipient: Address, family: BytesN<32>);
 }
 
 // -------------------------------------------------------------------- types
@@ -114,8 +115,11 @@ pub struct Config {
     /// An owner is "established" (their guardian's blocks create network
     /// flags) after this many completed payments...
     pub min_payments: u32,
-    /// ...and this many seconds since opening.
+    /// ...and this many seconds since opening...
     pub min_age: u64,
+    /// ...while keeping at least this much in the vault (not counting the
+    /// payment being blocked). Every sock-puppet family ties up real money.
+    pub min_stake: i128,
 }
 
 #[contracttype]
@@ -433,9 +437,10 @@ impl VaultContract {
         guardian.require_auth();
         let hold = Self::get_hold(&env, hold_id)?;
         let acct = Self::load(&env, &hold.owner)?;
-        if acct.guardian != Some(guardian) {
+        if acct.guardian != Some(guardian.clone()) {
             return Err(Error::NotGuardian);
         }
+        // `acct` was read before the refund, so its balance excludes this payment.
         Self::refund(&env, &hold);
         let mut flags = 0;
         if hold.kind == HoldKind::Payment && Self::established(&env, &acct) {
@@ -444,7 +449,8 @@ impl VaultContract {
             if let Ok(Ok(n)) = Self::firewall(&env).try_record_block(
                 &env.current_contract_address(),
                 &hold.to,
-                &hold.owner,
+                &Self::hash(&env, &hold.owner),
+                &Self::hash(&env, &guardian),
                 &hold.amount,
             ) {
                 flags = n;
@@ -650,6 +656,12 @@ impl VaultContract {
         let cfg = Self::config(env);
         acct.payments >= cfg.min_payments
             && env.ledger().timestamp().saturating_sub(acct.opened_at) >= cfg.min_age
+            && acct.balance >= cfg.min_stake
+    }
+
+    /// What the shared firewall stores instead of an address.
+    fn hash(env: &Env, who: &Address) -> BytesN<32> {
+        env.crypto().sha256(&who.clone().to_xdr(env)).into()
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -762,7 +774,11 @@ impl VaultContract {
         // Only established families build a recipient's good standing, so
         // fresh sock-puppet accounts can't launder a scammer's reputation.
         if established {
-            let _ = Self::firewall(env).try_record_success(&env.current_contract_address(), to);
+            let _ = Self::firewall(env).try_record_success(
+                &env.current_contract_address(),
+                to,
+                &Self::hash(env, owner),
+            );
         }
         Paid {
             owner: owner.clone(),

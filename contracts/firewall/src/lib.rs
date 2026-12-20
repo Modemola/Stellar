@@ -7,8 +7,13 @@
 //! * Only **registered vaults** can record a block, and a vault does so only
 //!   when a guardian blocked a real, escrowed payment from an established
 //!   family (see the `vault` contract).
-//! * Each family counts **once** per recipient, and a flag **fades** after 30
-//!   days.
+//! * Each family counts **once** per recipient, and so does each guardian:
+//!   one person guarding many sock-puppet families adds one flag, not many.
+//!   A flag **fades** after 30 days.
+//! * Families and guardians are stored as hashes, so the shared registry is
+//!   not a public list of victims' addresses.
+//! * Good standing ("known to the network") counts **distinct** established
+//!   families who paid the recipient, so it costs as much to fake as a flag.
 //! * Flags only ever cause a **pause**, never a block: the worst a flag storm
 //!   can do to an honest recipient is delay payments, with the reason shown.
 //! * A recipient **verified** by a registered attester (e.g. a licensed payment
@@ -25,7 +30,7 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, Address, Env, Vec,
+    contract, contracterror, contractevent, contractimpl, contracttype, Address, BytesN, Env, Vec,
 };
 
 #[cfg(test)]
@@ -83,7 +88,10 @@ pub struct Verdict {
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Block {
-    pub family: Address,
+    /// Hash of the family (vault owner) whose payment was blocked.
+    pub family: BytesN<32>,
+    /// Hash of the guardian who blocked it.
+    pub guardian: BytesN<32>,
     /// The vault that reported it. If that vault is removed, the flag stops counting.
     pub vault: Address,
     pub at: u64,
@@ -93,6 +101,7 @@ pub struct Block {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Recipient {
     pub blocks: Vec<Block>,
+    /// Distinct established families who completed a payment to this recipient.
     pub successes: u32,
     /// The attester who verified this recipient, if any.
     pub verified_by: Option<Address>,
@@ -116,6 +125,7 @@ enum Key {
     Vault(Address),
     Attester(Address),
     Recipient(Address),
+    Vouched(Address, BytesN<32>),
     Radar,
 }
 
@@ -124,7 +134,7 @@ enum Key {
 pub struct Flagged {
     #[topic]
     pub recipient: Address,
-    pub family: Address,
+    pub vault: Address,
     pub flags: u32,
 }
 
@@ -233,13 +243,14 @@ impl FirewallContract {
     // -------------------------------------------------------------- signals
 
     /// Called by a registered vault when a guardian blocks an escrowed
-    /// payment. `family` is the vault owner whose payment was blocked; the
-    /// vault only reports established families.
+    /// payment. `family` and `guardian` are hashes of the vault owner and
+    /// the guardian; the vault only reports established families.
     pub fn record_block(
         env: Env,
         vault: Address,
         recipient: Address,
-        family: Address,
+        family: BytesN<32>,
+        guardian: BytesN<32>,
         amount: i128,
     ) -> Result<u32, Error> {
         vault.require_auth();
@@ -253,21 +264,21 @@ impl FirewallContract {
         let now = env.ledger().timestamp();
         let mut r = Self::load(&env, &recipient);
         r.blocks = Self::active(&env, &r.blocks, now);
-        // One family counts once; a repeat block refreshes its date.
-        let mut found = None;
-        for (i, b) in r.blocks.iter().enumerate() {
-            if b.family == family {
-                found = Some(i as u32);
+        // One family counts once, and so does one guardian: a newer block by
+        // either replaces the older one.
+        let mut kept = Vec::new(&env);
+        for b in r.blocks.iter() {
+            if b.family != family && b.guardian != guardian {
+                kept.push_back(b);
             }
         }
-        if let Some(i) = found {
-            r.blocks.remove(i);
-        }
-        r.blocks.push_back(Block {
-            family: family.clone(),
-            vault,
+        kept.push_back(Block {
+            family,
+            guardian,
+            vault: vault.clone(),
             at: now,
         });
+        r.blocks = kept;
         while r.blocks.len() > MAX_BLOCKS {
             r.blocks.pop_front();
         }
@@ -276,19 +287,33 @@ impl FirewallContract {
         Self::bump_radar(&env, &recipient);
         Flagged {
             recipient,
-            family,
+            vault,
             flags,
         }
         .publish(&env);
         Ok(flags)
     }
 
-    /// Called by a registered vault when a payment completes unblocked.
-    pub fn record_success(env: Env, vault: Address, recipient: Address) -> Result<(), Error> {
+    /// Called by a registered vault when an established family's payment
+    /// completes unblocked. Each family vouches for a recipient once.
+    pub fn record_success(
+        env: Env,
+        vault: Address,
+        recipient: Address,
+        family: BytesN<32>,
+    ) -> Result<(), Error> {
         vault.require_auth();
         if !Self::is_vault(env.clone(), vault) {
             return Err(Error::NotVault);
         }
+        let key = Key::Vouched(recipient.clone(), family);
+        if env.storage().persistent().has(&key) {
+            return Ok(());
+        }
+        env.storage().persistent().set(&key, &true);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_THRESHOLD, TTL);
         let mut r = Self::load(&env, &recipient);
         r.successes = r.successes.saturating_add(1);
         Self::save(&env, &recipient, &r);

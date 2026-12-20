@@ -1,46 +1,68 @@
 {
   "network": "testnet",
   "rpc": "https://soroban-testnet.stellar.org",
-  "deployedAt": "2026-12-20T18:15:47.328Z",
+  "deployedAt": "2026-12-20T18:44:18.373Z",
   "txs": {
-    "token_sac": "2f4c503e8c60d43b0d6c526087487daddfe9e507b327db66599a569d2e1f32d6",
-    "firewall_upload": "09c2f37ecedf739a4c3ff1b64ba524545b7990264c5f86b2d1767feb784fc40a",
-    "firewall_deploy": "f49951350cf0570e052a8d572e460ef62518ad56fb53fc97bf7aaed2878f6de2",
-    "vault_upload": "a51329627d5fad9b05f923c2c4431205631538db105667970fc3e4a6dc708b44",
-    "vault_deploy": "8c4838cc1e31dcc9d78dec391ca74223327836bb3a6e26b5c36513fb991e5758",
-    "faucet_upload": "6d9fbf8fb5be979571e707a34aae7191b4bd156121dbf5461a4c9644fbadb5b4",
-    "faucet_deploy": "e1e27e816f2473353952f5c05ab1bccedab5a0c6086a223fd3afb742a7eb440d",
-    "firewall_set_vault": "858ff1fcd606fa4f161ba14faefc148cd2b5f6371216594250e13217e3542059",
-    "token_set_admin": "cbe54b958f457a13169ca3ed90fd5373ef43665c7ff6a3ef18e099cc9081efbd"
+    "token_sac": "6f13d7c394ef7914d9bb6f9ab50e7d72e4e352245970faa0c3d423c9d66ec3d7",
+    "firewall_upload": "64a748b88edfc861357dc25936065e2e48f4603e043abf56b76bf19e2f65faa5",
+    "firewall_deploy": "3f1e3fa2d725d43bd04ec3929a217a0ca65d99bd1333b226633cef52ca5e8f85",
+    "vault_upload": "7d3c2155f7173765579b0e4a702c691aa4c7cb70a1aa26ecd87d169ffd0c9802",
+    "vault_deploy": "cb11883bd161513a0dc075d1f60fc8580a90f0216fdd5e0ef184b92212b4960f",
+    "faucet_upload": "ca1c39573020a03ca871bda9dd7a42bf7ceb24114c0d92a18de6e15cac24aa3e",
+    "faucet_deploy": "e4b31805ff72d98472294d3df165d3a56f72664d315777bdc60c4d03f637dbd2",
+    "firewall_set_vault": "7943e529324d1e5dd485947528ec070d3b9ea58c5a182d9138c9b2b54cc68e5f",
+    "token_set_admin": "12898ea8f731668afadd30089dc4c7c21ba04f76c3a6fecbeeb6fc9fa232082a",
+    "payee_pharmacy": "8d120f0aa58757770faa86c32b2ea91ee113465bf13e972e05f8f88d8bc280e4",
+    "payee_scam": "1ae0dd5bd623633936b312dd8b893ea86f29136027bbb0f1867587681de80937",
+    "council_multisig": "0d0b4814afea5d2fd886f474cd9af03dd2a04eb12bbf2ef87b87304c80391be5",
+    "firewall_propose_admin": "453821781862696c9df55c29c5e45e7d33c0c6d70884e85a3daa3a7d8f3170e6",
+    "firewall_accept_admin": "f21e6f9f58049f3c0b33fff4dda7daa4b3956619178fcaef95c5b32c6d520324",
+    "issuer_locked": "9cd9576b5d1bb3788b24b7a0cd24747441784d61b29792c5c6f47df031f97529"
   },
   "contracts": {
-    "firewall": "CBCKM7COY54324MRS2U3LF67QUFJESWKGJS4NBD2YWWXJUSKCJS7AYGE",
-    "vault": "CAUPQBEVKH6ZG5DDQXLW5VO5AQ3RHHEBQQI7EUUFVMAMXDK3YG7F7TWQ",
-    "faucet": "CDIG2DEWOFU56DKDOU3UESPWPTH5BE3OVBI4H5JSAJ4Z5PRO5ZMSHNPH",
-    "token": "CCEM2PPK76VT56XN2L52TL5TQHYW4ONF4S5GBNXEH5NYRC4ON35HZTDE"
+    "firewall": "CCWE72NXFTB7PVIUPRITNLWCZ55MEA3PJ745VHGAKYZBIXSELQDY6UM6",
+    "vault": "CAUQPFYYEFDBU3LL7FH4AVN6ZQE2Q62PLXEUEULDRYFJND5OIBZDY5PU",
+    "faucet": "CDURXB4MQOISLSBBR3KYB5RFUOGNKBCYNROGYMTBTYSTQXS63QFHSVTH",
+    "token": "CC4YZN55DDW7XWS2BRCSZ25555DWMXVPUPUH4RCXECGPR7XBFIXKHZVG"
   },
   "wasmHashes": {
-    "firewall": "c1c516902cd4d297497e19c02b7272b78c7ccd00e00089f52d403a42f11c0b69",
-    "vault": "220fe512b8b3e27391838d3c68cbab456089176d6441b1371a49318dbcf18559",
+    "firewall": "7916a366fbc2cae88d73bb73e7dab6ec321b46c4cb1e482bbae7d833519b2509",
+    "vault": "e8cc93a2c4bf9a8bfc21a0e6bfb81d5836b0ec7dc2615b69894c54e22d988863",
     "faucet": "3337ab571d6862a3bcce921637f574a52286a01f593d93d9b949215ccd90761c"
   },
   "token": {
     "code": "USDP",
-    "issuer": "GBFACUJWB4FINBCVR4BVDUGVR656ZS35OTMWK55F4QNRNNMY44TTOHV6",
+    "issuer": "GA2O6BNUDGA5D77SSU4MMLNNUU3NWRMZFTRVCBMAUH33EBTSR5J6NZSN",
     "decimals": 7
   },
-  "admin": "GBFACUJWB4FINBCVR4BVDUGVR656ZS35OTMWK55F4QNRNNMY44TTOHV6",
+  "admin": {
+    "firewall": "GDKKSGMSMLR3CTWM4QFINS2R6IY23BYIHM7PJVDWS3FPXLNZ4ZSKGMHZ",
+    "firewallKind": "2-of-3 multisig account",
+    "vault": "none",
+    "issuer": "locked (master weight 0)"
+  },
+  "payees": {
+    "pharmacy": {
+      "address": "GBC7GPCUGXDKKRUICTPFXAIUHELSTQTNVMDF5RO3ENKD47UJWVAATSYU",
+      "label": "Lagos Pharmacy"
+    },
+    "scam": {
+      "address": "GAL2NJH4UDR4Q3JGSQFNNWS6QXQ3J6RO4LYPWIEVECF4ATUV2WAAOLZS",
+      "label": "Bank Security Team"
+    }
+  },
   "params": {
     "vault": {
       "hold_short": 120,
       "hold_long": 600,
       "settings_delay": 600,
       "min_payments": 1,
-      "min_age": 60
+      "min_age": 30,
+      "min_stake": 1000000000
     },
     "firewallMinFlagUsd": 50,
     "firewallRoleDelaySecs": 60,
     "faucetUsdPerClaim": 2000,
-    "note": "Every rule is on; testnet clocks are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay, 2 payments + 7 days before a family's block counts, 7-day delay for new vaults/attesters. Vault rules are fixed at deploy (no admin, no upgrade)."
+    "note": "Every rule is on; testnet clocks and amounts are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay, a family's block counts after 2 payments + 7 days with $200 kept in the vault, 7-day delay for new vaults/attesters. Vault rules are fixed at deploy (no admin, no upgrade)."
   }
 }
