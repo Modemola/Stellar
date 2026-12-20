@@ -1,0 +1,52 @@
+{
+  "ranAt": "2026-12-20T18:02:32.659Z",
+  "accounts": {
+    "mum": "GB32PM7XJNFUCXOEQAOBMDTSYXZYHVQJUTJJKHVEBBVDG7BNNQZLWDUU",
+    "tolu": "GDMWVC2KAYS4UBQDUPMW23G4UY2D2LILZP4JYIDN7QQU5C5PIL5WTRZM",
+    "shop": "GAH4JLUNEBPUP4QAN7ZSHLFS52R2ODZVFN6ZTWWKXWTRZQ2SMTHCCAIQ",
+    "scammer": "GAD56CRW3RWHUROW3FSQ37DSUSX2IA2WCVU6AYPNYGQ3BZWIASQQN2EH"
+  },
+  "steps": [
+    {
+      "what": "Mum claims $2,000 test dollars",
+      "tx": "7628f1936ee44ac43e2f02558ab2d4ef8de02792d9ece2c5010ba335159444da"
+    },
+    {
+      "what": "Mum opens a Pause vault",
+      "tx": "6318d12279177d5e579cfa6b569d63e9b804ff7b33701efab7b4926fbb5be9d7"
+    },
+    {
+      "what": "Mum deposits $1,240",
+      "tx": "9bc2db1e3bfd11de613e82690abf893f35fd46a378040c552e762241e552917d"
+    },
+    {
+      "what": "Mum invites Tolu as guardian",
+      "tx": "80cf13ef6940cc87e2586f40b858a389356fcb2a2b6cc8f89718fb7d3f8993a1"
+    },
+    {
+      "what": "Tolu accepts",
+      "tx": "cca149d12bd5463175d42f3ab50e7af9cb78b5f0a420166866112e63f81df5c8"
+    },
+    {
+      "what": "Mum pays the pharmacy $30: sent at once",
+      "tx": "157364b0e10ca3edfc145784b156079907855e2abefa2cbfc6a65eb03f410a7c"
+    },
+    {
+      "what": "Mum sends $900 to 'Bank Security Team': PAUSED",
+      "tx": "7b40a9aeb3c937df511243b50655c76c5d3af0b33150933b7af3f537f6e58c18"
+    },
+    {
+      "what": "Tolu blocks it: money back to Mum, scammer flagged",
+      "tx": "b69ecd62c4ae16afa99e34ff22bc7f77bdb61a95e1c79f45ceae62fe31a05d3a"
+    }
+  ],
+  "partnerCheck": {
+    "recipient": "GAD56CRW3RWHUROW3FSQ37DSUSX2IA2WCVU6AYPNYGQ3BZWIASQQN2EH",
+    "level": 1,
+    "flags": 1
+  },
+  "mumAfter": {
+    "balance": 1210,
+    "held": 0
+  }
+}
