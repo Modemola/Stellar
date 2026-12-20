@@ -24,5 +24,12 @@ Publish via `stellar-registry-cli` to the `unverified` namespace (testnet.rgstry
 - Stellar CLI 30.0.1: builds Wasm. *(In this cloud session only, the CLI can't use the HTTPS proxy, so deploys run through a Node script with `@stellar/stellar-sdk` 17.4.0. That doesn't affect judges.)*
 - **Testnet round trip proven:** upload tx `93d4042abd19b750cad09c3b33fcafe3b8a93d1a53e680b7f9b21097d53d4442`, deploy tx `ce53b5bd2765800f199706e0d935dd55bdc43f0ce94b2ef161cbd45daefb4811` (spike contract, to be replaced).
 
-## Still to prove (Dec 21)
-- A passkey smart account calling the Pause contract end to end in a real browser (Playwright virtual authenticator). Fallback if it fights us for more than half a day: ship demo mode + a normal Stellar wallet (Varial via Stellar Wallets Kit) and list passkeys as future work.
+## Passkey test: PASSED (Dec 20)
+`spikes/passkey/`: a real Chromium with a virtual WebAuthn authenticator (`node run.cjs` with `npm run dev` running).
+1. Browser makes a throwaway fee key and funds it via Friendbot (no secrets in code).
+2. `smart-account-kit` 0.11.1 creates a passkey smart account (stellar-accounts v0.8.0): deploy tx `77aee00b00fe7426d479f032e3576c22354ec99fe203b85129d2f01fe0ce8cb0`, wallet `CDM4BUHLKE6XLAFJP3SF3IBX5F4VOS6LJT4YLZUEW6MN7GFL5BKVCHI4`.
+3. The passkey signs a call to our contract that requires the wallet's auth (`create_circle(creator = wallet)`), via `kit.signAndSubmit` with the fee key as source: tx `b40ea142b5dc07cbb76c0b9954fae09e52125effe17ea2b601a117d46e479b0d`. The authenticator's sign count went to 2 (register + sign).
+
+**Settings that matter:** `deployerSecret` = the browser's funded fee key, `forceMethod: "rpc"`, `indexerUrl: false`, `horizonUrl: false` (Horizon isn't needed), served from `localhost` (WebAuthn rejects IP addresses).
+**Timing:** wallet creation ~6 s; a passkey-signed contract call ~7 s end to end (sign, re-simulate, submit, wait for ledger). The app needs a designed "sending…" state.
+**Decision:** passkeys are in for real mode; demo mode keeps browser keys for one-screen speed.
