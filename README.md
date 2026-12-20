@@ -43,7 +43,7 @@ All IDs and deployment transactions are in [`deployments/testnet.json`](deployme
   - Tolu's [block, which flags the scammer](https://stellar.expert/explorer/testnet/tx/a7ece3b75f5ad1cfb55b9124b083d7e4096179c1ff57a8626ed145dc24af687b);
   - a second wallet's `check` seeing the flag.
 - **Passkey wallets work with the vault.** A passkey smart-account wallet signs open, deposit, invite guardian, pay and withdraw in a real browser. Every transaction is in [`deployments/testnet-passkey.json`](deployments/testnet-passkey.json); see [`docs/spike.md`](docs/spike.md) for how to rerun it.
-- **The app's end-to-end test** ([`apps/family/e2e/story.cjs`](apps/family/e2e/story.cjs)) plays the story as a first-time visitor against testnet, at phone and desktop sizes.
+- **The app's end-to-end test** ([`apps/family/e2e/story.cjs`](apps/family/e2e/story.cjs)) plays the story as a first-time visitor against testnet, at phone and desktop sizes. [`e2e/paths.cjs`](apps/family/e2e/paths.cjs) covers the other paths a real user hits: undo, guardian lets it through, reload mid-pause, going offline during set-up, the pause running out on its own, and screens from 320 px to 1440 px.
 
 ### Testnet clocks
 
@@ -74,6 +74,8 @@ npm run dev                       # the app, at http://localhost:5200
 npm run build && npm run preview  # production build, at http://localhost:5201
 node e2e/story.cjs                # end-to-end on testnet (needs Playwright + the preview running)
 PERF=1 node e2e/story.cjs http://localhost:5201/ 390 844   # same, at phone CPU speed, with frame and tap timings
+node e2e/paths.cjs                # undo, approve, reload, offline, screen sizes
+node e2e/paths.cjs http://localhost:5201/ release   # the 10-minute pause running out (about 11 min)
 ```
 
 ## Why it is hard to game
