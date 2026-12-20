@@ -4,3 +4,4 @@ dist/
 .env
 .stellar/
 test_snapshots/
+apps/*/dist/

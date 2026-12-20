@@ -28,7 +28,7 @@ const VAULT_CONFIG = {
   hold_long: 600n,
   settings_delay: 600n,
   min_payments: 1,
-  min_age: 30n,
+  min_age: 10n,
   min_stake: dollars(100),
 };
 const ROLE_DELAY = 60n;

@@ -56,10 +56,10 @@ r = await invoke(va, "block", { guardian: accomplice.publicKey(), hold_id: r.res
 if (r.result !== 0) throw new Error("a brand-new family must not create flags");
 step("A brand-new sock-puppet account tries to flag the pharmacy: ignored", r.hash, `pharmacy flags ${r.result}`);
 
-// Mum's family is established once it has history (testnet: 1 payment + 30 s, $100 kept in the vault).
-const wait = 31_000 - (Date.now() - opened);
+// Mum's family is established once it has history (testnet: 1 payment + 10 s, $100 kept in the vault).
+const wait = 11_000 - (Date.now() - opened);
 if (wait > 0) {
-  console.log(`    (waiting ${Math.ceil(wait / 1000)}s until Mum's account is 30 s old)`);
+  console.log(`    (waiting ${Math.ceil(wait / 1000)}s until Mum's account is 10 s old)`);
   await new Promise((res) => setTimeout(res, wait));
 }
 

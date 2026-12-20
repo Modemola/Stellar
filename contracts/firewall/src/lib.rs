@@ -368,17 +368,23 @@ impl FirewallContract {
         };
         let unusual = (typical > 0 && amount > typical.saturating_mul(3))
             || (balance > 0 && amount.saturating_mul(2) > balance);
-        let mut level = if flags >= DANGER_FLAGS {
+        // The strongest signal wins: a flag must never make a risky
+        // payment look safer than its amount and recipient already do.
+        let by_flags = if flags >= DANGER_FLAGS {
             Level::Danger
         } else if flags >= 1 {
             Level::Caution
-        } else if new_to_network && unusual {
+        } else {
+            Level::Clear
+        };
+        let by_payment = if new_to_network && unusual {
             Level::Danger
         } else if unusual {
             Level::Caution
         } else {
             Level::Clear
         };
+        let mut level = by_flags.max(by_payment);
         if verified && level == Level::Danger {
             level = Level::Caution;
         }
