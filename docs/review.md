@@ -128,3 +128,20 @@ None of them found a way to move an owner's money without the owner's signature.
 | K5 | No security policy or dependency updates. | `SECURITY.md` and Dependabot for cargo, npm and Actions. |
 
 Confirmed clean: no secret anywhere in the git history (all branches), deployment records hold only public data, the vault has no admin or upgrade path, the token issuer is locked, and the deployer key can do nothing after deploy.
+
+### Checks on the final build (Dec 21)
+
+| Check | Result |
+|---|---|
+| `cargo test` | 79 passed (vault 42, firewall 32, faucet 5); clippy and fmt clean |
+| Mutation check of the 13 new rules | 13 of 13 caught |
+| `npm test` (app) | 19 passed |
+| `npm run verify` | 7 of 7 PASS on the new deployment |
+| `npm run seed`, `npm run smoke`, passkey run | all passed on the new deployment |
+| e2e story (390 px) | passed, no page errors; Tolu's block flags the scammer |
+| e2e paths: undo, approve, offline, reload, setupreload, ringreload, keys, sizes | 8 of 8 PASS (approve now shows the settling-in countdown first) |
+| Soak, 8 min, 3 bots | PASS: 1,285 actions, 21 reloads, no errors, memory steady (heap +0.6 MB) |
+| The reviewers' attack scripts (fake hash, tampered contract code, framing, partner badge) | all blocked |
+| CI (pinned actions, checksummed CLI) | green |
+
+One finding was caught by the checks themselves: the first version of the "Let it through" countdown used the phone's clock, which runs a few seconds ahead of the ledger, so the button woke up just before the contract allowed it. It now keeps a 12-second margin.
