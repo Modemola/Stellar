@@ -179,3 +179,12 @@ A first-time visit was recorded second by second on the live site. Before the ch
 | Speed, previous build against this one, 4x CPU | 3 alternating phone runs, 1 desktop pair | Phone 0.17% against 0.18%, desktop 0.26% against 0.27%; start-up task about 20 ms longer |
 | Regression checks | Unit tests, story at 390 and 1280 px, 8 paths, 2 passkey runs, 3-minute soak | All pass |
 
+A second pass fixed what was still weak:
+
+| Weakness | Change | Check | Result |
+|---|---|---|---|
+| On a 320×568 phone the word "Danger" sat below the fold | The verdict is now a coloured chip in the card's top row (red Danger, amber Caution, green Clear, grey "No answer"), with a reserved width so it doesn't move the card | Card position and height at 320, 360, 375, 390 and 430 px, before and after the answer | Chip bottom at 483 px on 320×568, so above the fold at every size; card height unchanged; layout shift 0.0000 at 320, 390, 768 and 1280 px |
+| The story still took about a minute | The $30 pharmacy payment is filled in, so the first task is one tap ("Press Send below"); the scam call rings 1.2 s after it (was 2.2 s); on phones the paused card has a **Go to Tolu's phone** button so no one has to find the tab bar | Phone story run | The scripted block lands at about 33 s (was about 38 s) |
+| An occasional layout shift (0.023) on phone runs | The vault re-read could replace the pending hold before our own submit returned, so the card lost its "Confirming…" line and then gained the explorer link. The re-read now keeps the pending flag until our submit finishes (the failure path still deletes the hold, so it can't get stuck) | 10 phone story runs | 10 of 10 at 0.000, no page errors |
+| Speed | | 3 alternating pairs each, 4x CPU, previous build against this one | Phone 0.22% against 0.21% of frames over 33 ms (5–6 frames a run on both), desktop 0.25% against 0.24%: within run-to-run noise; taps 16–37 ms; 8 paths, 2 passkey runs and a 3-minute soak pass |
+
