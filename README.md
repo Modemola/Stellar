@@ -2,15 +2,16 @@
 
 When a scammer talks someone into sending money, Pause holds the payment, a family member blocks it, and **that one block warns every Stellar wallet** about the scammer. It runs on Stellar testnet today.
 
-![Two phones on Stellar testnet. Ada's: a $900 payment to "Bank Security Team" is stopped and the money is back in her vault. Tolu's: "You stopped it. Your block joins 32+ families on Stellar. Every wallet that checks the firewall is now warned."](docs/img/block.png)
+![Left: Tolu's phone after she blocks a $900 "Bank Security Team" scam: "You stopped a $900 scam. Your block joins 32+ families on Stellar", with a red "Share the warning" button. Right: the picture it shares: "DANGER. Don't pay Bank Security Team. Blocked by 32+ families on Stellar. Check it live: modemola.github.io/Stellar/warn".](docs/img/block.png)
 
-*A real screenshot of the live app: Tolu blocks a $900 "bank" scam from her own phone, the money goes back to her mother Ada, and every wallet that checks the shared firewall contract is warned.*
+*Real screens from the live app. Tolu blocks a $900 "bank" scam from her own phone, the money goes back to her mother Ada, and the account is flagged for every wallet that checks the shared firewall. Then she shares the warning: a link that asks the firewall live when anyone opens it.*
 
 **The 60-second tour**
 
 1. Open **https://modemola.github.io/Stellar/**. Within about 2 seconds a card reads the shared firewall live and shows the verdict, **DANGER**: "Bank Security Team" is flagged by 32+ families (most from our own test runs).
 2. Play Ada's story (under a minute): press **Send** for the pharmacy (already filled in; it goes at once), answer the fake bank's call, send $900 (it pauses), then tap **Go to Tolu's phone** and **Block**.
-3. Tap **What another wallet sees**: a wallet that never met Ada checks the same account and gets the warning.
+3. Tap **Share the warning**. You get a link and a picture for any chat. Whoever opens the link sees the network's live answer, not the sender's word: [open one now](https://modemola.github.io/Stellar/warn.html?a=GDIA7RDPVJ2X27UQJ3OZE4MYSRYI7JV3T6YCJCA3AW77UTU3XT35IHWO).
+4. Tap **What another wallet sees**: a wallet that never met Ada checks the same account and gets the warning.
 
 Contract IDs and transactions are in [What's on testnet](#whats-on-testnet). `./check.sh --chain` runs every test and confirms the deployed contracts are this code.
 
@@ -30,8 +31,9 @@ cd apps/family && npm ci && npm run dev     # then open http://localhost:5200
 2. **Ada pays her pharmacy $30.** The payment is already filled in; press **Send**. The network says *clear*, and it's sent at once.
 3. **The phone rings.** "Your bank" tells her to move $900 to a "safe account". She sends it. The network says *danger* (the account is new to the network and the amount is unusual), so the payment **pauses**.
 4. **Tolu's phone** (on a phone, the paused card has a **Go to Tolu's phone** button) reads the pause from the chain. She taps **Block**: the money goes back to Ada, and the scam account is **flagged for every wallet**. The count shown is the real number of families who blocked it on the shared firewall (shown as "32+" once it reaches the cap below). Most of those families come from our own automated test runs (the end-to-end and soak tests play the story with fresh accounts each time); judges' and visitors' blocks add to the same count. The radar also lists accounts blocked outside the story, such as the one each `npm run smoke` run flags; the app marks those as unnamed and says so.
-5. **"What another wallet sees"** plays a different wallet that never saw Ada. One tap checks the scam account, the pharmacy, or a brand-new random account against the shared firewall, live. It shows the ~10 lines of code any wallet needs.
-6. **An AI agent asks first** (same page): an agent asked to make three payments checks each recipient and follows one rule: clear, pay; caution, ask its human; danger, refuse. See [For AI agents](#for-ai-agents).
+5. **Share the warning.** Tolu's card offers a link and a picture to send to anyone who might get the same call. The link (`warn.html?a=<address>`) carries only the address; the page asks the firewall live when it's opened. So a forwarded warning can't be faked (it shows *Danger* only if real families blocked the account), and it can't go stale (if the network stops warning, the page says so, and never calls an account "safe"). On phones the share sheet opens with the picture; on desktop a panel offers copy link and save picture.
+6. **"What another wallet sees"** plays a different wallet that never saw Ada. One tap checks the scam account, the pharmacy, or a brand-new random account against the shared firewall, live. It shows the ~10 lines of code any wallet needs.
+7. **An AI agent asks first** (same page): an agent asked to make three payments checks each recipient and follows one rule: clear, pay; caution, ask its human; danger, refuse. See [For AI agents](#for-ai-agents).
 
 **With a passkey:** during set-up, tap **"Or let Ada sign with a passkey"**. Ada's vault is then owned by a passkey smart account (Face ID, fingerprint or a security key), and every one of her actions (opening the vault, inviting Tolu, each payment, undo) asks for the passkey. Her browser's test key only pays the fees. The quick demo stays the default because it needs no prompts.
 
@@ -44,6 +46,8 @@ A three-step strip at the top ("The network checks", "Risky payments pause", "On
 **Wallets and payment apps on Stellar are the buyers.** When their customer is scammed, they pay for it in refunds, support costs and lost trust. Regulators are already moving that cost onto payment firms: since 7 October 2024, UK firms must refund bank-transfer scam victims up to £85,000, **split 50:50 between the sending and the receiving firm** ([Payment Systems Regulator](https://www.psr.org.uk/news-and-updates/latest-news/news/psr-confirms-its-decision-on-app-scams-reimbursement/)). That rule covers bank transfers, not crypto, but it shows where the cost is heading: onto the firms that could have seen the scam coming. A sending firm that sees a flagged account before the money leaves avoids the loss. A receiving firm that sees one of its own accounts being flagged can act before the money is cashed out.
 
 **Adopting it is cheap.** Reading a verdict is one contract call, run as a free simulation, with no fee and no signature. The [partner page](https://modemola.github.io/Stellar/partner.html) shows the ~10 lines a wallet needs, and [AI agents](#for-ai-agents) can use `check-recipient`. A wallet that also runs vaults for its users adds their blocks to the shared signal, so each wallet that joins makes the warnings better for every other wallet.
+
+**Every block can spread it.** Families already forward scam warnings in group chats, but a forwarded screenshot can be faked and never updates. A Pause warning link is checked live by whoever opens it, and it shows them Pause. We haven't measured how often people share yet; that's a question for the user tests.
 
 **Not proven yet:** no wallet or payment firm has integrated Pause, and no one outside the team has tested it yet.
 
@@ -74,7 +78,7 @@ All IDs and deployment transactions are in [`deployments/testnet.json`](deployme
   - the $900 scam payment [paused as danger](https://stellar.expert/explorer/testnet/tx/237fc69d8b1a34d47e417b9645f15f2b0bf08ebd71a65b27542487c777da2e8c);
   - Tolu's [block, which flags the scammer](https://stellar.expert/explorer/testnet/tx/8da04a7370be7146f37622acf220829723bbe94bf0aae0639c81567216077eeb);
   - a second wallet's `check` seeing the flag.
-- **The demo's pharmacy and its "Bank Security Team" scam account are testnet accounts our own deploy script created** ([pharmacy](https://stellar.expert/explorer/testnet/tx/bd617079ae85b1179a0ba9eb2377bcca8736add42ce07e4484836e0631f18ed6), [scam account](https://stellar.expert/explorer/testnet/tx/b75e05bb0706cd2658cdca217a66f411b89c9be42f5ff5cc8d2dc96cbd70e113)). They only receive money, and their keys were thrown away once they were set up, so no one can move money out of them.
+- **The demo's pharmacy and its "Bank Security Team" scam account are testnet accounts our own deploy script created** ([pharmacy](https://stellar.expert/explorer/testnet/tx/f4de1e5fda2c9ea10d73d54a014e365fa5ed954e44c1bee24a1b8fea05c79cc4), [scam account](https://stellar.expert/explorer/testnet/tx/b75e05bb0706cd2658cdca217a66f411b89c9be42f5ff5cc8d2dc96cbd70e113)). They only receive money, and their keys were thrown away once they were set up, so no one can move money out of them. **The pharmacy was replaced on Dec 21:** our own soak test blocked a payment to the first one, and a block flags an account for 30 days with no way to undo it (by design). [`scripts/new-pharmacy.mjs`](scripts/new-pharmacy.mjs) set up a fresh one the same way and `npm run seed` gave it good standing again; the old account is listed under `retiredPayees` in `deployments/testnet.json` and shows in the radar as "retired". The soak test now can't block anyone but the scam account.
 - [`scripts/seed.mjs`](scripts/seed.mjs) gives the demo pharmacy its good standing the same way any recipient earns it: three established families with their own guardians each pay it $60 through the vault (each payment first waits the short pause, because the pharmacy is still new) ([`deployments/testnet-seed.json`](deployments/testnet-seed.json)). The scam account gets no seed: every flag on it comes from a real block in the app.
 - **Passkeys, in the app itself.** Choose the passkey during set-up and Ada's vault is owned by a passkey smart account (OpenZeppelin's audited account contract, through smart-account-kit). [`e2e/passkey.cjs`](apps/family/e2e/passkey.cjs) plays it in a real Chromium with a virtual authenticator against testnet: set-up, an instant payment, the scam pause and Tolu's block, a reload (the wallet reconnects), and an undo. That is 7 passkey signatures, and the run checks the authenticator's count. The earlier standalone test, with every transaction, is in [`deployments/testnet-passkey.json`](deployments/testnet-passkey.json) ([`docs/spike.md`](docs/spike.md)).
 - **The app's end-to-end test** ([`apps/family/e2e/story.cjs`](apps/family/e2e/story.cjs)) plays the story as a first-time visitor against testnet, at phone and desktop sizes. [`e2e/paths.cjs`](apps/family/e2e/paths.cjs) covers the other paths a real user hits: undo, guardian lets it through, reload mid-pause, going offline during set-up, the pause running out on its own, and screens from 320 px to 1440 px.
@@ -105,6 +109,7 @@ npm run verify                    # the deployment matches this repo (see above)
 npm run smoke                     # replays the story on testnet (~1 min)
 npm run deploy                    # optional: deploy your own copy
 npm run seed                      # then: give the pharmacy its good standing
+npm run new-pharmacy -- "<why>"   # only if the demo pharmacy gets flagged: a fresh one (then seed again)
 npm run check-recipient -- <G… or C…> 120   # what an AI agent runs before paying (JSON; exit 0 pay, 2 ask, 3 refuse)
 
 cd ../apps/family && npm ci
@@ -195,12 +200,14 @@ Measured with Playwright through the whole story on testnet, CPU throttled 4× t
 
 | | Phone 390×844 (3 runs) | Desktop 1280×900 (3 runs) |
 |---|---|---|
-| Frames over 33 ms | 0.22% (previous build 0.21%) | 0.25% (previous build 0.24%) |
-| Tap to next paint | 16–37 ms | 16–32 ms |
+| Frames over 33 ms | 0.29% (previous build 0.21%) | 0.29% (previous build 0.26%) |
+| Tap to next paint (incl. Share) | 17–37 ms | 17–39 ms |
 | Layout shift (CLS) | 0.000 | 0.000 |
 | Long tasks | ~250 ms SDK start-up at page load (before any input) | same |
 
 The security build (Dec 21: pinned contract code, pre-signing checks, CSP, frame guard) was measured against the build before it: on the phone it drops fewer slow frames (1–3 per run against 3–5), on desktop about one more (6 against 4–5, out of roughly 2,300). Both differences are within the run-to-run spread; checking the contract code's hash costs nothing visible, because it happens once per contract at start-up. Both builds show rare taps of ~100 ms when a tap lands while the Stellar SDK is decoding a reply. Each animation was also measured on its own, with no testnet, 5 times each at 4× CPU: the network ping, the warning wave, the pause card and the coin each drop **0 frames**. All motion uses transform and opacity only, and nothing animates while idle. The frosted phone tabs were measured too: scrolling under them at 4× CPU, 6 runs with the blur and 6 without, missed 0 frames either way (the blur is drawn by the compositor, which this test only partly sees, so it is kept to that one bar).
+
+The share build (Dec 21) costs one or two more slow frames per phone run than the build before it (table above): the warning picture is drawn once, in idle time after the block (19–43 ms at 4× CPU), so the Share tap itself paints in 22–36 ms.
 
 The passkey and agent build (Dec 21) was measured the same way against the build before it: phone medians 0.17% against 0.17%, desktop about 0.39% against 0.35% over 6 runs each, inside the previous build's own spread (0.26–0.69%). The passkey code loads only when someone chooses it.
 

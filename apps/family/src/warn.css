@@ -1,0 +1,33 @@
+/* The shared-warning page (warn.html). One card answers, live; the rest
+   says what to do and why the page, not the sender, is to be trusted. */
+.wtop{max-width:640px}
+.g5 .wtop .brand{margin-bottom:0}
+.wkick{margin-left:auto;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.wstage{display:grid;gap:16px;max-width:640px;margin:0 auto;padding:12px max(16px,4vw) 32px}
+.wcard{position:relative;background:light-dark(#fff,#1d1c1a);border-radius:24px;padding:20px;box-shadow:0 16px 36px -24px light-dark(#0004,#000c)}
+.wcard h2{margin:0 0 8px;font-size:19px;letter-spacing:-.02em}
+.wcard p{margin:0 0 8px;color:light-dark(#4a4744,#cfcac2);font-size:15px;line-height:1.45}
+#wcard{min-height:300px;box-shadow:0 0 0 2px var(--line) inset,0 16px 36px -24px light-dark(#0004,#000c);transition:box-shadow .3s}
+#wcard.l2{background:light-dark(#fdf3f0,#271815);box-shadow:0 0 0 2px var(--bad) inset,0 18px 40px -22px #d2412f88}
+#wcard.l1{background:light-dark(#fff7e0,#2a2414);box-shadow:0 0 0 2px var(--amber) inset}
+.wrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wlive{display:flex;white-space:nowrap;align-items:center;gap:7px;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+.wlive i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.l2 .wlive{color:var(--bad)}
+.wcard .pv{flex:none;min-width:84px;text-align:center;font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:5px 12px;border-radius:999px;color:#fff;background:var(--bad)}
+.wcard .pv.wait{color:transparent;background:light-dark(#eceae5,#2c2a26)}
+.wcard .pv.lv1{background:var(--amber);color:light-dark(#fff,#1d1c1a)}
+.wcard .pv.lv0{background:var(--mute)}
+.wcard .pv.none{background:var(--mute)}
+#whead{margin:16px 0 6px;font-size:clamp(28px,7.5vw,40px);line-height:1.08;letter-spacing:-.03em;text-wrap:balance}
+.wname{font-weight:700;color:var(--ink)!important}
+.waddr{font-family:ui-monospace,monospace;font-size:13.5px!important;word-spacing:.2em;overflow-wrap:anywhere}
+.wfacts{overflow-wrap:anywhere;margin:10px 0 0;padding-left:18px;display:grid;gap:4px;font-size:15px;line-height:1.4}
+.wdo ul{margin:0;padding-left:18px;display:grid;gap:8px;font-size:15px;line-height:1.45}
+.wbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.wbar .cta{margin-top:0}
+.wbar a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:14px;background:light-dark(#f2f0ec,#2a2926);color:inherit;text-decoration:none;font-weight:600}
+.whow p a{color:light-dark(#1d4fd6,#8fb4ff)}
+#wretry[hidden]{display:none}
+#wretry{margin-top:12px}
+.g5 #wcard:not(.wait){animation:enter .35s cubic-bezier(.2,.9,.25,1) both}

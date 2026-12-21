@@ -13,7 +13,7 @@ const css = { safari: v(15, 4), ios_saf: v(15, 4), chrome: v(100), firefox: v(10
 // server needs its own live-reload socket.
 const CSP = [
   "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "style-src-elem 'self'",
-  "style-src-attr 'unsafe-inline'", "font-src 'self'", "img-src 'self' data:",
+  "style-src-attr 'unsafe-inline'", "font-src 'self'", "img-src 'self' data: blob:",
   "connect-src https://soroban-testnet.stellar.org https://friendbot.stellar.org",
   "base-uri 'none'", "form-action 'none'", "object-src 'none'",
 ].join("; ");
@@ -41,6 +41,6 @@ export default {
   build: {
     target: ["safari15.4", "chrome100", "firefox100"],
     cssMinify: "lightningcss",
-    rollupOptions: { input: { main: resolve("index.html"), partner: resolve("partner.html") } },
+    rollupOptions: { input: { main: resolve("index.html"), partner: resolve("partner.html"), warn: resolve("warn.html") } },
   },
 };

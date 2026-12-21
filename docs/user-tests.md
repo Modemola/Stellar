@@ -25,7 +25,8 @@ Send them the link: https://modemola.github.io/Stellar/. Then read each task out
 3. "Your phone rings. Do what feels natural." (Don't hint that it's a scam.)
 4. "In your own words, what just happened to the $900?"
 5. "Now be the daughter, Tolu. What do you do?"
-6. "Tap 'Another wallet' at the top. What is it telling you?" (On a computer the button reads "What another wallet sees".)
+6. "Is there anyone you'd want to tell about this caller?" (Don't point at the button. Note whether they find **Share the warning** on their own, and whether they'd really send it, and to whom.)
+7. "Tap 'Another wallet' at the top. What is it telling you?" (On a computer the button reads "What another wallet sees".)
 
 ## Questions after
 
@@ -43,13 +44,13 @@ Send them the link: https://modemola.github.io/Stellar/. Then read each task out
 
 ## Results
 
-| Tester | Age band | Phone and browser | Finished alone? | Total time | Stuck at | Trust (1–5) | Quote (with consent) |
-|---|---|---|---|---|---|---|---|
-| 1 | | | | | | | |
-| 2 | | | | | | | |
-| 3 | | | | | | | |
-| 4 | | | | | | | |
-| 5 | | | | | | | |
+| Tester | Age band | Phone and browser | Finished alone? | Total time | Stuck at | Trust (1–5) | Found Share? Would send it to | Quote (with consent) |
+|---|---|---|---|---|---|---|---|---|
+| 1 | | | | | | | | |
+| 2 | | | | | | | | |
+| 3 | | | | | | | | |
+| 4 | | | | | | | | |
+| 5 | | | | | | | | |
 
 Problems found and what we changed:
 
