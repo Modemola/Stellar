@@ -28,6 +28,7 @@ Two Soroban contracts and an app, live on testnet:
   - A fake "bank" calls and gets her to send $900; it pauses.
   - Her daughter Tolu blocks it on her own phone.
   - A different wallet now sees the warning.
+  - Optional: Ada signs with a **passkey** (Face ID, fingerprint or a security key) instead of a browser key. Her vault is then owned by a passkey smart account, and every one of her actions asks for the passkey.
 
   The count of families shown is real: each is a block on the shared firewall. Most come from our own automated test runs, and every visitor's block adds to it.
 
@@ -45,6 +46,8 @@ Holds and guardians alone are not the idea. The idea is the **network signal**: 
 
 Any Stellar wallet can enforce the signal with about 10 lines of code. The partner page in the app shows them.
 
+**AI agents too.** An agent that pays on its own can be talked into paying a scammer by a web page or a message. `npm run check-recipient -- <address> <amount>` gives it the same signal: read-only, one line of JSON, and the exit code is the decision (pay, ask its human, or refuse). The partner page runs the same rule live.
+
 ### Proof (all checkable)
 
 - Contract IDs: firewall `CAIOKK7Q7XDGW7J3LI7HJWQZ764LKBVJP3IW6XGUCEBPZQIEHHHGMNEX`, vault `CAENYACXRYONL5LFFCC6R3MKPWCEX26Z7H6XGN3GVMJKAMOIVZAYWMFU`, faucet `CBY2PVY3A273NIWCXXLFMJMA3E5L6CPSPAUCEBAJ6EADMYIIFEJPOFOZ`. Explorer links and deployment transactions are in the README and `deployments/testnet.json`.
@@ -53,8 +56,8 @@ Any Stellar wallet can enforce the signal with about 10 lines of code. The partn
   - the admin is a 2-of-3 multisig;
   - the token issuer is locked.
 - `npm run smoke` replays the whole story with fresh accounts. Its transactions are in `deployments/testnet-smoke.json`.
-- Passkey smart-account wallets work with the vault: `deployments/testnet-passkey.json`.
-- `cargo test`: 79 contract tests, including a randomized test that checks the vault never loses or invents money. We broke 41 safety rules on purpose, one at a time, and a test failed for each.
+- Passkeys in the app: `node e2e/passkey.cjs` plays set-up, a payment, the scam pause and block, a reload and an undo with a passkey wallet on testnet (7 passkey signatures, counted by the authenticator). The earlier standalone test: `deployments/testnet-passkey.json`.
+- `cargo test`: 81 contract tests. They include property-based tests: 256 random sequences of up to 80 steps by owners, guardians, strangers and the clock. After every step they check the token ledger: the vault owes exactly what it holds; only the owner spends; only the current, settled-in guardian lets money through; pauses never end early; settings wait the delay. Nine bugs planted on purpose were each caught by these tests alone, and 41 safety rules broken one at a time were each caught by the suite.
 - An independent review, a security audit (contracts, web app, keys and CI) and a soak test with bots on testnet: every finding, fix and test is in `docs/review.md`. Money moves only with the owner's signature; the web app checks every transaction before signing and trusts contract code only if it matches pinned hashes.
 - The app has end-to-end tests on testnet:
   - the main story;
