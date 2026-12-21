@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pause: the scam firewall for Stellar</title>
+<title>Pause: one family's block warns every wallet on Stellar</title>
 <meta name="description" content="A payment pauses only when the network says the recipient is risky. Live on Stellar testnet.">
 <meta name="theme-color" content="#efece6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
@@ -18,8 +18,8 @@
 <div class="net" id="net" aria-hidden="true"></div>
 <header class="top home">
   <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span><span class="wm">Pause</span></div>
-  <h1>The scam firewall for Stellar</h1>
-  <p><span class="ph-hide">A payment pauses only when the network says the recipient is risky. Ada can undo it, her daughter Tolu can block it, and every real block warns every wallet on Stellar.</span><span class="ph-only">Ada pays from her phone. Her daughter Tolu is her guardian.</span></p>
+  <h1>One family's block warns every wallet on Stellar</h1>
+  <p><span class="ph-hide">A payment pauses only when the network says the recipient is risky. Ada can undo it, and her daughter Tolu can block it for everyone.</span><span class="ph-only">Ada pays from her phone. Her daughter Tolu is her guardian.</span></p>
   <div class="live"><i></i><span>Live on <span class="long">Stellar </span>testnet<span class="long">: every button here is a real transaction</span></span></div>
   <div class="bar">
     <button id="reset">Start over<span class="long"> with new accounts</span></button>
@@ -49,7 +49,9 @@
       <ol class="steps" id="steps"></ol>
       <div class="err" id="setup-err" hidden></div>
       <button id="setup-retry" hidden>Try again</button>
-      <div class="why">No sign-up, no wallet, no secrets: the keys live only in this browser.</div>
+      <button class="send" id="pk-go" hidden></button>
+      <div class="why" id="setup-why">No sign-up, no wallet, no secrets: the keys live only in this browser.</div>
+      <button class="linkish" id="use-passkey" hidden>Or let Ada sign with a passkey (Face ID, fingerprint or a security key)</button>
     </div>
     <div class="call" id="call" hidden>
       <div class="ctop"><span>Unknown caller ID</span></div>
@@ -61,7 +63,7 @@
       <div class="cacts" id="cacts"></div>
     </div>
     <div class="who"><b>Hi, Ada</b><span id="gname">Guardian: Tolu</span></div>
-    <div class="vault"><div class="vrow"><span class="lbl">Balance in Pause</span><span class="mark sm" aria-hidden="true"><i></i><i></i></span></div><div class="bal" id="bal">$0.00</div><div class="vfoot"><i></i>Protected · risky payments wait</div></div>
+    <div class="vault"><div class="vrow"><span class="lbl">Balance in Pause</span><span class="mark sm" aria-hidden="true"><i></i><i></i></span></div><div class="bal" id="bal">$0.00</div><div class="vfoot"><i></i><span id="vfoot-txt">Protected · risky payments wait</span></div></div>
     <div class="oslot" id="oslot"><div class="task" id="task" hidden></div><div id="holds"></div></div>
     <div class="lbl">Send to</div>
     <div class="pay" id="payees"></div>

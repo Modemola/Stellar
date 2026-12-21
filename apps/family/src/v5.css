@@ -14,7 +14,7 @@
 .mark i{width:5px;height:15px;border-radius:3px;background:light-dark(#7cc7ff,#0a6ab8)}
 .g5 .brand{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .g5 .wm{font-weight:800;font-size:22px;letter-spacing:-.03em}
-.g5 h1{font-size:clamp(32px,5.2vw,60px);line-height:.98;letter-spacing:-.04em;max-width:13ch;margin-bottom:12px}
+.g5 h1{font-size:clamp(32px,5.2vw,60px);line-height:.98;letter-spacing:-.04em;max-width:18ch;text-wrap:balance;margin-bottom:12px}
 .g5 .top p{max-width:52ch;text-wrap:pretty}
 .g5 .live{margin-top:14px}
 

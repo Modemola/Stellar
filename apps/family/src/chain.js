@@ -1,7 +1,7 @@
 // Everything the app does on Stellar testnet. No secrets ship with the app:
 // each visitor's browser makes its own throwaway testnet keys for "Mum"
 // and "Tolu" (funded by Friendbot) and keeps them in localStorage.
-import { Keypair, Networks, SorobanDataBuilder, StrKey, contract, rpc } from "@stellar/stellar-sdk";
+import { Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, contract, rpc } from "@stellar/stellar-sdk";
 import dep from "../../../deployments/testnet.json";
 
 export const RPC = "https://soroban-testnet.stellar.org";
@@ -94,10 +94,19 @@ export function loadSession() {
 }
 export function validSession(s) {
   return typeof s === "object" && StrKey.isValidEd25519SecretSeed(s.mum) && StrKey.isValidEd25519SecretSeed(s.tolu) &&
-    Array.isArray(s.log) && typeof s.stage === "string" && (s.done === undefined || Array.isArray(s.done));
+    Array.isArray(s.log) && typeof s.stage === "string" && (s.done === undefined || Array.isArray(s.done)) &&
+    (s.passkey === undefined || validPasskey(s.passkey));
 }
-export function newSession() {
+/** `{}` while Ada's passkey is still to be made, then her wallet's ids. */
+function validPasskey(p) {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return false;
+  if (p.contractId === undefined && p.credentialId === undefined) return true;
+  return StrKey.isValidContract(String(p.contractId)) && typeof p.credentialId === "string" && /^[A-Za-z0-9_-]{16,1024}$/.test(p.credentialId);
+}
+/** A new Ada and Tolu. With `passkey`, Ada will sign with a passkey. */
+export function newSession({ passkey = false } = {}) {
   const s = { vault: CONTRACTS.vault, mum: Keypair.random().secret(), tolu: Keypair.random().secret(), stage: "new", log: [] };
+  if (passkey) s.passkey = {};
   saveSession(s);
   return s;
 }
@@ -113,7 +122,19 @@ export class Chain {
     this.queues = new Map(); // one tx at a time per signer (sequence numbers)
     this.clients = new Map();
   }
-  get mumId() { return this.mum.publicKey(); }
+  /** Ada's address as the vault knows her: her passkey wallet (C…) when she
+   * uses one, otherwise her browser key (G…). Her browser key always pays
+   * the fees. */
+  get mumId() { return this.s.passkey?.contractId || this.mum.publicKey(); }
+  get usesPasskey() { return !!this.s.passkey; }
+  /** The passkey helper, loaded on first use. */
+  passkey() {
+    return (this.pk ||= import("./passkey.js").then(({ Passkey }) => new Passkey(this.mum, this.s.passkey)));
+  }
+  /** Make Ada's passkey and her wallet (set-up step). */
+  async makePasskey() {
+    this.s.passkey = await (await this.passkey()).create();
+  }
   get toluId() { return this.tolu.publicKey(); }
 
   async client(contractId, kp) {
@@ -142,6 +163,7 @@ export class Chain {
    * execution, so it touched records the simulation didn't list), simulate
    * again and retry once. */
   write(contractId, kp, method, args) {
+    if (this.signsWithPasskey(kp, method)) return this.queue(kp, () => this.passkeyWrite(contractId, method, args));
     return this.queue(kp, async () => {
       for (let attempt = 1; ; attempt++) {
         const tx = await busyRetry(async () => (await this.client(contractId, kp))[method](args));
@@ -153,24 +175,63 @@ export class Chain {
       }
     });
   }
+  /** Calls Ada authorises herself; with a passkey those need her passkey. */
+  signsWithPasskey(kp, method) { return this.usesPasskey && kp === this.mum && OWNER_SIGNED.has(method); }
+
+  async passkeyWrite(contractId, method, args) {
+    const tx = await busyRetry(async () => (await this.client(contractId, this.mum))[method](args));
+    refused(tx, contractId);
+    return this.passkeySend(tx);
+  }
+  /** Check the call is exactly what the app asked for and that the passkey
+   * would authorise nothing else, then have the passkey sign only its
+   * authorisation (one prompt). Re-simulate with that signature, add the
+   * same resource margin as every other call, check everything again
+   * (including the fee), and send it with the fee key. No automatic retry:
+   * each try would be another prompt. */
+  async passkeySend(tx) {
+    const { contractId, method } = tx.options;
+    checkBuilt(tx.built, contractId, method, this.mumId);
+    const func = tx.built.operations[0].func;
+    const auth = await (await this.passkey()).signAuth(tx);
+    const server = (this.rpc ||= new rpc.Server(RPC));
+    const raw = new TransactionBuilder(await busyRetry(() => server.getAccount(this.mum.publicKey())), { fee: "100", networkPassphrase: PASS })
+      .addOperation(Operation.invokeHostFunction({ func, auth }))
+      .setTimeout(120).build();
+    const sim = await busyRetry(() => server.simulateTransaction(raw));
+    if (rpc.Api.isSimulationError(sim)) {
+      const m = /Error\(Contract, #(\d+)\)/.exec(String(sim.error));
+      throw m ? new ContractError(+m[1], contractId) : new Error(`Testnet couldn't run the signed call: ${String(sim.error).slice(0, 120)}`);
+    }
+    padSim(sim);
+    const ready = rpc.assembleTransaction(raw, sim).build();
+    checkBuilt(ready, contractId, method, this.mumId);
+    ready.sign(this.mum);
+    return this.submitSigned(ready, (v) => tx.options.parseResultXdr(v));
+  }
+
   /** Sign, send and wait for the ledger. The SDK's own wait checks at 1,
    * 2.5, 4.75, 8.1 s…, so a transaction that lands at ~5 s was only seen at
    * ~8 s. We check every second instead (one small read per second, only
    * while a transaction is in flight). */
   async send(tx) {
     if (!tx.signed) { pad(tx); checkBuilt(tx.built, tx.options.contractId, tx.options.method); await tx.sign(); }
+    return this.submitSigned(tx.signed, (v) => tx.options.parseResultXdr(v));
+  }
+  /** Send a signed transaction, wait for the ledger, decode its result. */
+  async submitSigned(signed, parse) {
     const server = (this.rpc ||= new rpc.Server(RPC));
     let sub;
     for (let i = 0; ; i++) {
       // Resending the same signed transaction is safe: same hash, so the
       // network treats it as a duplicate, never as a second payment.
-      sub = await busyRetry(() => server.sendTransaction(tx.signed));
+      sub = await busyRetry(() => server.sendTransaction(signed));
       if (sub.status !== "TRY_AGAIN_LATER" || i >= 4) break;
       await sleep(1000);
     }
     // The hash is ours to compute, never the server's to tell us: it ends up
     // in links on the page.
-    const hash = hex(tx.signed.hash());
+    const hash = hex(signed.hash());
     if (sub.hash && sub.hash !== hash) throw new Error("Testnet answered about a different transaction. Nothing more was sent.");
     if (sub.status === "ERROR" || sub.status === "TRY_AGAIN_LATER") throw new TxFailed(`Transaction not accepted: ${sub.status.toLowerCase()} (${hash})`);
     const got = await this.await(hash);
@@ -179,7 +240,7 @@ export class Chain {
     // The tx is in a ledger. Decoding its return value occasionally fails in
     // the SDK; callers then read the facts from the contracts instead.
     let result;
-    try { result = got.returnValue === undefined ? undefined : unwrap(tx.options.parseResultXdr(got.returnValue)); } catch (e) {
+    try { result = got.returnValue === undefined ? undefined : unwrap(parse(got.returnValue)); } catch (e) {
       if (e instanceof ContractError) throw e;
       console.warn("could not decode return value of", hash, e?.message);
     }
@@ -230,6 +291,7 @@ export class Chain {
   /** Submit a previewed payment; if the ledger rejects it, pay again from
    * a fresh simulation (the result is the same unless the network changed). */
   submit(tx, to, amount) {
+    if (this.usesPasskey) return this.queue(this.mum, () => this.passkeySend(tx));
     return this.queue(this.mum, () => this.send(tx)).catch((e) => {
       if (!(e instanceof TxFailed)) throw e;
       return this.write(CONTRACTS.vault, this.mum, "pay", { owner: this.mumId, to, amount: usd(amount) });
@@ -257,25 +319,54 @@ export class Chain {
  * doubles the wait. Declare a small margin, and pay for it: +1 KB written,
  * +10% CPU, and twice the resource fee plus 0.001 XLM. */
 export function pad(tx) {
-  const d = tx.simulationData.transactionData; // fields are plain properties in this SDK
-  const r = d.resources;
-  tx.simulationTransactionData = new SorobanDataBuilder(d)
-    .setResources(Math.ceil(r.instructions * 1.1), r.diskReadBytes, r.writeBytes + 1024)
-    .setResourceFee((BigInt(d.resourceFee) * 2n + 10_000n).toString())
-    .build();
+  tx.simulationTransactionData = padded(tx.simulationData.transactionData).build();
 }
+/** The same margin for a raw simulation result (the passkey path), before
+ * it is assembled into a transaction. */
+export function padSim(sim) {
+  const b = padded(sim.transactionData.build());
+  sim.transactionData = b;
+  const built = b.build();
+  sim.minResourceFee = String(typeof built.resourceFee === "function" ? built.resourceFee() : built.resourceFee);
+}
+function padded(d) {
+  // Accept both forms: SDK plain objects (`resources` field) and XDR
+  // objects (`resources()` method).
+  const r = typeof d.resources === "function" ? d.resources() : d.resources;
+  const get = (o, k, x) => (typeof o[k] === "function" ? Number(o[k]()) : Number(o[x ?? k]));
+  const fee = typeof d.resourceFee === "function" ? BigInt(d.resourceFee().toString()) : BigInt(d.resourceFee);
+  return new SorobanDataBuilder(d)
+    .setResources(Math.ceil(get(r, "instructions") * 1.1), get(r, "diskReadBytes"), get(r, "writeBytes") + 1024)
+    .setResourceFee((fee * 2n + 10_000n).toString());
+}
+
+/** Calls that need the vault owner's own authorisation. */
+const OWNER_SIGNED = new Set(["open", "propose", "pay", "cancel", "withdraw", "cancel_change", "untrust"]);
 
 /** Before signing, check the transaction is exactly what the app asked for,
  * whatever the server's simulation said: one call to the pinned contract and
- * method, authorised only by the signer itself, for a bounded fee. */
+ * method, for a bounded fee, authorised only by the signer itself.
+ *
+ * With `wallet` (Ada's passkey wallet, C…), every authorisation the passkey
+ * would sign must be for that wallet, for exactly this call with exactly
+ * these arguments, and nothing nested inside it: a lying server can't slip
+ * "and also transfer the tokens" past the passkey prompt. */
 export const MAX_FEE = 50_000_000n; // 5 XLM (test XLM; a payment costs well under 0.1)
-export function checkBuilt(built, contractId, method) {
+export function checkBuilt(built, contractId, method, wallet) {
   // This SDK's XDR objects serialise to plain JSON, which is stable to check.
   const plain = (x) => JSON.parse(JSON.stringify(x, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
   const ops = built.operations;
   const call = ops.length === 1 && ops[0].type === "invokeHostFunction" ? plain(ops[0].func)?.invoke_contract : null;
+  const auth = call ? (ops[0].auth || []).map(plain) : [];
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const byWallet = (a) => {
+    const cred = a.credentials?.address_v2 ?? a.credentials?.address;
+    const root = a.root_invocation;
+    return !!cred && cred.address === wallet && Array.isArray(root?.sub_invocations) && root.sub_invocations.length === 0 &&
+      same(root.function?.contract_fn, call);
+  };
   const ok = !!call && call.contract_address === contractId && call.function_name === method &&
-    (ops[0].auth || []).every((a) => plain(a).credentials === "source_account") &&
+    (wallet ? auth.length > 0 && auth.every(byWallet) : auth.every((a) => a.credentials === "source_account")) &&
     BigInt(built.fee) <= MAX_FEE;
   if (!ok) throw new Error("The transaction testnet prepared isn't the one this app asked for, so it wasn't signed.");
 }
