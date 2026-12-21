@@ -268,6 +268,9 @@ const RECEIPT = {
   returned: "Returned. The money is back in Ada's vault.",
 };
 const nameOf = (a) => NAMES[a] || "Unnamed account";
+// Other blocks on the shared firewall (anyone's, including each run of the
+// repo's own smoke test) show up on the radar too; say so instead of guessing.
+const OUTSIDE = "Unnamed accounts were blocked outside this story, for example by a run of the repo's test script (scripts/smoke.mjs).";
 const left = (h) => Math.max(0, Number(h.release_at) - Date.now() / 1000);
 // A new guardian can block at once but can't let anything through early
 // until they have been the guardian for the settings delay.
@@ -422,7 +425,7 @@ function renderRadar() {
   const rows = [...S.radar].sort((x, y) => y.flags - x.flags).slice(0, 5);
   if (!rows.length) { el.innerHTML = `<div class="empty">No account is flagged right now. Block the scam and it will appear here for everyone.</div>`; return; }
   const max = Math.max(...rows.map((r) => r.flags));
-  const html = rows.map((r) => `<div class="rrow ${S.myBlocks.has(r.recipient) ? "me" : ""}" data-a="${esc(r.recipient)}"><b>${esc(nameOf(r.recipient))}</b><span class="rn">${esc(families(Number(r.flags) || 0))}</span><small><a class="tx" href="${esc(acctUrl(r.recipient))}" target="_blank" rel="noopener">${esc(short(r.recipient))} ↗</a> · last blocked ${esc(ago(Number(r.last_at)))}</small><div class="rbar"><i style="width:100%;transform:scaleX(${(Number(r.flags) || 0) / max})"></i></div></div>`).join("");
+  const html = rows.map((r) => `<div class="rrow ${S.myBlocks.has(r.recipient) ? "me" : ""}" data-a="${esc(r.recipient)}"><b>${esc(nameOf(r.recipient))}</b><span class="rn">${esc(families(Number(r.flags) || 0))}</span><small><a class="tx" href="${esc(acctUrl(r.recipient))}" target="_blank" rel="noopener">${esc(short(r.recipient))} ↗</a> · last blocked ${esc(ago(Number(r.last_at)))}</small><div class="rbar"><i style="width:100%;transform:scaleX(${(Number(r.flags) || 0) / max})"></i></div></div>`).join("") + (rows.some((r) => !NAMES[r.recipient]) ? `<p class="rnote">${OUTSIDE}</p>` : "");
   if (el._h === html) return;
   const before = Object.fromEntries([...el.querySelectorAll(".rrow")].map((x) => [x.dataset.a, x.querySelector(".rn").textContent]));
   el.innerHTML = html; el._h = html;
