@@ -19,10 +19,39 @@ export const families = (n) => (n >= MAX_FLAGS ? `${MAX_FLAGS}+ families` : n ==
 // Reads are simulations and sign nothing, but need an existing account as
 // their source: use the public firewall council account.
 const READ_SOURCE = dep.admin.firewall;
+
+// A contract's interface (which values are addresses, numbers, text…) comes
+// from its code on the network. Trust that code only if its SHA-256 matches
+// the hash pinned in deployments/testnet.json: a lying RPC server must not be
+// able to retype a field and smuggle script into the page.
+const PINNED = Object.fromEntries(Object.entries(dep.wasmHashes).map(([name, h]) => [dep.contracts[name], h]));
+const wasms = new Map();
+export const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+export function checkWasm(contractId, wasm, digest) {
+  if (!PINNED[contractId] || hex(digest) !== PINNED[contractId]) {
+    throw new Error("The contract code testnet returned doesn't match this app's pinned version. Nothing was signed.");
+  }
+  return wasm;
+}
+function verifiedWasm(contractId) {
+  if (!wasms.has(contractId)) {
+    const p = (async () => {
+      const wasm = await busyRetry(() => new rpc.Server(RPC).getContractWasmByContractId(contractId));
+      return checkWasm(contractId, wasm, await crypto.subtle.digest("SHA-256", wasm));
+    })();
+    p.catch(() => wasms.delete(contractId)); // a network blip must not stick
+    wasms.set(contractId, p);
+  }
+  return wasms.get(contractId);
+}
+async function pinnedClient(contractId, opts) {
+  return contract.Client.fromWasm(await verifiedWasm(contractId), { contractId, networkPassphrase: PASS, rpcUrl: RPC, ...opts });
+}
+
 const readers = new Map();
 export function reader(contractId) {
   if (!readers.has(contractId)) {
-    const p = contract.Client.from({ contractId, networkPassphrase: PASS, rpcUrl: RPC, publicKey: READ_SOURCE });
+    const p = pinnedClient(contractId, { publicKey: READ_SOURCE });
     p.catch(() => readers.delete(contractId)); // a network blip must not stick
     readers.set(contractId, p);
   }
@@ -90,10 +119,7 @@ export class Chain {
   async client(contractId, kp) {
     const k = contractId + kp.publicKey();
     if (!this.clients.has(k)) {
-      const p = contract.Client.from({
-        contractId, networkPassphrase: PASS, rpcUrl: RPC, publicKey: kp.publicKey(),
-        ...contract.basicNodeSigner(kp, PASS),
-      });
+      const p = pinnedClient(contractId, { publicKey: kp.publicKey(), ...contract.basicNodeSigner(kp, PASS) });
       p.catch(() => this.clients.delete(k)); // a network blip must not stick
       this.clients.set(k, p);
     }
@@ -132,7 +158,7 @@ export class Chain {
    * ~8 s. We check every second instead (one small read per second, only
    * while a transaction is in flight). */
   async send(tx) {
-    if (!tx.signed) { pad(tx); await tx.sign(); }
+    if (!tx.signed) { pad(tx); checkBuilt(tx.built, tx.options.contractId, tx.options.method); await tx.sign(); }
     const server = (this.rpc ||= new rpc.Server(RPC));
     let sub;
     for (let i = 0; ; i++) {
@@ -142,7 +168,10 @@ export class Chain {
       if (sub.status !== "TRY_AGAIN_LATER" || i >= 4) break;
       await sleep(1000);
     }
-    const hash = sub.hash;
+    // The hash is ours to compute, never the server's to tell us: it ends up
+    // in links on the page.
+    const hash = hex(tx.signed.hash());
+    if (sub.hash && sub.hash !== hash) throw new Error("Testnet answered about a different transaction. Nothing more was sent.");
     if (sub.status === "ERROR" || sub.status === "TRY_AGAIN_LATER") throw new TxFailed(`Transaction not accepted: ${sub.status.toLowerCase()} (${hash})`);
     const got = await this.await(hash);
     if (!got) throw new Error(`Testnet hasn't confirmed ${hash.slice(0, 8)}… yet. Refresh in a minute to see if it went through.`);
@@ -236,6 +265,21 @@ export function pad(tx) {
     .build();
 }
 
+/** Before signing, check the transaction is exactly what the app asked for,
+ * whatever the server's simulation said: one call to the pinned contract and
+ * method, authorised only by the signer itself, for a bounded fee. */
+export const MAX_FEE = 50_000_000n; // 5 XLM (test XLM; a payment costs well under 0.1)
+export function checkBuilt(built, contractId, method) {
+  // This SDK's XDR objects serialise to plain JSON, which is stable to check.
+  const plain = (x) => JSON.parse(JSON.stringify(x, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
+  const ops = built.operations;
+  const call = ops.length === 1 && ops[0].type === "invokeHostFunction" ? plain(ops[0].func)?.invoke_contract : null;
+  const ok = !!call && call.contract_address === contractId && call.function_name === method &&
+    (ops[0].auth || []).every((a) => plain(a).credentials === "source_account") &&
+    BigInt(built.fee) <= MAX_FEE;
+  if (!ok) throw new Error("The transaction testnet prepared isn't the one this app asked for, so it wasn't signed.");
+}
+
 export function unwrap(v) {
   if (v && typeof v.isOk === "function") {
     if (v.isErr()) throw new ContractError(null, null, v.unwrapErr()?.message);
@@ -249,8 +293,8 @@ export function unwrap(v) {
 // these, so read the code from the simulation instead.
 const ERRORS = {
   [CONTRACTS.vault]: [, "NoAccount", "AccountExists", "BadAmount", "InsufficientFunds", "BadRecipient", "NoHold", "NotGuardian", "NotYet",
-    "TooManyHolds", "TooManyTrusted", "NoChange", "ChangePending", "GuardianIsRecipient", "BadGuardian", "StakeLocked"],
-  [CONTRACTS.firewall]: [, "NotVault", "NotAttester", "AmountTooSmall", "NotPendingAdmin", "VerifiedByOther"],
+    "TooManyHolds", "TooManyTrusted", "NoChange", "ChangePending", "GuardianIsRecipient", "BadGuardian", "StakeLocked", "GuardianTooNew"],
+  [CONTRACTS.firewall]: [, "NotVault", "NotAttester", "AmountTooSmall", "NotPendingAdmin", "VerifiedByOther", "RoleRetiring"],
   [CONTRACTS.faucet]: [, "TooSoon", "CapReached"],
 };
 /** If the simulation says the contract refused, throw that as a ContractError. */

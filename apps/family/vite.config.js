@@ -6,7 +6,23 @@ import { resolve } from "node:path";
 const v = (major, minor = 0) => (major << 16) | (minor << 8);
 const css = { safari: v(15, 4), ios_saf: v(15, 4), chrome: v(100), firefox: v(100) };
 
+// What the built pages may load and talk to. Only the app's own files, and
+// only the testnet RPC and Friendbot over the network, so even injected code
+// couldn't load more script or send anything elsewhere. Build only: the dev
+// server needs its own live-reload socket.
+const CSP = [
+  "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "style-src-elem 'self'",
+  "style-src-attr 'unsafe-inline'", "font-src 'self'", "img-src 'self' data:",
+  "connect-src https://soroban-testnet.stellar.org https://friendbot.stellar.org",
+  "base-uri 'none'", "form-action 'none'", "object-src 'none'",
+].join("; ");
+const csp = {
+  name: "csp", apply: "build",
+  transformIndexHtml: (html) => html.replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n<meta name="referrer" content="no-referrer">`),
+};
+
 export default {
+  plugins: [csp],
   base: "./",
   define: { global: "globalThis" },
   server: { port: 5200, strictPort: true, fs: { allow: ["../.."] } },

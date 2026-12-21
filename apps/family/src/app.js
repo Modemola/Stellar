@@ -2,6 +2,7 @@
 // Ada's own actions show at once and are confirmed when the ledger closes;
 // everything else (balances, pauses, Tolu's alerts, the radar) is read
 // from the contracts.
+import "./guard.js";
 import { describe } from "./errors.js";
 import {
   Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, ContractError, acctUrl, dollars, families, loadSession, newSession, saveSession, sleep, txUrl,
@@ -13,7 +14,8 @@ const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 const money = (n) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const short = (a) => a.slice(0, 4) + "…" + a.slice(-4);
-const txLink = (h, label = "view on explorer ↗") => (h ? `<a class="tx" href="${txUrl(h)}" target="_blank" rel="noopener">${label}</a>` : "");
+// Only a real transaction hash (64 hex characters) ever becomes a link.
+const txLink = (h, label = "view on explorer ↗") => (/^[0-9a-f]{64}$/.test(h) ? `<a class="tx" href="${txUrl(h)}" target="_blank" rel="noopener">${label}</a>` : "");
 // Rebuild a container's HTML; if focus was on a control inside it, put it
 // back on the control with the same id (keyboard and screen-reader users
 // would otherwise be thrown back to the top of the page).
@@ -267,6 +269,13 @@ const RECEIPT = {
 };
 const nameOf = (a) => NAMES[a] || "Unnamed account";
 const left = (h) => Math.max(0, Number(h.release_at) - Date.now() / 1000);
+// A new guardian can block at once but can't let anything through early
+// until they have been the guardian for the settings delay.
+// Ledger time runs a few seconds behind the phone's clock: keep a margin so
+// the button never wakes up before the contract does.
+const LEDGER_LAG = 12;
+const settling = () => (S.gSince ? Math.max(0, S.gSince + PARAMS.settings_delay + LEDGER_LAG - Date.now() / 1000) : 0);
+const approveLabel = () => (settling() > 0 ? `Let it through<small>Possible in ${fmt(settling())}</small>` : "Let it through");
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 function renderHolds() {
@@ -283,7 +292,7 @@ function renderHolds() {
     const total = Number(h.release_at - h.created_at) || 1;
     const acting = S.acting.has(String(h.id));
     const why = reasons(h);
-    return `<div class="hold lv${h.level}" id="hold-${h.id}"><span class="halo"></span>
+    return `<div class="hold lv${Number(h.level) | 0}" id="hold-${esc(h.id)}"><span class="halo"></span>
       <div class="dial"><svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="dg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cc3ff"/><stop offset="1" stop-color="#2b59ff"/></linearGradient></defs><circle class="bg" cx="32" cy="32" r="28"/>
       <circle class="fg" id="ring-${h.id}" cx="32" cy="32" r="28" stroke-dasharray="${C}" stroke-dashoffset="0" style="stroke:url(#dg)"/><g class="knob" id="knob-${h.id}"><circle cx="32" cy="4" r="4.5"/></g></svg>
       <span class="t" id="left-${h.id}" role="timer" aria-label="Time left"></span></div>
@@ -309,6 +318,11 @@ function tickHolds() {
     if (r) r.setAttribute("stroke-dashoffset", C * (1 - left(h) / total));
     const k = $("knob-" + h.id); if (k) k.style.transform = `rotate(${(360 * left(h)) / total}deg)`;
     const g = $("gleft"); if (g && g.dataset.h === String(h.id)) g.textContent = fmt(left(h));
+  }
+  const ap = $("g-approve");
+  if (ap && !S.acting.has(ap.dataset.h)) {
+    const label = approveLabel();
+    if (ap._l !== label) { ap.innerHTML = label; ap._l = label; ap.disabled = settling() > 0; }
   }
 }
 
@@ -339,7 +353,7 @@ function renderSlot() {
     setHTML(a, `<div class="enter"><div class="ah"><i></i>Alert from Pause</div><h3>Mum is paying someone the network doesn't trust</h3><div>${money(dollars(h.amount))} to <b>${esc(nameOf(h.to))}</b>. Paused for <span id="gleft" data-h="${h.id}">${fmt(left(h))}</span>.</div>
       ${why.length ? `<div class="chips">${why.map(([t, bad]) => `<span class="${bad ? "bad" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}
       <p class="next">Blocking returns the money to Mum and can warn every Stellar wallet. If you do nothing, it goes through when the pause ends.</p>
-      <div class="acts"><button class="block" id="g-block" data-h="${h.id}" ${acting ? "disabled" : ""}>${acting ? "Blocking…" : SHIELD + "Block it"}</button><button id="g-approve" data-h="${h.id}" ${acting ? "disabled" : ""}>Let it through</button></div></div>`);
+      <div class="acts"><button class="block" id="g-block" data-h="${h.id}" ${acting ? "disabled" : ""}>${acting ? "Blocking…" : SHIELD + "Block it"}</button><button id="g-approve" data-h="${h.id}" ${acting || settling() > 0 ? "disabled" : ""}>${approveLabel()}</button></div></div>`);
     // Buzz once per new alert, not again when a failed action re-renders it.
     if (a._buzzed !== h.id && navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate([60, 40, 60]);
     a._buzzed = h.id;
@@ -408,7 +422,7 @@ function renderRadar() {
   const rows = [...S.radar].sort((x, y) => y.flags - x.flags).slice(0, 5);
   if (!rows.length) { el.innerHTML = `<div class="empty">No account is flagged right now. Block the scam and it will appear here for everyone.</div>`; return; }
   const max = Math.max(...rows.map((r) => r.flags));
-  const html = rows.map((r) => `<div class="rrow ${S.myBlocks.has(r.recipient) ? "me" : ""}" data-a="${r.recipient}"><b>${esc(nameOf(r.recipient))}</b><span class="rn">${families(r.flags)}</span><small><a class="tx" href="${acctUrl(r.recipient)}" target="_blank" rel="noopener">${short(r.recipient)} ↗</a> · last blocked ${ago(Number(r.last_at))}</small><div class="rbar"><i style="width:100%;transform:scaleX(${r.flags / max})"></i></div></div>`).join("");
+  const html = rows.map((r) => `<div class="rrow ${S.myBlocks.has(r.recipient) ? "me" : ""}" data-a="${esc(r.recipient)}"><b>${esc(nameOf(r.recipient))}</b><span class="rn">${esc(families(Number(r.flags) || 0))}</span><small><a class="tx" href="${esc(acctUrl(r.recipient))}" target="_blank" rel="noopener">${esc(short(r.recipient))} ↗</a> · last blocked ${esc(ago(Number(r.last_at)))}</small><div class="rbar"><i style="width:100%;transform:scaleX(${(Number(r.flags) || 0) / max})"></i></div></div>`).join("");
   if (el._h === html) return;
   const before = Object.fromEntries([...el.querySelectorAll(".rrow")].map((x) => [x.dataset.a, x.querySelector(".rn").textContent]));
   el.innerHTML = html; el._h = html;
@@ -492,6 +506,7 @@ async function refresh() {
       S.acctReady = true;
       S.typical = acct.typical;
       $("gname").textContent = acct.guardian ? "Guardian: Tolu" : "No guardian yet";
+      S.gSince = acct.guardian ? Number(acct.guardian_since) : 0;
       // Holds on chain; keep optimistic ones until their tx confirms.
       const seen = new Set();
       for (const h of holds) {
@@ -737,7 +752,10 @@ document.addEventListener("click", (e) => {
   else if (id === "tab-o") setTab("o");
   else if (id === "tab-g") setTab("g");
   else if (id === "setup-retry") setup();
-  else if (id === "reset") { session = newSession(); location.reload(); }
+  else if (id === "reset") {
+    // Starting over throws away Ada's and Tolu's test keys: ask first.
+    if (session.stage === "new" || confirm("Start over with a new Ada and Tolu? This demo's test keys and history are discarded.")) { session = newSession(); location.reload(); }
+  }
 });
 addEventListener("resize", () => setTab(S.tab));
 
@@ -754,7 +772,8 @@ const net = createNet($("net"), () => [...document.querySelectorAll(".top .brand
 setTab("o");
 $("partner-link").href = `./partner.html?addr=${encodeURIComponent(SCAM.address)}`;
 renderPayees(); renderSlot(); renderBal(false); refreshRadar();
-window.__pause = { S, session: () => session, chain: () => chain, CONTRACTS, TASKS, net: () => net, fly, render: () => { renderHolds(); renderSlot(); } };
+// Hooks for the e2e and animation tests. Never the keys: nothing here can sign.
+window.__pause = { S, CONTRACTS, TASKS, net: () => net, fly, render: () => { renderHolds(); renderSlot(); } };
 // A call can't survive a reload: whoever left mid-ring finds a missed call.
 if (session.stage === "ringing") { session.stage = "missed"; saveSession(session); }
 if (session.stage === "new" || !(session.done || []).includes("accept")) setup();
