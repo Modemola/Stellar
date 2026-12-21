@@ -26,6 +26,18 @@ fn setup() -> T<'static> {
     T { env, fw, vault }
 }
 
+/// One established family (with its own guardian) pays the recipient 100.
+fn vouch(t: &T, recipient: &Address) -> bool {
+    t.fw.record_success(&t.vault, recipient, &id(&t.env), &id(&t.env), &100)
+}
+
+/// Enough distinct families paid the recipient for it to be "known".
+fn known(t: &T, recipient: &Address) {
+    for _ in 0..KNOWN_VOUCHES {
+        assert!(vouch(t, recipient));
+    }
+}
+
 fn block(t: &T, recipient: &Address) -> u32 {
     let family = id(&t.env);
     t.fw.record_block(&t.vault, recipient, &family, &id(&t.env), &100)
@@ -55,7 +67,7 @@ fn new_recipient_with_unusual_amount_is_danger() {
 fn known_recipient_with_unusual_amount_is_caution() {
     let t = setup();
     let r = Address::generate(&t.env);
-    t.fw.record_success(&t.vault, &r, &id(&t.env));
+    known(&t, &r);
     let v = t.fw.check(&r, &900, &0, &1_240);
     assert_eq!(v.level, Level::Caution);
     assert!(!v.new_to_network);
@@ -65,7 +77,7 @@ fn known_recipient_with_unusual_amount_is_caution() {
 fn flags_escalate_caution_then_danger() {
     let t = setup();
     let r = Address::generate(&t.env);
-    t.fw.record_success(&t.vault, &r, &id(&t.env));
+    known(&t, &r);
     assert_eq!(block(&t, &r), 1);
     assert_eq!(t.fw.check(&r, &10, &50, &1_000).level, Level::Caution);
     block(&t, &r);
@@ -111,7 +123,7 @@ fn only_registered_vaults_can_flag() {
         Err(Ok(Error::NotVault))
     );
     assert_eq!(
-        t.fw.try_record_success(&stranger, &r, &id(&t.env)),
+        t.fw.try_record_success(&stranger, &r, &id(&t.env), &id(&t.env), &100),
         Err(Ok(Error::NotVault))
     );
     // Removing a vault revokes it.
@@ -290,11 +302,12 @@ fn each_family_vouches_once() {
     let t = setup();
     let r = Address::generate(&t.env);
     let fam = id(&t.env);
-    for _ in 0..5 {
-        t.fw.record_success(&t.vault, &r, &fam);
+    assert!(t.fw.record_success(&t.vault, &r, &fam, &id(&t.env), &100));
+    for _ in 0..4 {
+        assert!(!t.fw.record_success(&t.vault, &r, &fam, &id(&t.env), &100));
     }
     assert_eq!(t.fw.recipient(&r).successes, 1);
-    t.fw.record_success(&t.vault, &r, &id(&t.env));
+    assert!(vouch(&t, &r));
     assert_eq!(t.fw.recipient(&r).successes, 2);
 }
 
@@ -307,4 +320,122 @@ fn one_flag_never_makes_a_risky_payment_look_safer() {
     let v = t.fw.check(&r, &900, &0, &1_240);
     assert_eq!(v.flags, 1);
     assert_eq!(v.level, Level::Danger);
+}
+
+// ------------------------------------------- fixes from the independent review
+
+/// Review R2: one family's payment no longer makes a recipient "known".
+#[test]
+fn a_recipient_is_known_only_after_three_families_paid_it() {
+    let t = setup();
+    let r = Address::generate(&t.env);
+    for n in 0..KNOWN_VOUCHES {
+        let v = t.fw.check(&r, &900, &0, &1_240);
+        assert!(v.new_to_network, "known after only {n} vouches");
+        assert_eq!(v.level, Level::Danger);
+        assert!(vouch(&t, &r));
+    }
+    let v = t.fw.check(&r, &900, &0, &1_240);
+    assert!(!v.new_to_network);
+    assert_eq!(v.level, Level::Caution);
+}
+
+/// Review R2: dust payments vouch for nothing (the minimum here is 10).
+#[test]
+fn dust_payments_do_not_vouch() {
+    let t = setup();
+    let r = Address::generate(&t.env);
+    for _ in 0..5 {
+        assert!(!t
+            .fw
+            .record_success(&t.vault, &r, &id(&t.env), &id(&t.env), &9));
+    }
+    assert_eq!(t.fw.recipient(&r).successes, 0);
+    assert!(t
+        .fw
+        .record_success(&t.vault, &r, &id(&t.env), &id(&t.env), &10));
+}
+
+/// Review R2: one guardian behind many sock families vouches once.
+#[test]
+fn one_guardian_vouches_once() {
+    let t = setup();
+    let r = Address::generate(&t.env);
+    let g = id(&t.env);
+    assert!(t.fw.record_success(&t.vault, &r, &id(&t.env), &g, &100));
+    for _ in 0..5 {
+        assert!(!t.fw.record_success(&t.vault, &r, &id(&t.env), &g, &100));
+    }
+    assert_eq!(t.fw.recipient(&r).successes, 1);
+}
+
+/// Review R4: an attester can't undo or take over another's verification.
+#[test]
+fn an_attester_can_only_change_its_own_verification() {
+    let t = setup();
+    let a = Address::generate(&t.env);
+    let b = Address::generate(&t.env);
+    t.fw.set_attester(&a, &true);
+    t.fw.set_attester(&b, &true);
+    let shop = Address::generate(&t.env);
+    t.fw.set_verified(&a, &shop, &true);
+    assert_eq!(
+        t.fw.try_set_verified(&b, &shop, &false),
+        Err(Ok(Error::VerifiedByOther))
+    );
+    assert_eq!(
+        t.fw.try_set_verified(&b, &shop, &true),
+        Err(Ok(Error::VerifiedByOther))
+    );
+    assert!(t.fw.check(&shop, &10, &0, &0).verified);
+    assert_eq!(t.fw.recipient(&shop).verified_by, Some(a.clone()));
+    // A can withdraw its own; once A is removed, B may verify instead.
+    t.fw.set_verified(&a, &shop, &false);
+    assert!(!t.fw.check(&shop, &10, &0, &0).verified);
+    t.fw.set_verified(&a, &shop, &true);
+    t.fw.set_attester(&a, &false);
+    t.fw.set_verified(&b, &shop, &true);
+    assert_eq!(t.fw.recipient(&shop).verified_by, Some(b));
+}
+
+/// Review R5: removing a vault voids its flags for good.
+#[test]
+fn re_adding_a_removed_vault_does_not_revive_its_flags() {
+    let t = setup();
+    let rogue = Address::generate(&t.env);
+    t.fw.set_vault(&rogue, &true);
+    let shop = Address::generate(&t.env);
+    for _ in 0..3 {
+        t.fw.record_block(&rogue, &shop, &id(&t.env), &id(&t.env), &100);
+    }
+    assert_eq!(t.fw.flags(&shop), 3);
+    t.fw.set_vault(&rogue, &false);
+    assert_eq!(t.fw.flags(&shop), 0);
+    t.env.ledger().with_mut(|l| l.timestamp += 1);
+    t.fw.set_vault(&rogue, &true);
+    assert_eq!(t.fw.flags(&shop), 0);
+    assert!(t.fw.radar().is_empty());
+    // New blocks after re-adding count as usual.
+    t.fw.record_block(&rogue, &shop, &id(&t.env), &id(&t.env), &100);
+    assert_eq!(t.fw.flags(&shop), 1);
+}
+
+/// Review S1: ordinary checks keep the firewall's own storage alive, so it
+/// can't expire in a quiet period with no blocks.
+#[test]
+fn checks_keep_the_firewall_storage_alive() {
+    use soroban_sdk::testutils::storage::Instance as _;
+    let t = setup();
+    let ttl = || {
+        t.env
+            .as_contract(&t.fw.address, || t.env.storage().instance().get_ttl())
+    };
+    assert!(ttl() >= TTL_THRESHOLD, "constructor extends it");
+    for _ in 0..5 {
+        t.env
+            .ledger()
+            .with_mut(|l| l.sequence_number += 2 * DAY_LEDGERS);
+        t.fw.check(&Address::generate(&t.env), &10, &0, &0);
+        assert!(ttl() >= TTL_THRESHOLD);
+    }
 }
