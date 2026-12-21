@@ -48,6 +48,8 @@ use soroban_sdk::{
 };
 
 #[cfg(test)]
+mod props;
+#[cfg(test)]
 mod test;
 
 const DAY_LEDGERS: u32 = 17_280;
