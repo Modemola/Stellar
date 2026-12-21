@@ -129,12 +129,16 @@
 /* ---------- set-up sheet ---------- */
 .prog{position:absolute;left:0;right:0;top:0;height:4px;overflow:hidden;border-radius:inherit}
 .prog i{display:block;height:100%;background:var(--hold);transform-origin:left;transform:scaleX(0);transition:transform .7s var(--ease)}
-.mark.big{width:56px;height:56px;border-radius:18px;gap:6px}
-.mark.big i{width:8px;height:24px;border-radius:4px}
-.setup .mark i{animation:breathe 1.6s ease-in-out infinite}
-.setup .mark i+i{animation-delay:.25s}
-.setup.ok .mark i{animation:none}
-@keyframes breathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.55)}}
+/* The claim, first: a live read of the shared firewall while set-up runs. */
+.proof{display:grid;gap:6px;padding:14px 16px;border-radius:18px;background:light-dark(#fdf3f0,#271815);box-shadow:0 0 0 1px light-dark(#f2c9bf,#55291f) inset}
+.proof .pk{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--bad)}
+.proof .pk i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.proof>b{font-size:18px;line-height:1.2;text-wrap:balance}
+.setup .proof p{font-size:14.5px;color:light-dark(#4a4744,#cfcac2)}
+.proof .v{color:var(--bad)}
+.proof .v.wait{color:transparent;border-radius:6px;background:light-dark(#f2d6ce,#41241e)}
+.proof small{font-size:12.5px;color:var(--mute);line-height:1.4}
+.proof a{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0 -12px;font-weight:700;color:light-dark(#1d4fd6,#8fb4ff);text-decoration:none}
 .g5 .steps li{grid-template-columns:22px minmax(0,1fr) auto}
 .g5 .steps li .tx{grid-column:2/-1}
 .dur{font-size:12px;color:var(--mute)}
@@ -324,3 +328,5 @@
   .g5 .home .how b{font-size:12px}
 }
 @media(max-width:360px){.g5 .home .how li{flex-direction:column;text-align:center;gap:3px}}
+/* No drawn phone frame on real phones, so no room for its notch above set-up. */
+@media(max-width:760px){.g5 .setup{padding-top:24px}}

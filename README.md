@@ -1,6 +1,18 @@
 # Pause: one family's block warns every wallet on Stellar
 
-A payment pauses only when the network says the recipient is risky. The owner can undo, a guardian can block, and **every real block warns every wallet on Stellar**.
+When a scammer talks someone into sending money, Pause holds the payment, a family member blocks it, and **that one block warns every Stellar wallet** about the scammer. It runs on Stellar testnet today.
+
+![Two phones on Stellar testnet. Ada's: a $900 payment to "Bank Security Team" is stopped and the money is back in her vault. Tolu's: "You stopped it. Your block joins 32+ families on Stellar. Every wallet that checks the firewall is now warned."](docs/img/block.png)
+
+*A real screenshot of the live app: Tolu blocks a $900 "bank" scam from her own phone, the money goes back to her mother Ada, and every wallet that checks the shared firewall contract is warned.*
+
+**The 60-second tour**
+
+1. Open **https://modemola.github.io/Stellar/**. Within about 2 seconds it reads the shared firewall live: "Bank Security Team" is flagged by 32+ families (most from our own test runs), and any wallet that asks is told *Danger*.
+2. Play Ada's story (about a minute): pay the pharmacy (it goes at once), answer the fake bank's call, send $900 (it pauses), then switch to Tolu's phone and tap **Block**.
+3. Tap **What another wallet sees**: a wallet that never met Ada checks the same account and gets the warning.
+
+Contract IDs and transactions are in [What's on testnet](#whats-on-testnet). `./check.sh --chain` runs every test and confirms the deployed contracts are this code.
 
 > Built for Stellar Hacks: Full Orbit. Every claim below links to a transaction, a contract or a command you can run.
 
@@ -14,7 +26,7 @@ The family app runs the whole story on **Stellar testnet** with zero setup. Your
 cd apps/family && npm ci && npm run dev     # then open http://localhost:5200
 ```
 
-1. Ada's vault is opened and funded on testnet (~15 s, each step linked to the explorer).
+1. Ada's vault is opened and funded on testnet (~15 s, each step linked to the explorer). Meanwhile a card shows what the shared firewall tells every wallet, right now, about the scam account she is about to meet.
 2. **Ada pays her pharmacy $30.** The network says *clear*, and it's sent at once.
 3. **The phone rings.** "Your bank" tells her to move $900 to a "safe account". She sends it. The network says *danger* (the account is new to the network and the amount is unusual), so the payment **pauses**.
 4. **Tolu's phone** reads the pause from the chain. She taps **Block**: the money goes back to Ada, and the scam account is **flagged for every wallet**. The count shown is the real number of families who blocked it on the shared firewall (shown as "32+" once it reaches the cap below). Most of those families come from our own automated test runs (the end-to-end and soak tests play the story with fresh accounts each time); judges' and visitors' blocks add to the same count. The radar also lists accounts blocked outside the story, such as the one each `npm run smoke` run flags; the app marks those as unnamed and says so.
@@ -191,6 +203,8 @@ Measured with Playwright through the whole story on testnet, CPU throttled 4× t
 The security build (Dec 21: pinned contract code, pre-signing checks, CSP, frame guard) was measured against the build before it: on the phone it drops fewer slow frames (1–3 per run against 3–5), on desktop about one more (6 against 4–5, out of roughly 2,300). Both differences are within the run-to-run spread; checking the contract code's hash costs nothing visible, because it happens once per contract at start-up. Both builds show rare taps of ~100 ms when a tap lands while the Stellar SDK is decoding a reply. Each animation was also measured on its own, with no testnet, 5 times each at 4× CPU: the network ping, the warning wave, the pause card and the coin each drop **0 frames**. All motion uses transform and opacity only, and nothing animates while idle. The frosted phone tabs were measured too: scrolling under them at 4× CPU, 6 runs with the blur and 6 without, missed 0 frames either way (the blur is drawn by the compositor, which this test only partly sees, so it is kept to that one bar).
 
 The passkey and agent build (Dec 21) was measured the same way against the build before it: phone medians 0.17% against 0.17%, desktop about 0.39% against 0.35% over 6 runs each, inside the previous build's own spread (0.26–0.69%). The passkey code loads only when someone chooses it.
+
+The live firewall card on the set-up screen (Dec 21) was measured the same way: phone frames 0.17% against 0.18% for the build before it (median of 3 alternating runs), desktop 0.26% against 0.27%, taps 16–38 ms on both, layout shift 0.000 at 320, 390, 768 and 1280 px. Its one cost is about 20 ms more in the start-up task at page load, before any input.
 
 Each testnet transaction takes 3–6 s to reach a ledger. The app shows Ada's own actions at once and confirms them when the ledger closes. Each confirmed step links to the explorer. The app checks for the result every second (the SDK's default checks back at 1, 2.5, 4.75 and 8.1 s, so a payment that landed at 5 s showed at 8). Each transaction also declares a small resource margin (+1 KB written, +10% CPU, paid for in its fee): without it, about half of the test payments were rejected with "byte-write resources exceeds amount specified" and had to be sent twice. With both, 6 of 6 test payments confirmed on the first try in 4.9–6.4 s, where about half had needed two rounds and around 11 s.
 
