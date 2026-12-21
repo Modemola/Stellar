@@ -29,7 +29,8 @@
 .nd{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:light-dark(#cdc6b8,#3b3934)}
 .nd.w{left:-6px;top:-6px;width:12px;height:12px;background:var(--page);box-shadow:0 0 0 2px light-dark(#c3bcad,#4a4740)}
 .nd b{position:absolute;inset:-1px;border-radius:50%;opacity:0;background:var(--lit,var(--bad))}
-.ripple{position:absolute;left:0;top:0;width:320px;height:320px;border-radius:50%;opacity:0;pointer-events:none;background:radial-gradient(closest-side,transparent 80%,color-mix(in srgb,var(--c) 45%,transparent) 92%,transparent 100%)}
+.ripple{position:absolute;left:0;top:0;width:320px;height:320px;border-radius:50%;opacity:0;pointer-events:none;background:radial-gradient(closest-side,transparent 86%,var(--c) 92%,transparent 98%)}
+@supports (color:color-mix(in srgb,red 50%,blue)){.ripple{background:radial-gradient(closest-side,transparent 80%,color-mix(in srgb,var(--c) 45%,transparent) 92%,transparent 100%)}}
 .legend{display:flex;align-items:center;justify-content:flex-end;gap:8px;max-width:1100px;margin:-28px auto 0;padding:0 max(16px,4vw) 18px;font-size:12px;color:var(--mute)}
 .legend i{width:10px;height:10px;border-radius:50%;background:var(--page);box-shadow:0 0 0 2px light-dark(#c3bcad,#4a4740)}
 
@@ -168,7 +169,7 @@
 
 @media(prefers-reduced-motion:reduce){.g5 *,.g5 *::before,.g5 *::after{animation:none!important;transition:none!important}.spread .dots i::after{opacity:1;transform:none}}
 /* Very small phones: a tighter pause card so the status area keeps its size. */
-@media(max-width:360px){#galert{--galert:360px}.g5 .hold{padding:12px;gap:8px 10px}.dial{width:58px;height:58px}.dial .t{font-size:14px}.g5 .hold h3{font-size:15.5px}.g5 .hold p{font-size:13px}.kick{font-size:11px}.chips span{font-size:12px;padding:3px 8px}}
+@media(max-width:360px){#galert{--galert:372px}.g5 .hold{padding:12px;gap:8px 10px}.dial{width:58px;height:58px}.dial .t{font-size:14px}.g5 .hold h3{font-size:15.5px}.g5 .hold p{font-size:13px}.kick{font-size:11px}.chips span{font-size:12px;padding:3px 8px}}
 
 /* Tolu's card: the warning travelling across wallets (see playMini). */
 .mininet{position:relative;height:48px;margin:10px 0 4px;border-radius:14px;overflow:hidden;contain:strict;background:light-dark(#e3f3ea,#10201a)}
@@ -259,8 +260,8 @@
    The one blurred surface in the app: small, and only over the strip of
    page scrolling beneath it. Measured before/after (see README). */
 @media(max-width:760px){
-  .g5 .tabs{background:color-mix(in srgb,var(--page) 62%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7);box-shadow:0 1px 0 light-dark(#0000000f,#ffffff0d)}
-  .g5 .tabs::after{background:color-mix(in srgb,light-dark(#ffffff,#2a2926) 55%,transparent);box-shadow:0 0 0 1px light-dark(#ffffffa0,#ffffff14) inset,0 6px 18px -10px light-dark(#0000004d,#000000aa)}
+  .g5 .tabs{background:var(--page);-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7);box-shadow:0 1px 0 light-dark(#0000000f,#ffffff0d)}
+  .g5 .tabs::after{background:light-dark(#ffffff8c,#2a29268c);box-shadow:0 0 0 1px light-dark(#ffffffa0,#ffffff14) inset,0 6px 18px -10px light-dark(#0000004d,#000000aa)}
   .g5 .tabs button:not([aria-pressed=true]){color:var(--ink)}
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){@media(max-width:760px){.g5 .tabs{background:var(--page)}}}
@@ -274,7 +275,9 @@
 .g5 .calmcard .btn{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none;font-size:15px}
 .g5 #galert.alert:not(.done){display:flex;flex-direction:column}
 .g5 #galert.alert:not(.done)>.enter{flex:1;display:flex;flex-direction:column}
-.g5 #galert.alert:not(.done) .acts{margin-top:auto;padding-top:12px}
+.g5 #galert.alert:not(.done) .next{margin:auto 0 0;padding-top:12px;font-size:14px;line-height:1.4;color:var(--mute)}
+.g5 #galert.alert:not(.done) .acts{padding-top:12px}
+.g5 .slot .acts button{white-space:nowrap;padding-inline:10px}
 /* Phones: a shorter header, so the phones start higher on the first screen. */
 @media(max-width:760px){
   .g5 .top{padding-top:12px}
@@ -290,3 +293,13 @@
 .g5 .task .hint.busy{color:var(--mute)}
 .g5 .task .hint.busy::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--amber);vertical-align:1px;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:.2}}
+/* Glass needs both blur and color-mix(); without either, the bar stays solid. */
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) and (color:color-mix(in srgb,red 50%,blue)){@media(max-width:760px){.g5 .tabs{background:color-mix(in srgb,var(--page) 62%,transparent)}}}
+/* Toasts: on phones a snackbar at the bottom of the screen (taps pass
+   through); on wider screens the phone keeps room for them at the bottom. */
+.g5 .toast.snack{position:fixed;left:12px;right:12px;top:auto;bottom:calc(12px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;min-height:0;padding:12px 16px;font-size:14.5px;line-height:1.35;z-index:40;pointer-events:none;border-radius:16px}
+@media(min-width:761px){.g5 .phone{padding-bottom:104px}}
+/* Tolu's activity: rows from the top, with a label and an empty state. */
+.g5 #pg .feed{justify-content:flex-start;min-height:76px}
+.g5 #pg .feed::before{content:"Alerts";font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
+.g5 #pg .feed:not(:has(> *))::after{content:"Nothing yet. You hear from Pause only when it matters.";color:var(--mute);font-size:14px;line-height:1.4}
