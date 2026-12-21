@@ -11,6 +11,10 @@ export const CONTRACTS = dep.contracts;
 export const PAYEES = dep.payees; // { pharmacy: {address,label}, scam: {address,label} }
 export const PARAMS = dep.params.vault; // testnet clocks
 export const UNIT = 1e7;
+// The firewall keeps the newest 32 blocks per account (MAX_BLOCKS in
+// contracts/firewall), so 32 means "at least 32".
+export const MAX_FLAGS = 32;
+export const families = (n) => (n >= MAX_FLAGS ? `${MAX_FLAGS}+ families` : n === 1 ? "1 family" : `${n} families`);
 // Reads are simulations and sign nothing, but need an existing account as
 // their source: use the public firewall council account.
 const READ_SOURCE = dep.admin.firewall;

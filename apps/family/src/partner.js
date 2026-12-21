@@ -1,6 +1,6 @@
 // "Another wallet": checks recipients against the shared firewall contract.
 import { Keypair } from "@stellar/stellar-sdk";
-import { CONTRACTS, PAYEES, acctUrl, readOnly, usd } from "./chain.js";
+import { CONTRACTS, PAYEES, acctUrl, families, readOnly, usd } from "./chain.js";
 import { createNet } from "./net.js";
 
 const $ = (id) => document.getElementById(id);
@@ -40,7 +40,7 @@ async function check() {
   try {
     const v = await readOnly(CONTRACTS.firewall, "check", { recipient, amount: usd(amount), typical: 0n, balance: 0n });
     const r = [];
-    if (v.flags > 0) r.push(`Blocked by ${v.flags} ${v.flags === 1 ? "family" : "families"} using Pause in the last 30 days`);
+    if (v.flags > 0) r.push(`Blocked by ${families(v.flags)} using Pause in the last 30 days`);
     if (v.new_to_network) r.push(v.level ? "Never paid successfully through Pause" : "Never paid through Pause yet. On its own that is no reason to pause; with an unusually large amount it would be");
     if (v.verified) r.push("Verified by a registered attester (capped at caution)");
     if (!r.length) r.push("Paid by established families, and no one has blocked it");
@@ -58,7 +58,7 @@ async function radar() {
   try {
     const rows = (await readOnly(CONTRACTS.firewall, "radar", {})).sort((x, y) => y.flags - x.flags);
     const max = Math.max(1, ...rows.map((r) => r.flags));
-    $("rrows").innerHTML = rows.length ? rows.map((r) => `<div class="rrow" data-a="${r.recipient}"><b>${esc(NAMES[r.recipient] || short(r.recipient))}</b><span>${r.flags} ${r.flags === 1 ? "family" : "families"}</span>${NAMES[r.recipient] ? `<small>${short(r.recipient)}</small>` : "<small>Unnamed account</small>"}<div class="rbar"><i style="width:100%;transform:scaleX(${r.flags / max})"></i></div></div>`).join("")
+    $("rrows").innerHTML = rows.length ? rows.map((r) => `<div class="rrow" data-a="${r.recipient}"><b>${esc(NAMES[r.recipient] || short(r.recipient))}</b><span>${families(r.flags)}</span>${NAMES[r.recipient] ? `<small>${short(r.recipient)}</small>` : "<small>Unnamed account</small>"}<div class="rbar"><i style="width:100%;transform:scaleX(${r.flags / max})"></i></div></div>`).join("")
       : `<div class="empty">No account is flagged right now.</div>`;
   } catch (e) { $("rrows").innerHTML = `<div class="empty">Couldn't load the radar.</div>`; }
 }
