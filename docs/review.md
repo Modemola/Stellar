@@ -145,3 +145,23 @@ Confirmed clean: no secret anywhere in the git history (all branches), deploymen
 | CI (pinned actions, checksummed CLI) | green |
 
 One finding was caught by the checks themselves: the first version of the "Let it through" countdown used the phone's clock, which runs a few seconds ahead of the ledger, so the button woke up just before the contract allowed it. It now keeps a 12-second margin.
+
+### Property-based tests, passkey sign-in and the agent check (Dec 21)
+
+| Check | Result |
+|---|---|
+| `cargo test` | 81 passed (vault 44, firewall 32, faucet 5); clippy and fmt clean |
+| Property-based test of the vault (`money_moves_only_by_the_rules`) | 256 random plans of 1–80 steps by owners, guardians, proposed guardians and strangers; every money and permission rule is checked after every step |
+| Does the random test reach everything? (`random_runs_reach_every_kind_of_step`) | all 15 kinds of step occur, guardian blocks and approvals included |
+| Planted bugs (9 deliberate mistakes in the vault) | 9 of 9 caught. One ("a new guardian can approve at once") was missed at first; a start state with a just-accepted guardian was added and it is now caught 3 of 3 times |
+| `npm test` (app) | 34 passed (new: checks before the passkey signs, saved passkey sessions, cancelled passkey prompts, resource padding) |
+| `node scripts/check-recipient.mjs` on testnet | pharmacy $30 → pay (exit 0); new account $120 → ask_human (2); new account $20 → pay (0); flagged scammer $900 → refuse (3); bad input → error (1) |
+| e2e story at 390 and 1280 px | passed, no page errors |
+| e2e paths | 8 of 8 PASS |
+| e2e passkey (`node e2e/passkey.cjs`, virtual authenticator) | 3 of 3 runs passed (5 in a row since the fix), 7 passkey signatures per run, no page errors |
+| Soak, 5 min, 3 bots | PASS: 855 actions (phone 230, desktop 173, partner 452), memory steady |
+| `npm audit` | 0 vulnerabilities |
+
+The passkey end-to-end test found a real bug: the passkey library re-simulated each transaction without a resource margin and sent it itself, so about half of the passkey payments failed on the ledger ("resource limit exceeded"). The library now only signs the passkey part; the app re-simulates, adds its margin, re-checks the call and the fee, and sends.
+
+Speed, previous build against this one, alternating, 4× CPU, frames over 33 ms: phone 0.16 / 0.17 / 0.39% against 0.30 / 0.17 / 0.17% (medians 0.17 and 0.17); desktop, 6 runs each, median about 0.35% against 0.39%, inside the previous build's own spread (0.26–0.69%). Taps 17–41 ms on both, with rare 50–63 ms on both. The passkey code (58 kB gzipped) loads only when someone chooses it.
