@@ -1,7 +1,7 @@
 import { describe as group, expect, it } from "vitest";
 import { SorobanDataBuilder } from "@stellar/stellar-sdk";
 import { Keypair } from "@stellar/stellar-sdk";
-import { CONTRACTS, ContractError, busyRetry, families, refused, unwrap, pad, validSession } from "./chain.js";
+import { CONTRACTS, ContractError, busyRetry, families, refused, unwrap, pad, padSim, validSession } from "./chain.js";
 import { describe, OFFLINE } from "./errors.js";
 
 // The shape testnet really returns when a contract refuses (checked against
@@ -86,6 +86,14 @@ group("resource margin", () => {
     expect(r.diskReadBytes).toBe(200);
     expect(r.writeBytes).toBe(716 + 1024);
     expect(BigInt(out.resourceFee)).toBe(34000n);
+  });
+  it("gives a passkey-signed call the same margin, fee included", () => {
+    const sim = { transactionData: new SorobanDataBuilder().setResources(1000, 200, 716).setResourceFee(12000), minResourceFee: "12000" };
+    padSim(sim);
+    const out = sim.transactionData.build(), r = out.resources;
+    expect([r.instructions, r.diskReadBytes, r.writeBytes]).toEqual([1100, 200, 716 + 1024]);
+    expect(BigInt(out.resourceFee)).toBe(34000n);
+    expect(sim.minResourceFee).toBe("34000"); // what the assembled transaction pays
   });
 });
 

@@ -81,7 +81,7 @@ npm run seed                      # then: give the pharmacy its good standing
 npm run check-recipient -- <G… or C…> 120   # what an AI agent runs before paying (JSON; exit 0 pay, 2 ask, 3 refuse)
 
 cd ../apps/family && npm ci
-npm test                          # 33 unit tests: error messages, signing checks (key and passkey), pinned code, saved sessions, the agent rule
+npm test                          # 34 unit tests: error messages, signing checks (key and passkey), pinned code, saved sessions, the agent rule
 npm run dev                       # the app, at http://localhost:5200
 npm run build && npm run preview  # production build, at http://localhost:5201
 npm i -g playwright && npx playwright install chromium   # once, for the e2e scripts below
@@ -153,7 +153,7 @@ Money moves only with the owner's signature: no admin, guardian, partner or RPC 
 The web app also assumes the network could lie to it:
 - it trusts a contract's interface only if the code's SHA-256 matches the hash pinned in `deployments/testnet.json`;
 - before signing, it checks the transaction is exactly one call to the pinned contract and method, authorised only by the signer, for a bounded fee;
-- with a passkey, before the prompt it checks that every authorisation the passkey would sign is for Ada's wallet, for exactly this call with exactly these arguments, with nothing nested inside (no hidden token transfer);
+- with a passkey, before the prompt it checks that every authorisation the passkey would sign is for Ada's wallet, for exactly this call with exactly these arguments, with nothing nested inside (no hidden token transfer). The passkey signs only that; the app then re-simulates, adds its resource margin and checks the call and fee again before sending;
 - it computes transaction hashes itself, and only a 64-hex hash ever becomes a link;
 - a Content-Security-Policy allows only the app's own scripts and connections only to the testnet RPC and Friendbot;
 - it refuses to run inside another site's frame, and "Start over" asks first.
