@@ -14,7 +14,7 @@ const shots = process.env.SHOTS || "";
 (async () => {
   const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "localhost,127.0.0.1" } : undefined;
   const browser = await chromium.launch({ proxy });
-  const page = await (await browser.newContext({ ...(dev || { viewport: { width: W, height: H } }), colorScheme: process.env.SCHEME || "light" })).newPage();
+  const page = await (await browser.newContext({ ...(dev || { viewport: { width: W, height: H }, deviceScaleFactor: Number(process.env.DSF) || 1 }), colorScheme: process.env.SCHEME || "light" })).newPage();
   const errors = [];
   const perf = !!process.env.PERF;
   if (perf) {

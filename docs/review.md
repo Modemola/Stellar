@@ -165,3 +165,17 @@ One finding was caught by the checks themselves: the first version of the "Let i
 The passkey end-to-end test found a real bug: the passkey library re-simulated each transaction without a resource margin and sent it itself, so about half of the passkey payments failed on the ledger ("resource limit exceeded"). The library now only signs the passkey part; the app re-simulates, adds its margin, re-checks the call and the fee, and sends.
 
 Speed, previous build against this one, alternating, 4× CPU, frames over 33 ms: phone 0.16 / 0.17 / 0.39% against 0.30 / 0.17 / 0.17% (medians 0.17 and 0.17); desktop, 6 runs each, median about 0.35% against 0.39%, inside the previous build's own spread (0.26–0.69%). Taps 17–41 ms on both, with rare 50–63 ms on both. The passkey code (58 kB gzipped) loads only when someone chooses it.
+
+### The first minute (Dec 21)
+
+A first-time visit was recorded second by second on the live site. Before the change, the first 18 seconds were a set-up checklist that said nothing about scams. The first task was the everyday pharmacy payment. The network warning, which is the product's claim, first appeared at 43 s for a script clicking instantly, and about a minute or more for a person.
+
+| Change | Check | Result |
+|---|---|---|
+| A live card on the set-up screen reads the shared firewall: "Bank Security Team" is flagged by 32+ families, and any wallet that asks is told Danger, with a note that most blocks come from our test runs | First-visit screenshots at 1, 2, 3 and 6 s, at 320, 390 and 1280 px | Claim on screen within 1–2 s at every size; above the fold from 390 px |
+| The placeholder text has the same shape as the answer | Layout shift while the answer loads | The first version shifted (0.027); after the fix, 0.000 at 320, 390, 768 and 1280 px |
+| Offline | RPC blocked | The card says the firewall didn't answer, without overclaiming; no page errors |
+| README opens with a real screenshot of the block and a 60-second tour | | |
+| Speed, previous build against this one, 4x CPU | 3 alternating phone runs, 1 desktop pair | Phone 0.17% against 0.18%, desktop 0.26% against 0.27%; start-up task about 20 ms longer |
+| Regression checks | Unit tests, story at 390 and 1280 px, 8 paths, 2 passkey runs, 3-minute soak | All pass |
+

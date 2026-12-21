@@ -5,7 +5,7 @@
 import "./guard.js";
 import { describe } from "./errors.js";
 import {
-  Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, ContractError, acctUrl, dollars, families, loadSession, newSession, saveSession, sleep, txUrl,
+  Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, ContractError, acctUrl, dollars, families, loadSession, newSession, readOnly, saveSession, sleep, txUrl, usd,
 } from "./chain.js";
 import { createNet } from "./net.js";
 
@@ -87,6 +87,32 @@ async function already(k, e) {
     if (k === "accept") return e.kind === "NoChange" && a.guardian === chain.toluId;
   } catch {}
   return false;
+}
+
+// The claim, first. While set-up runs, show what the shared firewall tells
+// every wallet, right now, about the account Ada is about to be called by.
+// A plain read (nothing is signed), and it says where most blocks come from.
+const LEVELS = ["Clear", "Caution", "Danger"];
+async function showProof() {
+  const head = $("proof-head"), body = $("proof-body"), note = $("proof-note");
+  head.textContent = `Checking \u201c${SCAM.label}\u201d on the firewall\u2026`;
+  $("proof-link").href = `./partner.html?addr=${encodeURIComponent(SCAM.address)}`;
+  try {
+    const v = await readOnly(CONTRACTS.firewall, "check", { recipient: SCAM.address, amount: usd(900), typical: 0n, balance: 0n });
+    const n = Number(v.flags) || 0, level = LEVELS[Number(v.level)] || "a warning";
+    if (n > 0) {
+      head.textContent = `\u201c${SCAM.label}\u201d is flagged by ${families(n)}`;
+      body.innerHTML = `Any wallet that checks before paying it is told: <b class="v">${level}</b>. In a moment you\u2019ll be Ada, and see how one family\u2019s block gets there.`;
+    } else {
+      head.textContent = `No one has blocked \u201c${SCAM.label}\u201d yet`;
+      body.textContent = "In a moment you\u2019ll be Ada. When her daughter blocks the scam, every wallet that checks is warned.";
+      note.textContent = "A live read from the firewall contract; nothing is signed.";
+    }
+  } catch (e) {
+    console.warn("proof", e);
+    head.textContent = "The shared firewall didn\u2019t answer just now";
+    body.textContent = "You\u2019ll see its warning later in the story, once Stellar testnet answers.";
+  }
 }
 
 async function setup() {
@@ -802,7 +828,7 @@ if (session.passkey) { $("vfoot-txt").textContent = "Protected · Ada signs with
 window.__pause = { S, CONTRACTS, TASKS, net: () => net, fly, render: () => { renderHolds(); renderSlot(); } };
 // A call can't survive a reload: whoever left mid-ring finds a missed call.
 if (session.stage === "ringing") { session.stage = "missed"; saveSession(session); }
-if (session.stage === "new" || !(session.done || []).includes("accept")) setup();
+if (session.stage === "new" || !(session.done || []).includes("accept")) { showProof(); setup(); }
 else {
   $("setup").hidden = true;
   refresh().then(stage);
