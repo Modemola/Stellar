@@ -165,3 +165,26 @@ One finding was caught by the checks themselves: the first version of the "Let i
 The passkey end-to-end test found a real bug: the passkey library re-simulated each transaction without a resource margin and sent it itself, so about half of the passkey payments failed on the ledger ("resource limit exceeded"). The library now only signs the passkey part; the app re-simulates, adds its margin, re-checks the call and the fee, and sends.
 
 Speed, previous build against this one, alternating, 4× CPU, frames over 33 ms: phone 0.16 / 0.17 / 0.39% against 0.30 / 0.17 / 0.17% (medians 0.17 and 0.17); desktop, 6 runs each, median about 0.35% against 0.39%, inside the previous build's own spread (0.26–0.69%). Taps 17–41 ms on both, with rare 50–63 ms on both. The passkey code (58 kB gzipped) loads only when someone chooses it.
+
+### The first minute (Dec 21)
+
+A first-time visit was recorded second by second on the live site. Before the change, the first 18 seconds were a set-up checklist that said nothing about scams. The first task was the everyday pharmacy payment. The network warning, which is the product's claim, first appeared at 43 s for a script clicking instantly, and about a minute or more for a person.
+
+| Change | Check | Result |
+|---|---|---|
+| A live card on the set-up screen reads the shared firewall: "Bank Security Team" is flagged by 32+ families, and any wallet that asks is told Danger, with a note that most blocks come from our test runs | First-visit screenshots at 1, 2, 3 and 6 s, at 320, 390 and 1280 px | Claim on screen within 1–2 s at every size; above the fold from 390 px |
+| The placeholder text has the same shape as the answer | Layout shift while the answer loads | The first version shifted (0.027); after the fix, 0.000 at 320, 390, 768 and 1280 px |
+| Offline | RPC blocked | The card says the firewall didn't answer, without overclaiming; no page errors |
+| README opens with a real screenshot of the block and a 60-second tour | | |
+| Speed, previous build against this one, 4x CPU | 3 alternating phone runs, 1 desktop pair | Phone 0.17% against 0.18%, desktop 0.26% against 0.27%; start-up task about 20 ms longer |
+| Regression checks | Unit tests, story at 390 and 1280 px, 8 paths, 2 passkey runs, 3-minute soak | All pass |
+
+A second pass fixed what was still weak:
+
+| Weakness | Change | Check | Result |
+|---|---|---|---|
+| On a 320×568 phone the word "Danger" sat below the fold | The verdict is now a coloured chip in the card's top row (red Danger, amber Caution, green Clear, grey "No answer"), with a reserved width so it doesn't move the card | Card position and height at 320, 360, 375, 390 and 430 px, before and after the answer | Chip bottom at 483 px on 320×568, so above the fold at every size; card height unchanged; layout shift 0.0000 at 320, 390, 768 and 1280 px |
+| The story still took about a minute | The $30 pharmacy payment is filled in, so the first task is one tap ("Press Send below"); the scam call rings 1.2 s after it (was 2.2 s); on phones the paused card has a **Go to Tolu's phone** button so no one has to find the tab bar | Phone story run | The scripted block lands at about 33 s (was about 38 s) |
+| An occasional layout shift (0.023) on phone runs | The vault re-read could replace the pending hold before our own submit returned, so the card lost its "Confirming…" line and then gained the explorer link. The re-read now keeps the pending flag until our submit finishes (the failure path still deletes the hold, so it can't get stuck) | 10 phone story runs | 10 of 10 at 0.000, no page errors |
+| Speed | | 3 alternating pairs each, 4x CPU, previous build against this one | Phone 0.22% against 0.21% of frames over 33 ms (5–6 frames a run on both), desktop 0.25% against 0.24%: within run-to-run noise; taps 16–37 ms; 8 paths, 2 passkey runs and a 3-minute soak pass |
+

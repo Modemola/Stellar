@@ -5,7 +5,7 @@
 import "./guard.js";
 import { describe } from "./errors.js";
 import {
-  Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, ContractError, acctUrl, dollars, families, loadSession, newSession, saveSession, sleep, txUrl,
+  Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, ContractError, acctUrl, dollars, families, loadSession, newSession, readOnly, saveSession, sleep, txUrl, usd,
 } from "./chain.js";
 import { createNet } from "./net.js";
 
@@ -87,6 +87,33 @@ async function already(k, e) {
     if (k === "accept") return e.kind === "NoChange" && a.guardian === chain.toluId;
   } catch {}
   return false;
+}
+
+// The claim, first. While set-up runs, show what the shared firewall tells
+// every wallet, right now, about the account Ada is about to be called by.
+// A plain read (nothing is signed), and it says where most blocks come from.
+const LEVELS = ["Clear", "Caution", "Danger"];
+async function showProof() {
+  const head = $("proof-head"), body = $("proof-body"), note = $("proof-note"), chip = $("proof-verdict");
+  const verdict = (text, cls) => { chip.textContent = text; chip.className = `pv ${cls}`; chip.removeAttribute("aria-hidden"); };
+  head.textContent = `Checking \u201c${SCAM.label}\u201d on the firewall\u2026`;
+  $("proof-link").href = `./partner.html?addr=${encodeURIComponent(SCAM.address)}`;
+  try {
+    const v = await readOnly(CONTRACTS.firewall, "check", { recipient: SCAM.address, amount: usd(900), typical: 0n, balance: 0n });
+    const n = Number(v.flags) || 0, lv = Number(v.level) | 0;
+    verdict(LEVELS[lv] || "Warning", `lv${lv}`);
+    if (n > 0) head.textContent = `\u201c${SCAM.label}\u201d is flagged by ${families(n)}`;
+    else {
+      head.textContent = `No one has blocked \u201c${SCAM.label}\u201d yet`;
+      body.textContent = "In a moment you\u2019ll be Ada. When her daughter blocks the scam, every wallet that checks is warned.";
+      note.textContent = "A live read from the firewall contract; nothing is signed.";
+    }
+  } catch (e) {
+    console.warn("proof", e);
+    verdict("No answer", "none");
+    head.textContent = "The shared firewall didn\u2019t answer just now";
+    body.textContent = "You\u2019ll see its warning later in the story, once Stellar testnet answers.";
+  }
 }
 
 async function setup() {
@@ -173,12 +200,14 @@ function friendly(e) {
 // ----------------------------------------------------------- story stages
 const stepOf = (n, label) => `<span class="kick">Step ${n} of 3 · ${label}</span><span class="pips" aria-hidden="true">${[1, 2, 3].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>`;
 const TASKS = {
-  medicine: `${stepOf(1, "An everyday payment")}<b>Ada needs her blood-pressure pills.</b>Pay Lagos Pharmacy $30. The network knows them, so it goes straight through.<span class="hint">Tap Lagos Pharmacy, then $30 ↓</span>`,
+  medicine: `${stepOf(1, "An everyday payment")}<b>Ada needs her blood-pressure pills.</b>Her $30 to Lagos Pharmacy is ready. The network knows them, so it goes straight through.<span class="hint">Press Send below ↓</span>`,
   ringing: `${stepOf(2, "The call")}<b>Sent at once: the network knows the pharmacy.</b>Now Ada's phone is ringing. It says it's her bank.<span class="hint">Watch Ada's phone ↓</span>`,
   missed: `${stepOf(2, "The call")}<b>Missed call: Bank Security Team</b>Scammers call back until someone answers.<button id="call-back">Call back</button>`,
   scam: `${stepOf(3, "The scam")}<b>The caller is pushing Ada to send $900 to a "safe account".</b>Press Send and see what the network says.<span class="hint">Send is ready below ↓</span>`,
 };
 function stage() {
+  // Step 1 is an ordinary payment: have it ready, so it is one tap, not three.
+  if (session.stage === "medicine" && !S.prefilled && !S.busy) { S.prefilled = true; S.sel = "pharm"; S.amt = 30; setTimeout(preview); }
   const t = $("task"), html = TASKS[session.stage] || "";
   if (t._h !== html) { setHTML(t, html); t._h = html; }
   renderPayees(); renderHolds();
@@ -186,7 +215,7 @@ function stage() {
 
 function afterMedicine() {
   session.stage = "ringing"; saveSession(session); stage();
-  setTimeout(() => callState("ring"), 2200);
+  setTimeout(() => callState("ring"), 1200);
 }
 
 // --------------------------------------------------------------- the call
@@ -317,7 +346,7 @@ function renderHolds() {
       <span class="t" id="left-${h.id}" role="timer" aria-label="Time left"></span></div>
       <div class="hd"><span class="kick">${h.level === 2 ? "Paused · danger" : "Paused · caution"}</span><h3>${money(dollars(h.amount))} to ${esc(nameOf(h.to))}</h3><p>${h.level === 2 ? "Tolu has been told." : "Sends when the timer ends."}</p></div>
       ${why.length ? `<div class="chips">${why.map(([t, bad]) => `<span class="${bad ? "bad" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}
-      <div class="acts"><button id="btn-undo" data-h="${h.id}" ${acting || h.pending ? "disabled" : ""}>${acting ? "Undoing…" : "Undo, give it back"}</button></div>
+      <div class="acts"><button id="btn-undo" data-h="${h.id}" ${acting || h.pending ? "disabled" : ""}>${acting ? "Undoing…" : "Undo, give it back"}</button>${h.level === 2 ? `<button id="see-tolu" class="to-tolu" ${h.pending ? "disabled" : ""}>${h.pending ? "Telling Tolu…" : "Go to Tolu\u2019s phone \u2191"}</button>` : ""}</div>
       ${h.pending ? `<span class="pending">Confirming on Stellar…</span>` : txLink(h.hash)}${all.length > 1 ? `<span class="more">+${all.length - 1} more paused</span>` : ""}</div>`;
   }).join("") + recs.map(([id, r]) => {
     const back = !["approved", "released"].includes(r.status);
@@ -532,7 +561,10 @@ async function refresh() {
         const id = String(h.id); seen.add(id);
         const old = S.holds.get(id);
         if (old) old.miss = 0;
-        S.holds.set(id, { ...h, hash: old?.hash, confirmedAt: old?.confirmedAt ?? Date.now() }); // on chain, so no longer pending
+        // On chain now. If our own send hasn't returned yet, keep the card pending
+        // until it does: the card keeps its "Confirming" line instead of losing it
+        // for a moment and then gaining the explorer link (a visible jump).
+        S.holds.set(id, { ...h, hash: old?.hash, confirmedAt: old?.confirmedAt ?? Date.now(), ...(old?.pending ? { pending: true } : {}) });
       }
       for (const [id, h] of S.holds) {
         if (seen.has(id) || h.pending || S.acting.has(id)) continue;
@@ -771,7 +803,7 @@ document.addEventListener("click", (e) => {
   else if (id === "call-end") hangUp(true);
   else if (id === "call-back") callState("ring");
   else if (id === "tab-o") setTab("o");
-  else if (id === "tab-g") setTab("g");
+  else if (id === "tab-g" || id === "see-tolu") setTab("g");
   else if (id === "setup-retry") setup();
   else if (id === "use-passkey") {
     if (session.stage === "new" || confirm("Start over with Ada signing by passkey? This demo's test keys and history are discarded.")) { session = newSession({ passkey: true }); location.reload(); }
@@ -802,7 +834,7 @@ if (session.passkey) { $("vfoot-txt").textContent = "Protected · Ada signs with
 window.__pause = { S, CONTRACTS, TASKS, net: () => net, fly, render: () => { renderHolds(); renderSlot(); } };
 // A call can't survive a reload: whoever left mid-ring finds a missed call.
 if (session.stage === "ringing") { session.stage = "missed"; saveSession(session); }
-if (session.stage === "new" || !(session.done || []).includes("accept")) setup();
+if (session.stage === "new" || !(session.done || []).includes("accept")) { showProof(); setup(); }
 else {
   $("setup").hidden = true;
   refresh().then(stage);

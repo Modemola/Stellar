@@ -24,6 +24,7 @@ Two Soroban contracts and an app, live on testnet:
   - whether the amount is unusual for this payer.
 - **`vault`**: holds a family's money. Clear payments go at once. Risky ones wait (2 min / 10 min on testnet; 1 h / 24 h in the realistic settings the tests use). The owner can undo. The guardian can block or let it through. When a guardian blocks, the money comes back and the firewall is told. The vault has no admin and no upgrade path.
 - **The family app**: the full story with zero setup, in your browser.
+  - While it sets up, a live card reads the shared firewall: the scam account in the story is already flagged, and any wallet that asks is told *Danger*.
   - Ada pays her pharmacy; it goes straight through.
   - A fake "bank" calls and gets her to send $900; it pauses.
   - Her daughter Tolu blocks it on her own phone.
