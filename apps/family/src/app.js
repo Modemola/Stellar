@@ -293,12 +293,15 @@ function renderSlot() {
   const key = h ? "h" + h.id + S.acting.has(String(h.id)) : S.gdone ? "d" + S.gdone.id : "q" + S.bal + session.stage;
   if (a._k === key) return;
   a._k = key;
+  // Keep the card at least as tall as the alert it replaces, so nothing below it jumps.
+  a.style.minHeight = !h && S.gdone && a.matches(".alert:not(.done)") ? a.offsetHeight + "px" : "";
   if (h) {
     const acting = S.acting.has(String(h.id));
     const why = reasons(h);
     a.className = "slot alert";
     a.innerHTML = `<div class="enter"><div class="ah"><i></i>Alert from Pause</div><h3>Mum is paying someone the network doesn't trust</h3><div>${money(dollars(h.amount))} to <b>${esc(nameOf(h.to))}</b>. Paused for <span id="gleft" data-h="${h.id}">${fmt(left(h))}</span>.</div>
       ${why.length ? `<div class="chips">${why.map(([t, bad]) => `<span class="${bad ? "bad" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}
+      <p class="next">Blocking returns the money to Mum and can warn every Stellar wallet. If you do nothing, it goes through when the pause ends.</p>
       <div class="acts"><button class="block" id="g-block" data-h="${h.id}" ${acting ? "disabled" : ""}>${acting ? "Blocking…" : SHIELD + "Block it"}</button><button id="g-approve" data-h="${h.id}" ${acting ? "disabled" : ""}>Let it through</button></div></div>`;
     if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate([60, 40, 60]);
   } else if (S.gdone) {
@@ -393,8 +396,23 @@ function renderBal(animate) {
   requestAnimationFrame(step);
 }
 
+// Phones: the toasts leave the phone frames and sit at the bottom of the
+// screen, so they are seen wherever the page is scrolled and never cover
+// the payment list. Only the phone on screen shows its own.
+const narrowMQ = matchMedia("(max-width:760px)");
+function placeToasts() {
+  for (const [id, home] of [["otoast", "po"], ["gtoast", "pg"]]) {
+    const t = $(id);
+    t.classList.toggle("snack", narrowMQ.matches);
+    if (narrowMQ.matches) { if (t.parentElement !== document.body) document.body.append(t); }
+    else if (t.parentElement !== $(home)) $(home).querySelector(".sbar").after(t);
+  }
+}
+placeToasts(); narrowMQ.addEventListener("change", placeToasts);
 function toast(which, msg) {
-  const t = $(which); t.textContent = msg; t.classList.add("on");
+  const t = $(which);
+  if (t.classList.contains("snack") && $(which === "otoast" ? "po" : "pg").hidden) return;
+  t.textContent = msg; t.classList.add("on");
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 3000);
 }
 function fly(fromRect, toEl, done = () => {}) {
@@ -636,6 +654,7 @@ function setTab(t) {
   document.querySelector(".tabs").dataset.tab = t;
   const narrow = matchMedia("(max-width:760px)").matches;
   $("po").hidden = narrow && t !== "o"; $("pg").hidden = narrow && t !== "g";
+  if (narrow) $(t === "o" ? "gtoast" : "otoast").classList.remove("on");
   if (t === "g") playMini();
   if (narrow && was !== t) reveal($(t === "o" ? "po" : "pg"), false);
   if (narrow && motion && was !== t) {
