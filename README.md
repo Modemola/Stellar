@@ -26,9 +26,9 @@ A three-step strip at the top ("The network checks", "Risky payments pause", "On
 
 | Piece | What it does | Contract |
 |---|---|---|
-| `firewall` | Shared scam-signal registry. `check(recipient, amount, typical, balance)` returns **clear / caution / danger**, and the strongest signal wins. The signals: distinct families who blocked payments to that recipient (last 30 days), "new to the network" (fewer than 3 established families have paid it), and "unusual amount for you". Only registered vaults can add flags. | [`CBOH4NJB…7H4GKB6P`](https://stellar.expert/explorer/testnet/contract/CBOH4NJB5WJVGY2DWMEY4B3VT53NSUKJOF56N65VS6ET7AEK7H4GKB6P) |
-| `vault` | Holds money. Clear payments go at once; risky ones wait. The owner can undo; the guardian can block (money returns, recipient is flagged) or approve early; if nobody acts, the payment goes through when the timer ends. No admin, and its rules are fixed at deploy. | [`CB2E3R76…AZHEEJEH`](https://stellar.expert/explorer/testnet/contract/CB2E3R76SCKVH7BI2O77I5JPZ4DCCDD3XFVNALHPRBSLVHMRAZHEEJEH) |
-| `faucet` | Test dollars (USDP) for anyone. `fund_vault` puts them straight into a vault in one transaction. It is the token's only minter: the issuer account is locked. | [`CCYIZVVW…GG4CRCHY`](https://stellar.expert/explorer/testnet/contract/CCYIZVVW3SXWYGMD6NIF4PXOTAJD67DR4O345R3BPY4SOT5TGG4CRCHY) |
+| `firewall` | Shared scam-signal registry. `check(recipient, amount, typical, balance)` returns **clear / caution / danger**, and the strongest signal wins. The signals: distinct families who blocked payments to that recipient (last 30 days), "new to the network" (fewer than 3 established families have paid it), and "unusual amount for you". Only registered vaults can add flags. | [`CAIOKK7Q…HHHGMNEX`](https://stellar.expert/explorer/testnet/contract/CAIOKK7Q7XDGW7J3LI7HJWQZ764LKBVJP3IW6XGUCEBPZQIEHHHGMNEX) |
+| `vault` | Holds money. Clear payments go at once; risky ones wait. The owner can undo; the guardian can block (money returns, recipient is flagged) or approve early; if nobody acts, the payment goes through when the timer ends. No admin, and its rules are fixed at deploy. | [`CAENYACX…VZAYWMFU`](https://stellar.expert/explorer/testnet/contract/CAENYACXRYONL5LFFCC6R3MKPWCEX26Z7H6XGN3GVMJKAMOIVZAYWMFU) |
+| `faucet` | Test dollars (USDP) for anyone. `fund_vault` puts them straight into a vault in one transaction. It is the token's only minter: the issuer account is locked. | [`CBY2PVY3…FEJPOFOZ`](https://stellar.expert/explorer/testnet/contract/CBY2PVY3A273NIWCXXLFMJMA3E5L6CPSPAUCEBAJ6EADMYIIFEJPOFOZ) |
 
 All IDs and deployment transactions are in [`deployments/testnet.json`](deployments/testnet.json).
 
@@ -41,12 +41,13 @@ All IDs and deployment transactions are in [`deployments/testnet.json`](deployme
 ### Proof, transaction by transaction
 
 - [`scripts/smoke.mjs`](scripts/smoke.mjs) replays the story with fresh accounts. Latest run: [`deployments/testnet-smoke.json`](deployments/testnet-smoke.json). It covers:
-  - a $30 payment [sent at once](https://stellar.expert/explorer/testnet/tx/e766fbfbe8275707676d327f71245afdcc71a742ca88e85e6e2c5a1f97488525);
-  - a brand-new sock-puppet account [trying and failing](https://stellar.expert/explorer/testnet/tx/54d02cb070a3c085435353b6dedb40d6f0988164472c97eb1a9ab3a58852322a) to flag the pharmacy;
-  - the $900 scam payment [paused as danger](https://stellar.expert/explorer/testnet/tx/cd899490c9ac8225ad1dcaf584d99a1875d166fd7bed74b67ba7353c42af4b93);
-  - Tolu's [block, which flags the scammer](https://stellar.expert/explorer/testnet/tx/fd13071bfb968fbced595d9b853c2f3dc6a5deac8ade7f6cf9cb586be4982e36);
+  - $300 to an account no established family has paid [paused](https://stellar.expert/explorer/testnet/tx/aadd4902ed5ae6f0d5d7495c9d40fee7e579d86319ae5559379add591454f20a), Tolu (guardian for a few seconds) refused when trying to let it through early, and Mum [undoing it](https://stellar.expert/explorer/testnet/tx/ceb6054338098a174da855622420ca27775680ebff7a7e982fd71ff47d3654f4);
+  - a $30 payment [sent at once](https://stellar.expert/explorer/testnet/tx/36298c5d0a9fcd9df93624f04720c2241400c64c3ef5c22836a8f91ed56b5a11);
+  - a brand-new sock-puppet account [trying and failing](https://stellar.expert/explorer/testnet/tx/f5f77d9ae331cbb9c08536ced8529027dbc48656c6eebac64a63f6a4c8a7439b) to flag the pharmacy;
+  - the $900 scam payment [paused as danger](https://stellar.expert/explorer/testnet/tx/237fc69d8b1a34d47e417b9645f15f2b0bf08ebd71a65b27542487c777da2e8c);
+  - Tolu's [block, which flags the scammer](https://stellar.expert/explorer/testnet/tx/8da04a7370be7146f37622acf220829723bbe94bf0aae0639c81567216077eeb);
   - a second wallet's `check` seeing the flag.
-- [`scripts/seed.mjs`](scripts/seed.mjs) gives the demo pharmacy its good standing the same way any recipient earns it: three established families with their own guardians each pay it $60 through the vault ([`deployments/testnet-seed.json`](deployments/testnet-seed.json)). The scam account gets no seed: every flag on it comes from a real block in the app.
+- [`scripts/seed.mjs`](scripts/seed.mjs) gives the demo pharmacy its good standing the same way any recipient earns it: three established families with their own guardians each pay it $60 through the vault (each payment first waits the short pause, because the pharmacy is still new) ([`deployments/testnet-seed.json`](deployments/testnet-seed.json)). The scam account gets no seed: every flag on it comes from a real block in the app.
 - **Passkey wallets work with the vault.** A passkey smart-account wallet signs open, deposit, invite guardian, pay and withdraw in a real browser. Every transaction is in [`deployments/testnet-passkey.json`](deployments/testnet-passkey.json); see [`docs/spike.md`](docs/spike.md) for how to rerun it.
 - **The app's end-to-end test** ([`apps/family/e2e/story.cjs`](apps/family/e2e/story.cjs)) plays the story as a first-time visitor against testnet, at phone and desktop sizes. [`e2e/paths.cjs`](apps/family/e2e/paths.cjs) covers the other paths a real user hits: undo, guardian lets it through, reload mid-pause, going offline during set-up, the pause running out on its own, and screens from 320 px to 1440 px.
 
@@ -57,7 +58,7 @@ All IDs and deployment transactions are in [`deployments/testnet.json`](deployme
 | Rule | Testnet | Realistic (used in the contract tests) |
 |---|---|---|
 | Caution pause / danger pause | 2 min / 10 min | 1 h / 24 h |
-| Settings-change delay (with a guardian) | 10 min | 24 h |
+| Settings-change delay, trusting a new payee, and a new guardian's settling-in time | 1 min | 24 h |
 | A family's block counts after | 1 payment, 10 s, $100 kept in the vault | 2 payments, 7 days, $200 kept |
 | A new vault or attester counts after | 1 min | 7 days |
 
@@ -66,7 +67,7 @@ All IDs and deployment transactions are in [`deployments/testnet.json`](deployme
 Requirements: Rust (stable) with the `wasm32v1-none` target, [Stellar CLI](https://github.com/stellar/stellar-cli) 30+, Node 22+.
 
 ```sh
-cargo test                        # 65 contract tests
+cargo test                        # 79 contract tests
 stellar contract build            # the three .wasm files
 
 cd scripts && npm ci
@@ -76,7 +77,7 @@ npm run deploy                    # optional: deploy your own copy
 npm run seed                      # then: give the pharmacy its good standing
 
 cd ../apps/family && npm ci
-npm test                          # unit tests: error messages, resource margin, saved sessions
+npm test                          # 19 unit tests: error messages, signing checks, pinned code, saved sessions
 npm run dev                       # the app, at http://localhost:5200
 npm run build && npm run preview  # production build, at http://localhost:5201
 npm i -g playwright && npx playwright install chromium   # once, for the e2e scripts below
@@ -93,15 +94,17 @@ The tests check each of these (`contracts/*/src/test.rs`):
 
 - **Only real, escrowed, blocked payments create flags.** The block must come from a registered vault, be at least $50, and come from an *established* family: one with payment history, account age, and money kept in its vault. Brand-new accounts can't flag anyone.
 - **One family counts once, and so does one guardian.** A person guarding many sock-puppet families adds one flag, not many. Flags fade after 30 days.
+- **New accounts get a short pause.** A payment of $50 or more to an account no established family has paid yet waits the short, undoable pause (1 hour for real). "Send half your savings to this new account now" can't go out instantly. Verified businesses and known shops aren't slowed.
 - **The strongest signal wins.** A flag can never make a risky payment look safer.
 - **Storage is bounded.** The firewall keeps the 32 newest blocks per account and drops older ones, so the app shows "32+" from there on. Danger needs only 3.
 - **Flags only ever pause, never block.** A business flagged unfairly can be *verified* by a registered attester, which caps it at a short caution pause.
 - **Good standing is as hard to fake as a flag.** A recipient stops being "new to the network" only after **3** established families, with 3 different guardians, have each paid it at least $50. Dust payments count for nothing, and a family vouches for at most 10 new recipients per 30 days.
 - **Smearing costs real money, and is limited.** A family's block warns the network at most 3 times per 30 days, and after each counted block the family's stake ($100 on testnet) is locked in its vault for 30 days. Pushing one honest shop to danger takes 3 established families; one family can't smear an unlimited number of shops with the same stake.
 - **Guardians can't take money.** Only the owner's signature moves funds. A guardian can't approve a payment to themselves, and blocking only returns money to the owner.
-- **Being talked out of protection is slow.** While there is a guardian, removing or replacing them, or trusting a new payee, waits out a delay the guardian can see. Large withdrawals are held too, and "large" counts everything sent out in the last 24 hours, so splitting it into halves doesn't help.
+- **Being talked out of protection is slow.** While there is a guardian, removing or replacing them waits out a delay the guardian can see, and the guardian can object once to add one more delay (time to call the owner; never a veto). Trusting a new payee always waits the delay, guardian or not, and a trusted payee still waits the short pause when the payment is a danger. Large withdrawals are held too, and "large" counts everything sent out in the last 24 hours, so splitting it into halves doesn't help.
+- **A scammer can't gain by becoming the guardian.** A new guardian can block at once (that only returns money), but can't let anything through early or approve a settings change until they have held the role for the settings delay. By then the pause has done its job.
 - **Money is always accounted for.** A randomized test runs 300 mixed operations and checks after each one that the vault's token balance equals what owners hold plus what is paused.
-- **The tests catch real mistakes.** 28 safety rules were each broken on purpose, one at a time, and a test failed every time: 16 earlier, and the 12 new rules from the review fixes (see [`docs/review.md`](docs/review.md)).
+- **The tests catch real mistakes.** 41 safety rules were each broken on purpose, one at a time, and a test failed every time: 16 earlier, 12 from the review fixes and 13 from the security audit (see [`docs/review.md`](docs/review.md)).
 
 ## Who controls what
 
@@ -109,12 +112,25 @@ The tests check each of these (`contracts/*/src/test.rs`):
 - **Firewall:** its admin is a **2-of-3 multisig** account (see `npm run verify`), meant to be partner wallets. The contract limits that admin:
   - it **can't write flags**;
   - a new vault or attester only counts **after a public delay**;
-  - **removing a vault voids every flag it wrote**, for good (adding it back doesn't revive them);
-  - an attester can only change **its own** verifications;
-  - handing over the admin role takes two steps;
+  - **removing a vault** stops its reports at once, and **voids every flag and vouch it wrote after the same public delay**, so even a captured admin can't silently clear a scammer's flags in one call (it can't be re-added meanwhile, and re-adding never revives old signals);
+  - an attester can only change **its own** verifications, and a removed attester's verifications stay void even if it is added back;
+  - handing over the admin role takes two steps, both announced by event;
   - the code can't be upgraded.
 - **Token:** the classic issuer account is locked, so only the faucet contract can mint, up to a daily cap (draining it with fresh addresses stops it until the next day, never for good).
 - **Privacy:** the shared firewall stores **hashes** of families and guardians, not their addresses.
+
+## Security
+
+Money moves only with the owner's signature: no admin, guardian, partner or RPC server can move it anywhere else. The contracts were attacked by an independent reviewer (phishing, a rogue guardian, a captured admin, sock puppets); every finding is fixed and has a test. See [`docs/review.md`](docs/review.md) and [`SECURITY.md`](SECURITY.md).
+
+The web app also assumes the network could lie to it:
+- it trusts a contract's interface only if the code's SHA-256 matches the hash pinned in `deployments/testnet.json`;
+- before signing, it checks the transaction is exactly one call to the pinned contract and method, authorised only by the signer, for a bounded fee;
+- it computes transaction hashes itself, and only a 64-hex hash ever becomes a link;
+- a Content-Security-Policy allows only the app's own scripts and connections only to the testnet RPC and Friendbot;
+- it refuses to run inside another site's frame, and "Start over" asks first.
+
+The demo's test keys live in the browser (they are throwaway testnet keys, made per visitor). A real wallet would hold them in a passkey, which the vault already supports (see above).
 
 What is still not solved, and why, is in [`docs/threat-model.md`](docs/threat-model.md). An independent review of the contracts and the app, what it found and how each finding was fixed and tested, is in [`docs/review.md`](docs/review.md).
 
