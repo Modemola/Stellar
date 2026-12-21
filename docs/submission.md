@@ -84,3 +84,7 @@ cd apps/family && npm ci && npm run dev    # open http://localhost:5200
 **Adopting it is cheap.** Reading a verdict is one contract call, run as a free simulation, with no fee and no signature. The [partner page](https://modemola.github.io/Stellar/partner.html) shows the ~10 lines a wallet needs, and AI agents can use `check-recipient`. A wallet that also runs vaults for its users adds their blocks to the shared signal, so each wallet that joins makes the warnings better for every other wallet.
 
 **Not proven yet:** no wallet or payment firm has integrated Pause, and no one outside the team has tested it yet.
+
+### How it was built
+
+Built with the help of an AI coding assistant (Claude Code); each commit it helped write says so in its message. Licensed under Apache-2.0. Check everything with one command: `./check.sh` (add `--chain` to compare the deployed contracts with this code).
