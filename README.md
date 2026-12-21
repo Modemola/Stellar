@@ -140,12 +140,12 @@ Measured with Playwright through the whole story on testnet, CPU throttled 4× t
 
 | | Phone 390×844 (3 runs) | Desktop 1280×900 (3 runs) |
 |---|---|---|
-| Frames over 33 ms | 0.13% (previous build 0.10%) | 0.24% (previous build 0.21%) |
-| Tap to next paint | 20–30 ms | 18–31 ms |
+| Frames over 33 ms | 0.08% (previous build 0.12%) | 0.26% (previous build 0.22%) |
+| Tap to next paint | 17–30 ms | 18–30 ms |
 | Layout shift (CLS) | 0.000 | 0.000 |
 | Long tasks | ~250 ms SDK start-up at page load (before any input) | same |
 
-The review-fix build (Dec 21) drops about one more slow frame per run than the build before it (phone 3 against 2, desktop 5–7 against 5, out of roughly 2,300): that is within the run-to-run spread, since single runs of either build range from 1 to 11, but it is not an improvement. Both builds show rare taps of ~100 ms when a tap lands while the Stellar SDK is decoding a reply. Each animation was also measured on its own, with no testnet, 5 times each at 4× CPU: the network ping, the warning wave, the pause card and the coin each drop **0 frames**. All motion uses transform and opacity only, and nothing animates while idle. The frosted phone tabs were measured too: scrolling under them at 4× CPU, 6 runs with the blur and 6 without, missed 0 frames either way (the blur is drawn by the compositor, which this test only partly sees, so it is kept to that one bar).
+The security build (Dec 21: pinned contract code, pre-signing checks, CSP, frame guard) was measured against the build before it: on the phone it drops fewer slow frames (1–3 per run against 3–5), on desktop about one more (6 against 4–5, out of roughly 2,300). Both differences are within the run-to-run spread; checking the contract code's hash costs nothing visible, because it happens once per contract at start-up. Both builds show rare taps of ~100 ms when a tap lands while the Stellar SDK is decoding a reply. Each animation was also measured on its own, with no testnet, 5 times each at 4× CPU: the network ping, the warning wave, the pause card and the coin each drop **0 frames**. All motion uses transform and opacity only, and nothing animates while idle. The frosted phone tabs were measured too: scrolling under them at 4× CPU, 6 runs with the blur and 6 without, missed 0 frames either way (the blur is drawn by the compositor, which this test only partly sees, so it is kept to that one bar).
 
 Each testnet transaction takes 3–6 s to reach a ledger. The app shows Ada's own actions at once and confirms them when the ledger closes. Each confirmed step links to the explorer. The app checks for the result every second (the SDK's default checks back at 1, 2.5, 4.75 and 8.1 s, so a payment that landed at 5 s showed at 8). Each transaction also declares a small resource margin (+1 KB written, +10% CPU, paid for in its fee): without it, about half of the test payments were rejected with "byte-write resources exceeds amount specified" and had to be sent twice. With both, 6 of 6 test payments confirmed on the first try in 4.9–6.4 s, where about half had needed two rounds and around 11 s.
 
