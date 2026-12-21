@@ -29,7 +29,7 @@ const tb = { TransactionBuilder, BASE_FEE };
 const VAULT_CONFIG = {
   hold_short: 120n,
   hold_long: 600n,
-  settings_delay: 600n,
+  settings_delay: 60n,
   min_payments: 1,
   min_age: 10n,
   min_stake: dollars(100),
@@ -49,8 +49,9 @@ const log = (k, hash) => {
 
 const admin = await fundedKey();
 console.log("deployer", admin.publicKey());
-mkdirSync("../.stellar", { recursive: true });
-writeFileSync("../.stellar/deployer.json", JSON.stringify({ secret: admin.secret() }));
+// Secret files are readable by this user only.
+mkdirSync("../.stellar", { recursive: true, mode: 0o700 });
+writeFileSync("../.stellar/deployer.json", JSON.stringify({ secret: admin.secret() }), { mode: 0o600 });
 
 // 1. The test dollar: a classic asset issued by the deployer, with its
 // Stellar Asset Contract.
@@ -124,7 +125,9 @@ for (const [name, label] of [["pharmacy", "Lagos Pharmacy"], ["scam", "Bank Secu
 
 // 5. Hand the firewall to a 2-of-3 partner council (a native Stellar
 // multisig account: anyone can see its signers and thresholds on the
-// explorer). Its keys go to ../.stellar/council.json, never to git.
+// explorer). Each member's key goes to its own file in ../.stellar/, never
+// to git, so the three can be handed to three different people; on testnet
+// one operator still holds all three.
 const council = await fundedKey();
 const members = [Keypair.random(), Keypair.random(), Keypair.random()];
 const ms = await submitOps(council, [
@@ -132,7 +135,7 @@ const ms = await submitOps(council, [
   Operation.setOptions({ masterWeight: 0, lowThreshold: 2, medThreshold: 2, highThreshold: 2 }),
 ], tb, { classic: true });
 log("council_multisig", ms.hash);
-writeFileSync("../.stellar/council.json", JSON.stringify({ account: council.publicKey(), members: members.map((m) => m.secret()) }));
+members.forEach((m, i) => writeFileSync(`../.stellar/council-${i + 1}.json`, JSON.stringify({ account: council.publicKey(), secret: m.secret() }), { mode: 0o600 }));
 log("firewall_propose_admin", (await invoke(fw, "propose_admin", { new_admin: council.publicKey() })).hash);
 // Two of the three members sign the acceptance.
 const fwCouncil = await contract.Client.from({
@@ -163,7 +166,7 @@ Object.assign(out, {
     faucetUsdPerClaim: 2000,
     faucetUsdPerDay: 2_000_000,
     knownAfterFamilies: 3,
-    note: "Every rule is on; testnet clocks and amounts are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay, a family's block counts after 2 payments + 7 days with $200 kept in the vault, 7-day delay for new vaults/attesters. Anti-smear limits are the real values: 3 counted blocks and 10 new vouches per family per 30 days, stake locked 30 days after a counted block; a recipient is 'known' after 3 established families with distinct guardians each paid it at least $50. Vault rules are fixed at deploy (no admin, no upgrade).",
+    note: "Every rule is on; testnet clocks and amounts are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay (and a new guardian's settling-in time), a family's block counts after 2 payments + 7 days with $200 kept in the vault, 7-day delay for new vaults/attesters. Anti-smear limits are the real values: 3 counted blocks and 10 new vouches per family per 30 days, stake locked 30 days after a counted block; a recipient is 'known' after 3 established families with distinct guardians each paid it at least $50. Vault rules are fixed at deploy (no admin, no upgrade).",
   },
 });
 mkdirSync("../deployments", { recursive: true });
