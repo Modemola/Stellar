@@ -107,7 +107,7 @@ group("slow ledger", () => {
 });
 
 // ------------------------------------------------ signing safety (Dec 21)
-import { Account, Keypair as KP, Operation, TransactionBuilder, Networks as N, nativeToScVal } from "@stellar/stellar-sdk";
+import { Account, Address, Keypair as KP, Operation, TransactionBuilder, Networks as N, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { checkBuilt, checkWasm, MAX_FEE } from "./chain.js";
 import dep from "../../../deployments/testnet.json";
 
@@ -138,5 +138,89 @@ group("before signing", () => {
     expect(checkWasm(CONTRACTS.vault, wasm, pinned)).toBe(wasm);
     expect(() => checkWasm(CONTRACTS.vault, wasm, new Uint8Array(32))).toThrow(/pinned/);
     expect(() => checkWasm("CUNKNOWN", wasm, pinned)).toThrow(/pinned/);
+  });
+});
+
+// ------------------------------------------- the passkey signs nothing else
+// A passkey-owned vault: the passkey wallet (C…) authorises Ada's calls.
+const WALLET = "CAZZPEYTA2AQQ3ZRUQRHZPQ2WORVKCZRQGSZPAH3ASSNPFMO2QFVIMIL";
+const PAY_ARGS = () => [nativeToScVal(WALLET, { type: "address" }), nativeToScVal(KP.random().publicKey(), { type: "address" }), nativeToScVal(9000000000n, { type: "i128" })];
+function authEntry(address, contract, fn, args, subs = []) {
+  return new xdr.SorobanAuthorizationEntry({
+    credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(new xdr.SorobanAddressCredentials({
+      address: new Address(address).toScAddress(), nonce: xdr.Int64.fromString("7"), signatureExpirationLedger: 0, signature: xdr.ScVal.scvVoid(),
+    })),
+    rootInvocation: new xdr.SorobanAuthorizedInvocation({
+      function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({
+        contractAddress: new Address(contract).toScAddress(), functionName: fn, args,
+      })),
+      subInvocations: subs,
+    }),
+  });
+}
+function passkeyCall(args, auth) {
+  const src = new Account(KP.random().publicKey(), "1");
+  return new TransactionBuilder(src, { fee: "100000", networkPassphrase: N.TESTNET })
+    .addOperation(Operation.invokeContractFunction({ contract: CONTRACTS.vault, function: "pay", args, auth }))
+    .setTimeout(30).build();
+}
+
+group("before the passkey signs", () => {
+  it("accepts the wallet authorising exactly this call", () => {
+    const args = PAY_ARGS();
+    const tx = passkeyCall(args, [authEntry(WALLET, CONTRACTS.vault, "pay", args)]);
+    expect(() => checkBuilt(tx, CONTRACTS.vault, "pay", WALLET)).not.toThrow();
+  });
+  it("refuses an authorisation for a different payment than the one sent", () => {
+    const args = PAY_ARGS(), other = PAY_ARGS(); // same amount, another recipient
+    expect(() => checkBuilt(passkeyCall(args, [authEntry(WALLET, CONTRACTS.vault, "pay", other)]), CONTRACTS.vault, "pay", WALLET)).toThrow(/wasn't signed/);
+  });
+  it("refuses anything nested inside, such as a token transfer", () => {
+    const args = PAY_ARGS();
+    const transfer = new xdr.SorobanAuthorizedInvocation({
+      function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({
+        contractAddress: new Address(dep.contracts.faucet).toScAddress(), functionName: "transfer", args: [],
+      })),
+      subInvocations: [],
+    });
+    expect(() => checkBuilt(passkeyCall(args, [authEntry(WALLET, CONTRACTS.vault, "pay", args, [transfer])]), CONTRACTS.vault, "pay", WALLET)).toThrow(/wasn't signed/);
+  });
+  it("refuses an authorisation for someone else, or a second one", () => {
+    const args = PAY_ARGS();
+    const theirs = authEntry(dep.contracts.faucet, CONTRACTS.vault, "pay", args);
+    expect(() => checkBuilt(passkeyCall(args, [theirs]), CONTRACTS.vault, "pay", WALLET)).toThrow(/wasn't signed/);
+    const mine = authEntry(WALLET, CONTRACTS.vault, "pay", args);
+    expect(() => checkBuilt(passkeyCall(args, [mine, theirs]), CONTRACTS.vault, "pay", WALLET)).toThrow(/wasn't signed/);
+  });
+  it("refuses a call the passkey wouldn't be asked about at all", () => {
+    expect(() => checkBuilt(passkeyCall(PAY_ARGS(), []), CONTRACTS.vault, "pay", WALLET)).toThrow(/wasn't signed/);
+  });
+  it("accepts the newer credential shape testnet returns (address_v2)", () => {
+    const args = PAY_ARGS();
+    const real = passkeyCall(args, [authEntry(WALLET, CONTRACTS.vault, "pay", args)]);
+    const v2 = (a) => { const j = JSON.parse(JSON.stringify(a)); j.credentials = { address_v2: j.credentials.address }; return { toJSON: () => j }; };
+    const fake = { operations: [{ ...real.operations[0], auth: real.operations[0].auth.map(v2) }], fee: real.fee };
+    expect(() => checkBuilt(fake, CONTRACTS.vault, "pay", WALLET)).not.toThrow();
+  });
+});
+
+group("saved sessions with a passkey", () => {
+  const base = () => ({ mum: KP.random().secret(), tolu: KP.random().secret(), log: [], stage: "new" });
+  it("accepts a passkey still to be made, and a made one", () => {
+    expect(validSession({ ...base(), passkey: {} })).toBe(true);
+    expect(validSession({ ...base(), passkey: { contractId: WALLET, credentialId: "AbCdEf0123456789_-xyz" } })).toBe(true);
+  });
+  it("rejects a damaged passkey entry instead of using it", () => {
+    for (const passkey of [null, [], "x", { contractId: "GABC", credentialId: "AbCdEf0123456789" }, { contractId: WALLET }, { contractId: WALLET, credentialId: "<script>" }]) {
+      expect(validSession({ ...base(), passkey })).toBe(false);
+    }
+  });
+});
+
+group("passkey prompts", () => {
+  it("a closed or timed-out passkey prompt is not a network fault", () => {
+    const e = new Error("NotAllowedError: The operation either timed out or was not allowed.");
+    expect(describe(e)).toBe("The passkey request was cancelled or timed out. Nothing was sent.");
+    expect(describe(new Error("The passkey request was cancelled. Nothing was sent."))).toMatch(/cancelled/);
   });
 });
