@@ -2,14 +2,14 @@
 import "./guard.js";
 import { describe } from "./errors.js";
 import { Keypair } from "@stellar/stellar-sdk";
-import { CONTRACTS, PAYEES, acctUrl, families, readOnly, usd } from "./chain.js";
+import { CONTRACTS, PAYEES, RETIRED, acctUrl, families, readOnly, usd } from "./chain.js";
 import { createNet } from "./net.js";
 import { agentDecision } from "./agent.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const short = (a) => a.slice(0, 4) + "…" + a.slice(-4);
-const NAMES = { [PAYEES.pharmacy.address]: PAYEES.pharmacy.label, [PAYEES.scam.address]: PAYEES.scam.label };
+const NAMES = { ...RETIRED, [PAYEES.pharmacy.address]: PAYEES.pharmacy.label, [PAYEES.scam.address]: PAYEES.scam.label };
 
 $("code").textContent = `import { contract, Networks } from "@stellar/stellar-sdk";
 
