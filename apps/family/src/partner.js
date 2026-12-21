@@ -72,6 +72,7 @@ async function radar() {
     const rows = (await readOnly(CONTRACTS.firewall, "radar", {})).sort((x, y) => y.flags - x.flags);
     const max = Math.max(1, ...rows.map((r) => Number(r.flags) || 0));
     $("rrows").innerHTML = rows.length ? rows.map((r) => `<div class="rrow" role="button" tabindex="0" aria-label="Check ${esc(NAMES[r.recipient] || r.recipient)}" data-a="${esc(r.recipient)}"><b>${esc(NAMES[r.recipient] || short(r.recipient))}</b><span>${esc(families(Number(r.flags) || 0))}</span>${NAMES[r.recipient] ? `<small>${esc(short(r.recipient))}</small>` : "<small>Unnamed account</small>"}<div class="rbar"><i style="width:100%;transform:scaleX(${(Number(r.flags) || 0) / max})"></i></div></div>`).join("")
+        + (rows.some((r) => !NAMES[r.recipient]) ? `<p class="rnote">Unnamed accounts were blocked outside the demo story, for example by a run of the repo's test script (scripts/smoke.mjs).</p>` : "")
       : `<div class="empty">No account is flagged right now.</div>`;
   } catch (e) { $("rrows").innerHTML = `<div class="empty">Couldn't load the radar.</div>`; }
 }
