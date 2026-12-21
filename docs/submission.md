@@ -4,7 +4,7 @@ Keep this in sync with the README. Every claim here links to something a judge c
 
 ---
 
-## Pause, the scam firewall for Stellar
+## Pause: one family's block warns every wallet on Stellar
 
 **One line:** A payment pauses only when the network says the recipient is risky. The owner can undo it, a guardian can block it, and every real block warns every wallet on Stellar.
 
