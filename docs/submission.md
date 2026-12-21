@@ -50,6 +50,8 @@ Any Stellar wallet can enforce the signal with about 10 lines of code. The partn
 
 ### Proof (all checkable)
 
+- **The demo's pharmacy and its "Bank Security Team" scam account are testnet accounts our own deploy script created** ([pharmacy](https://stellar.expert/explorer/testnet/tx/bd617079ae85b1179a0ba9eb2377bcca8736add42ce07e4484836e0631f18ed6), [scam account](https://stellar.expert/explorer/testnet/tx/b75e05bb0706cd2658cdca217a66f411b89c9be42f5ff5cc8d2dc96cbd70e113)). They only receive money, and their keys were thrown away once they were set up, so no one can move money out of them.
+
 - Contract IDs: firewall `CAIOKK7Q7XDGW7J3LI7HJWQZ764LKBVJP3IW6XGUCEBPZQIEHHHGMNEX`, vault `CAENYACXRYONL5LFFCC6R3MKPWCEX26Z7H6XGN3GVMJKAMOIVZAYWMFU`, faucet `CBY2PVY3A273NIWCXXLFMJMA3E5L6CPSPAUCEBAJ6EADMYIIFEJPOFOZ`. Explorer links and deployment transactions are in the README and `deployments/testnet.json`.
 - `npm run verify` reads the chain and confirms:
   - the deployed wasm matches this repo;
