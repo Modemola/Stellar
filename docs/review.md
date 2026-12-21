@@ -11,8 +11,8 @@ This page lists every real finding, the fix, and the test that now guards it.
 ## How to rerun the checks
 
 ```sh
-cargo test                                          # 65 contract tests (51 before the review)
-cd apps/family && npm test                          # 15 unit tests
+cargo test                                          # 79 contract tests (51 before the review, 65 before the security audit)
+cd apps/family && npm test                          # 19 unit tests
 node e2e/paths.cjs                                  # 8 user paths on testnet, 3 of them new
 node e2e/paths.cjs http://localhost:5201/ releaseoffline
 node e2e/soak.cjs http://localhost:5201/ 8          # 3 bots, 8 minutes
@@ -77,3 +77,54 @@ The three bots:
 - **partner:** the partner page, with good, malformed and hostile input (script tags, 400-character strings, right-to-left marks, 1e30 amounts).
 
 Its first 2-minute run found a real bug. When the vault refused a payment (for example, too many payments already paused), the app showed **"Something went wrong on testnet: [object Object]"**: the SDK reports a contract error as an object with an empty message. Contract refusals are now read from the simulation by code and shown in plain words, such as "Ada already has 20 payments paused…". Unit tests in `src/errors.test.js` cover this. On the final build, an 8-minute run passed: 1,318 actions and 20 reloads, including 13 sends, 17 undos, 11 blocks and 11 let-it-throughs on real testnet, with no page errors, no stuck buttons and no memory growth (heap +0.5 to +0.7 MB, not climbing). An earlier run of that build went off-site through the footer's "Source" link, which opened in the same tab and dropped the visitor out of the demo: it now opens in a new tab like every other external link.
+
+## Security audit (second pass, Dec 21)
+
+After the review above, three more independent reviewers attacked the project, each from one angle:
+- **contracts:** phishing, a rogue or impostor guardian, a captured admin, sock puppets, token quirks, storage expiry;
+- **web app:** script injection, a lying RPC server, framing, the partner page as a fake trust badge;
+- **keys, supply chain and CI:** git history, secret files, GitHub Actions, dependencies.
+
+None of them found a way to move an owner's money without the owner's signature. Every real finding is fixed below. Fixing the contracts meant **another testnet deployment** (new IDs in `deployments/testnet.json`); `verify`, `seed`, `smoke` and the passkey run were all redone on it.
+
+### Contracts
+
+| # | Finding | Fix | Tests |
+|---|---|---|---|
+| P1 (high) | Phishing: up to half the balance went **at once** to a brand-new account, unseen by the guardian ("send half now"). | Any payment of at least $50 to an account no established family has paid waits the short, undoable pause (verified businesses excepted). | `a_new_recipient_gets_a_short_pause_for_real_amounts`, `half_the_balance_to_a_new_account_waits_and_the_guardian_sees_it`; on testnet: the $300 step in `smoke.mjs` |
+| P2 (high) | Phishing: "make me your guardian" took effect at once for an owner with no guardian, and the new guardian could then wave the scam payment through. | A guardian can't approve a payment or a settings change early until they have held the role for `settings_delay`. They can still block at once. | `a_scammer_made_guardian_cannot_rush_their_own_payment`, `a_replacement_guardian_also_has_to_settle_in`; on testnet: `GuardianTooNew` in `smoke.mjs` |
+| P3 (medium) | Phishing: with no guardian, "add me as a trusted payee, then pay me" skipped the pause; a trusted payee also skipped even a danger verdict. | Trusting a payee always waits `settings_delay`. A trusted payee still waits the short pause on a danger payment. | `trusting_a_payee_always_waits_even_without_a_guardian`, `trusted_payee_is_instant_unless_the_network_flags_them` |
+| P4 (medium) | The guardian had no way to slow down their own removal (the docs implied a temporary veto that didn't exist). | `object_change`: once per change, the guardian adds one more delay. Never a veto. | `the_guardian_can_object_once_but_never_veto` |
+| P5 (medium) | A captured council could wipe every flag a vault wrote in one call by removing it. | Removal stops new reports at once; old flags and vouches stop counting only after `role_delay`, announced by event. The vault can't be re-added meanwhile (`RoleRetiring`). | `removing_a_vault_voids_its_flags_only_after_the_public_delay` |
+| P6 (medium-low) | Vouches from a removed (rogue) vault kept counting forever. | Vouches are stored with their vault and filtered like flags; dead ones are cleared to make room. | `vouches_from_a_removed_vault_stop_counting`, `dead_vouches_make_room_for_honest_ones`, `vouches_kept_per_recipient_are_bounded` |
+| P7 (low-medium) | Families with no guardian met the "distinct guardians" rule for free. | All guardianless families share one "no guardian" id, so together they count once. | `guardianless_families_vouch_only_once_together` |
+| P8 (low) | An impostor made guardian could block honest payments to smear shops and lock the owner's stake. | **Not changed, on purpose.** Gating a new guardian's blocks broke the core story: Tolu's first block, seconds after accepting, no longer warned anyone (the end-to-end story test caught it). The damage is capped (one family's flag only pauses) and is listed in the threat model. | `a_brand_new_guardian_can_block_at_once` |
+| P9 (low) | Re-adding a removed attester revived its old verifications. | Verifications record when they were made, and count only within the attester's current registration. | `re_adding_an_attester_does_not_revive_its_verifications` |
+| note | `propose_admin` emitted no event. | New `AdminProposed` event. | — |
+
+**Mutation check:** each of the 13 new rules was broken on purpose, one at a time; a test failed every time (after adding `dead_vouches_make_room_for_honest_ones`, the one survivor of the first run).
+
+### Web app
+
+| # | Finding | Fix | Check |
+|---|---|---|---|
+| W1 (high) | A lying RPC server could return a fake transaction "hash" containing script, which the page rendered and saved, and which could read the demo keys. Proven by the reviewer. | The app computes the hash itself and refuses a mismatching reply. Only a 64-hex hash ever becomes a link. | The reviewer's attack script, replayed on the fixed build: lie detected, nothing stored, no code ran |
+| W2 (high) | The SDK took each contract's interface from the RPC unchecked, so a lying server could retype a field and inject script through the radar list. Proven by the reviewer. | The app trusts contract code only if its SHA-256 matches the hash pinned in `deployments/testnet.json`, and escapes every value it shows. | Replayed: the tampered code is refused and the radar shows "Couldn't load" instead; unit test "trusts contract code only if it matches the pinned hash" |
+| W3 (medium) | No Content-Security-Policy. | Built pages carry a CSP: only the app's own scripts; connections only to the testnet RPC and Friendbot; no plugins, forms or base changes. `no-referrer` too. | Full set-up on the built app with zero CSP violations |
+| W4 (medium) | The partner page said "Clear: send it" for any brand-new account, so a scammer could send `partner.html?addr=<scam>` as a "verified by Pause" badge. | "Clear: no warnings", "No warnings is not the same as safe", and an address from a link is labelled as such. New accounts now get "caution" for $50 or more (P1). | Replayed: $20 / $900 / $1,000,000 to a fresh account |
+| W5 (low) | Nothing was checked before signing, so a lying server could pad fees. | Before signing: exactly one call, to the pinned contract and method, authorised only by the signer, fee at most 5 test XLM. | Unit tests "before signing" |
+| W6 (low) | The app could be framed by another site (clickjacking), and "Start over" discarded keys without asking. | It refuses to run in a frame and shows only "Open Pause in its own tab". "Start over" asks first. | Loaded in a frame: only the link is shown |
+| W7 (low) | A test hook exposed the signing keys to the browser console. | The hook keeps only display state. | code |
+| known | GitHub Pages shares one origin across an account's sites, so the demo keys in `localStorage` are only as safe as the account's other Pages sites. | Documented: throwaway testnet keys; a real wallet would use a passkey and its own domain. | `docs/threat-model.md` |
+
+### Keys, supply chain and CI
+
+| # | Finding | Fix |
+|---|---|---|
+| K1 | All three council keys were written to one file, readable by any local user. | One owner-only (0600) file per member, in an owner-only folder; the deployer key is 0600 too. On testnet one operator still holds all three (documented). |
+| K2 | GitHub Actions pinned to tags, the CI token not limited, Pages permissions granted to the whole workflow, and the Stellar CLI downloaded unchecked. | Every action is pinned to a commit SHA; `permissions: contents: read` by default and Pages rights only on the deploy job; checkouts don't keep credentials; the CLI download is checked against a pinned SHA-256. |
+| K3 | vitest 3 pulled in a dev-only package with a critical advisory. | vitest 5: `npm audit` reports 0 vulnerabilities (the shipped app had none either). |
+| K4 | `.gitignore` covered only `.env`. | `.env*`, `*.pem`, `*.key`. |
+| K5 | No security policy or dependency updates. | `SECURITY.md` and Dependabot for cargo, npm and Actions. |
+
+Confirmed clean: no secret anywhere in the git history (all branches), deployment records hold only public data, the vault has no admin or upgrade path, the token issuer is locked, and the deployer key can do nothing after deploy.

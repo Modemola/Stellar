@@ -20,7 +20,7 @@ Two Soroban contracts and an app, live on testnet:
 
 - **`firewall`**: a shared registry that any wallet can ask about a recipient before a payment. It answers *clear*, *caution* or *danger*; the strongest signal wins. Its signals are hard to fake:
   - how many distinct, established families blocked a real escrowed payment to that account in the last 30 days;
-  - whether the account is new to the network (fewer than 3 established families, with different guardians, have paid it at least $50);
+  - whether the account is new to the network (fewer than 3 established families, with different guardians, have paid it at least $50). A real amount to a new account always waits a short, undoable pause, so "send half now to this new account" can't go out instantly;
   - whether the amount is unusual for this payer.
 - **`vault`**: holds a family's money. Clear payments go at once. Risky ones wait (2 min / 10 min on testnet; 1 h / 24 h in the realistic settings the tests use). The owner can undo. The guardian can block or let it through. When a guardian blocks, the money comes back and the firewall is told. The vault has no admin and no upgrade path.
 - **The family app**: the full story with zero setup, in your browser.
@@ -40,21 +40,22 @@ Holds and guardians alone are not the idea. The idea is the **network signal**: 
 - Faking costs real money and is limited: a family can warn the network at most 3 times a month, and each counted block locks its stake for 30 days. Making a scam account look "known" takes 3 established families, not a dust payment.
 - Flags only ever pause a payment, never block it. A wrongly flagged business can be verified, which caps it at a short caution pause.
 - The shared registry stores hashes of families and guardians, not addresses.
-- The firewall admin is a 2-of-3 multisig. It can't write flags. A new vault only counts after a public delay. Removing a vault voids every flag it wrote.
+- The firewall admin is a 2-of-3 multisig. It can't write flags. A new vault only counts after a public delay. Removing a vault voids every flag it wrote, after the same public delay, so even a captured admin can't silently clear a scammer.
+- Phishing-resistant settings: trusting a payee always waits a delay, a guardian can object once to their own removal, and a scammer who talks their way into becoming the guardian can't let anything through early.
 
 Any Stellar wallet can enforce the signal with about 10 lines of code. The partner page in the app shows them.
 
 ### Proof (all checkable)
 
-- Contract IDs: firewall `CBOH4NJB5WJVGY2DWMEY4B3VT53NSUKJOF56N65VS6ET7AEK7H4GKB6P`, vault `CB2E3R76SCKVH7BI2O77I5JPZ4DCCDD3XFVNALHPRBSLVHMRAZHEEJEH`, faucet `CCYIZVVW3SXWYGMD6NIF4PXOTAJD67DR4O345R3BPY4SOT5TGG4CRCHY`. Explorer links and deployment transactions are in the README and `deployments/testnet.json`.
+- Contract IDs: firewall `CAIOKK7Q7XDGW7J3LI7HJWQZ764LKBVJP3IW6XGUCEBPZQIEHHHGMNEX`, vault `CAENYACXRYONL5LFFCC6R3MKPWCEX26Z7H6XGN3GVMJKAMOIVZAYWMFU`, faucet `CBY2PVY3A273NIWCXXLFMJMA3E5L6CPSPAUCEBAJ6EADMYIIFEJPOFOZ`. Explorer links and deployment transactions are in the README and `deployments/testnet.json`.
 - `npm run verify` reads the chain and confirms:
   - the deployed wasm matches this repo;
   - the admin is a 2-of-3 multisig;
   - the token issuer is locked.
 - `npm run smoke` replays the whole story with fresh accounts. Its transactions are in `deployments/testnet-smoke.json`.
 - Passkey smart-account wallets work with the vault: `deployments/testnet-passkey.json`.
-- `cargo test`: 65 contract tests, including a randomized test that checks the vault never loses or invents money. We broke 28 safety rules on purpose, one at a time, and a test failed for each.
-- An independent review of the contracts and the app, and a soak test with bots on testnet: every finding, fix and test is in `docs/review.md`.
+- `cargo test`: 79 contract tests, including a randomized test that checks the vault never loses or invents money. We broke 41 safety rules on purpose, one at a time, and a test failed for each.
+- An independent review, a security audit (contracts, web app, keys and CI) and a soak test with bots on testnet: every finding, fix and test is in `docs/review.md`. Money moves only with the owner's signature; the web app checks every transaction before signing and trusts contract code only if it matches pinned hashes.
 - The app has end-to-end tests on testnet:
   - the main story;
   - undo, approve, reload (also mid-set-up and mid-call), offline, keyboard only, and the pause running out (also while offline);
