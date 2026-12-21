@@ -1,4 +1,4 @@
-# Pause, the scam firewall for Stellar
+# Pause: one family's block warns every wallet on Stellar
 
 A payment pauses only when the network says the recipient is risky. The owner can undo, a guardian can block, and **every real block warns every wallet on Stellar**.
 
@@ -19,8 +19,21 @@ cd apps/family && npm ci && npm run dev     # then open http://localhost:5200
 3. **The phone rings.** "Your bank" tells her to move $900 to a "safe account". She sends it. The network says *danger* (the account is new to the network and the amount is unusual), so the payment **pauses**.
 4. **Tolu's phone** reads the pause from the chain. She taps **Block**: the money goes back to Ada, and the scam account is **flagged for every wallet**. The count shown is the real number of families who blocked it on the shared firewall (shown as "32+" once it reaches the cap below). Most of those families come from our own automated test runs (the end-to-end and soak tests play the story with fresh accounts each time); judges' and visitors' blocks add to the same count. The radar also lists accounts blocked outside the story, such as the one each `npm run smoke` run flags; the app marks those as unnamed and says so.
 5. **"What another wallet sees"** plays a different wallet that never saw Ada. One tap checks the scam account, the pharmacy, or a brand-new random account against the shared firewall, live. It shows the ~10 lines of code any wallet needs.
+6. **An AI agent asks first** (same page): an agent asked to make three payments checks each recipient and follows one rule: clear, pay; caution, ask its human; danger, refuse. See [For AI agents](#for-ai-agents).
+
+**With a passkey:** during set-up, tap **"Or let Ada sign with a passkey"**. Ada's vault is then owned by a passkey smart account (Face ID, fingerprint or a security key), and every one of her actions (opening the vault, inviting Tolu, each payment, undo) asks for the passkey. Her browser's test key only pays the fees. The quick demo stays the default because it needs no prompts.
 
 A three-step strip at the top ("The network checks", "Risky payments pause", "One block warns every wallet") lights up as the story reaches each step.
+
+## Who would use it, and why they'd pay
+
+**Families** use it for free. An older parent keeps their own money, and a grown-up child is their guardian.
+
+**Wallets and payment apps on Stellar are the buyers.** When their customer is scammed, they pay for it in refunds, support costs and lost trust. Regulators are already moving that cost onto payment firms: since 7 October 2024, UK firms must refund bank-transfer scam victims up to £85,000, **split 50:50 between the sending and the receiving firm** ([Payment Systems Regulator](https://www.psr.org.uk/news-and-updates/latest-news/news/psr-confirms-its-decision-on-app-scams-reimbursement/)). That rule covers bank transfers, not crypto, but it shows where the cost is heading: onto the firms that could have seen the scam coming. A sending firm that sees a flagged account before the money leaves avoids the loss. A receiving firm that sees one of its own accounts being flagged can act before the money is cashed out.
+
+**Adopting it is cheap.** Reading a verdict is one contract call, run as a free simulation, with no fee and no signature. The [partner page](https://modemola.github.io/Stellar/partner.html) shows the ~10 lines a wallet needs, and [AI agents](#for-ai-agents) can use `check-recipient`. A wallet that also runs vaults for its users adds their blocks to the shared signal, so each wallet that joins makes the warnings better for every other wallet.
+
+**Not proven yet:** no wallet or payment firm has integrated Pause, and no one outside the team has tested it yet.
 
 ## What's on testnet
 
@@ -31,6 +44,8 @@ A three-step strip at the top ("The network checks", "Risky payments pause", "On
 | `faucet` | Test dollars (USDP) for anyone. `fund_vault` puts them straight into a vault in one transaction. It is the token's only minter: the issuer account is locked. | [`CBY2PVY3…FEJPOFOZ`](https://stellar.expert/explorer/testnet/contract/CBY2PVY3A273NIWCXXLFMJMA3E5L6CPSPAUCEBAJ6EADMYIIFEJPOFOZ) |
 
 All IDs and deployment transactions are in [`deployments/testnet.json`](deployments/testnet.json).
+
+**If testnet is reset.** Stellar resets testnet 2–4 times a year, announces each reset at least two weeks ahead, and has no more resets scheduled for 2026 ([Stellar docs](https://developers.stellar.org/docs/networks)). A reset would erase these contracts. To rebuild everything with no keys from us: `stellar contract build`, then `npm run deploy && npm run seed` in `scripts/`. That writes the new contract IDs and code hashes to `deployments/testnet.json`, which the app reads, so `npm run dev` in `apps/family` works again with no other change.
 
 **Check the deployment yourself:** `stellar contract build && cd scripts && npm ci && npm run verify`. It reads the chain and confirms that:
 - each deployed contract runs exactly the wasm built from this repo;
@@ -47,8 +62,9 @@ All IDs and deployment transactions are in [`deployments/testnet.json`](deployme
   - the $900 scam payment [paused as danger](https://stellar.expert/explorer/testnet/tx/237fc69d8b1a34d47e417b9645f15f2b0bf08ebd71a65b27542487c777da2e8c);
   - Tolu's [block, which flags the scammer](https://stellar.expert/explorer/testnet/tx/8da04a7370be7146f37622acf220829723bbe94bf0aae0639c81567216077eeb);
   - a second wallet's `check` seeing the flag.
+- **The demo's pharmacy and its "Bank Security Team" scam account are testnet accounts our own deploy script created** ([pharmacy](https://stellar.expert/explorer/testnet/tx/bd617079ae85b1179a0ba9eb2377bcca8736add42ce07e4484836e0631f18ed6), [scam account](https://stellar.expert/explorer/testnet/tx/b75e05bb0706cd2658cdca217a66f411b89c9be42f5ff5cc8d2dc96cbd70e113)). They only receive money, and their keys were thrown away once they were set up, so no one can move money out of them.
 - [`scripts/seed.mjs`](scripts/seed.mjs) gives the demo pharmacy its good standing the same way any recipient earns it: three established families with their own guardians each pay it $60 through the vault (each payment first waits the short pause, because the pharmacy is still new) ([`deployments/testnet-seed.json`](deployments/testnet-seed.json)). The scam account gets no seed: every flag on it comes from a real block in the app.
-- **Passkey wallets work with the vault.** A passkey smart-account wallet signs open, deposit, invite guardian, pay and withdraw in a real browser. Every transaction is in [`deployments/testnet-passkey.json`](deployments/testnet-passkey.json); see [`docs/spike.md`](docs/spike.md) for how to rerun it.
+- **Passkeys, in the app itself.** Choose the passkey during set-up and Ada's vault is owned by a passkey smart account (OpenZeppelin's audited account contract, through smart-account-kit). [`e2e/passkey.cjs`](apps/family/e2e/passkey.cjs) plays it in a real Chromium with a virtual authenticator against testnet: set-up, an instant payment, the scam pause and Tolu's block, a reload (the wallet reconnects), and an undo. That is 7 passkey signatures, and the run checks the authenticator's count. The earlier standalone test, with every transaction, is in [`deployments/testnet-passkey.json`](deployments/testnet-passkey.json) ([`docs/spike.md`](docs/spike.md)).
 - **The app's end-to-end test** ([`apps/family/e2e/story.cjs`](apps/family/e2e/story.cjs)) plays the story as a first-time visitor against testnet, at phone and desktop sizes. [`e2e/paths.cjs`](apps/family/e2e/paths.cjs) covers the other paths a real user hits: undo, guardian lets it through, reload mid-pause, going offline during set-up, the pause running out on its own, and screens from 320 px to 1440 px.
 
 ### Testnet clocks
@@ -66,8 +82,10 @@ All IDs and deployment transactions are in [`deployments/testnet.json`](deployme
 
 Requirements: Rust (stable) with the `wasm32v1-none` target, [Stellar CLI](https://github.com/stellar/stellar-cli) 30+, Node 22+.
 
+**One command:** `./check.sh` runs every check CI runs, without touching testnet: the contracts' format, lint, 81 tests and wasm build, then the app's install, 34 unit tests and build. `./check.sh --chain` also confirms the deployed contracts run exactly this code. Step by step:
+
 ```sh
-cargo test                        # 79 contract tests
+cargo test                        # 81 contract tests, including the property-based ones
 stellar contract build            # the three .wasm files
 
 cd scripts && npm ci
@@ -75,15 +93,17 @@ npm run verify                    # the deployment matches this repo (see above)
 npm run smoke                     # replays the story on testnet (~1 min)
 npm run deploy                    # optional: deploy your own copy
 npm run seed                      # then: give the pharmacy its good standing
+npm run check-recipient -- <G… or C…> 120   # what an AI agent runs before paying (JSON; exit 0 pay, 2 ask, 3 refuse)
 
 cd ../apps/family && npm ci
-npm test                          # 19 unit tests: error messages, signing checks, pinned code, saved sessions
+npm test                          # 34 unit tests: error messages, signing checks (key and passkey), pinned code, saved sessions, the agent rule
 npm run dev                       # the app, at http://localhost:5200
 npm run build && npm run preview  # production build, at http://localhost:5201
 npm i -g playwright && npx playwright install chromium   # once, for the e2e scripts below
 node e2e/story.cjs                # end-to-end on testnet (needs the preview running)
 PERF=1 node e2e/story.cjs http://localhost:5201/ 390 844   # same, at phone CPU speed, with frame and tap timings
 node e2e/paths.cjs                # undo, approve, reload, offline, screen sizes
+node e2e/passkey.cjs              # Ada signs with a passkey (virtual authenticator): set-up, pay, block, reload, undo
 node e2e/paths.cjs http://localhost:5201/ release   # the 10-minute pause running out (about 11 min)
 node e2e/soak.cjs http://localhost:5201/ 8          # 3 bots use every screen at random for 8 min: errors, stuck buttons, memory
 ```
@@ -103,8 +123,30 @@ The tests check each of these (`contracts/*/src/test.rs`):
 - **Guardians can't take money.** Only the owner's signature moves funds. A guardian can't approve a payment to themselves, and blocking only returns money to the owner.
 - **Being talked out of protection is slow.** While there is a guardian, removing or replacing them waits out a delay the guardian can see, and the guardian can object once to add one more delay (time to call the owner; never a veto). Trusting a new payee always waits the delay, guardian or not, and a trusted payee still waits the short pause when the payment is a danger. Large withdrawals are held too, and "large" counts everything sent out in the last 24 hours, so splitting it into halves doesn't help.
 - **A scammer can't gain by becoming the guardian.** A new guardian can block at once (that only returns money), but can't let anything through early or approve a settings change until they have held the role for the settings delay. By then the pause has done its job.
-- **Money is always accounted for.** A randomized test runs 300 mixed operations and checks after each one that the vault's token balance equals what owners hold plus what is paused.
-- **The tests catch real mistakes.** 41 safety rules were each broken on purpose, one at a time, and a test failed every time: 16 earlier, 12 from the review fixes and 13 from the security audit (see [`docs/review.md`](docs/review.md)).
+- **Money moves only by the rules, under random attack.** Property-based tests ([`contracts/vault/src/props.rs`](contracts/vault/src/props.rs)) play 256 random sequences of up to 80 steps by two owners, their guardians, strangers and the clock. Every call carries only its caller's signature. After **every step** they check the token ledger itself:
+  - the vault holds exactly what owners have plus what is paused;
+  - only the owner spends, withdraws or undoes;
+  - only the current guardian blocks or lets through: never to themselves, and never while brand new;
+  - a pause never releases early, and a danger payment never goes out at once;
+  - a refused call changes nothing;
+  - a guardian is replaced or a payee trusted only after the public delay, or early with the current guardian's agreement.
+
+  A fixed-seed test proves the random runs reach blocks, approvals, objections and guardian swaps, not only refusals. Nine bugs were planted in the vault one at a time (no signature, early release, a brand-new guardian approving, anyone blocking, danger paid at once, an undo losing money, settings skipping the delay, anyone undoing, a guardian paying themselves), and these tests alone caught every one. More runs: `PROPTEST_CASES=5000 cargo test -p vault props`.
+- **The tests catch real mistakes.** 41 safety rules were each broken on purpose, one at a time, and a test failed every time: 16 earlier, 12 from the review fixes and 13 from the security audit (see [`docs/review.md`](docs/review.md)). The property-based tests above caught their 9 planted bugs on their own too.
+
+## For AI agents
+
+An agent that pays on its own can be talked into paying a scammer by a web page, an email or another agent. A family has a guardian for that moment; an agent can have the same network signal. Before it pays, it runs:
+
+```sh
+cd scripts && npm ci
+npm run -s check-recipient -- GDIA7RDPVJ2X27UQJ3OZE4MYSRYI7JV3T6YCJCA3AW77UTU3XT35IHWO 900
+# {"decision":"refuse","level":"danger","flags":…,"reasons":["Blocked by … families using Pause in the last 30 days"],…}   exit code 3
+```
+
+- **Read-only:** no keys, no fees. It checks that the firewall's code on testnet matches the hash pinned in this repo before it trusts the answer.
+- **The exit code is the decision:** 0 pay, 2 ask a human (caution), 3 refuse (danger), 1 couldn't check (don't pay). An answer it can't read counts as "ask", never "pay".
+- **One rule everywhere:** the rule is [`apps/family/src/agent.js`](apps/family/src/agent.js), unit-tested. The partner page's "An AI agent asks first" runs the same file live.
 
 ## Who controls what
 
@@ -126,11 +168,12 @@ Money moves only with the owner's signature: no admin, guardian, partner or RPC 
 The web app also assumes the network could lie to it:
 - it trusts a contract's interface only if the code's SHA-256 matches the hash pinned in `deployments/testnet.json`;
 - before signing, it checks the transaction is exactly one call to the pinned contract and method, authorised only by the signer, for a bounded fee;
+- with a passkey, before the prompt it checks that every authorisation the passkey would sign is for Ada's wallet, for exactly this call with exactly these arguments, with nothing nested inside (no hidden token transfer). The passkey signs only that; the app then re-simulates, adds its resource margin and checks the call and fee again before sending;
 - it computes transaction hashes itself, and only a 64-hex hash ever becomes a link;
 - a Content-Security-Policy allows only the app's own scripts and connections only to the testnet RPC and Friendbot;
 - it refuses to run inside another site's frame, and "Start over" asks first.
 
-The demo's test keys live in the browser (they are throwaway testnet keys, made per visitor). A real wallet would hold them in a passkey, which the vault already supports (see above).
+The quick demo's test keys live in the browser (they are throwaway testnet keys, made per visitor). With the passkey option, Ada's money answers only to her passkey; her browser key only pays fees.
 
 What is still not solved, and why, is in [`docs/threat-model.md`](docs/threat-model.md). An independent review of the contracts and the app, what it found and how each finding was fixed and tested, is in [`docs/review.md`](docs/review.md).
 
@@ -147,6 +190,8 @@ Measured with Playwright through the whole story on testnet, CPU throttled 4× t
 
 The security build (Dec 21: pinned contract code, pre-signing checks, CSP, frame guard) was measured against the build before it: on the phone it drops fewer slow frames (1–3 per run against 3–5), on desktop about one more (6 against 4–5, out of roughly 2,300). Both differences are within the run-to-run spread; checking the contract code's hash costs nothing visible, because it happens once per contract at start-up. Both builds show rare taps of ~100 ms when a tap lands while the Stellar SDK is decoding a reply. Each animation was also measured on its own, with no testnet, 5 times each at 4× CPU: the network ping, the warning wave, the pause card and the coin each drop **0 frames**. All motion uses transform and opacity only, and nothing animates while idle. The frosted phone tabs were measured too: scrolling under them at 4× CPU, 6 runs with the blur and 6 without, missed 0 frames either way (the blur is drawn by the compositor, which this test only partly sees, so it is kept to that one bar).
 
+The passkey and agent build (Dec 21) was measured the same way against the build before it: phone medians 0.17% against 0.17%, desktop about 0.39% against 0.35% over 6 runs each, inside the previous build's own spread (0.26–0.69%). The passkey code loads only when someone chooses it.
+
 Each testnet transaction takes 3–6 s to reach a ledger. The app shows Ada's own actions at once and confirms them when the ledger closes. Each confirmed step links to the explorer. The app checks for the result every second (the SDK's default checks back at 1, 2.5, 4.75 and 8.1 s, so a payment that landed at 5 s showed at 8). Each transaction also declares a small resource margin (+1 KB written, +10% CPU, paid for in its fee): without it, about half of the test payments were rejected with "byte-write resources exceeds amount specified" and had to be sent twice. With both, 6 of 6 test payments confirmed on the first try in 4.9–6.4 s, where about half had needed two rounds and around 11 s.
 
 Browsers: the build targets Safari/iOS 15.4+, Chrome 100+ and Firefox 100+. Newer CSS (`light-dark()`, `color-mix()`) is lowered at build time by Lightning CSS, with plain fallbacks where it can't be, and switching that on changed no computed colour, size or spacing on any of the 792 elements checked on both pages (light and dark, phone and desktop). Tested in Chromium only: Safari is checked by build targets, not by running it.
@@ -157,7 +202,11 @@ The app has also been run end to end with Playwright's Pixel 7, Galaxy S9+, iPho
 
 - `contracts/firewall`, `contracts/vault`, `contracts/faucet`: Soroban contracts (Rust, soroban-sdk 30)
 - `apps/family`: the family app and the partner page (Vite, @stellar/stellar-sdk)
-- `scripts/`: deploy, on-chain story, deployment verification
+- `scripts/`: deploy, on-chain story, deployment verification, `check-recipient` for agents
 - `spikes/passkey/`: passkey wallet tests on testnet
 - `prototype/`: the original clickable prototype
 - `docs/`: plan, threat model, spike notes
+- Font: [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), © The Schibsted-Grotesk Project Authors, under the SIL Open Font License 1.1 ([`apps/family/src/fonts/OFL.txt`](apps/family/src/fonts/OFL.txt)); the built site serves the licence with the font.
+- Licence: Apache-2.0 ([`LICENSE`](LICENSE))
+
+Built with the help of an AI coding assistant (Claude Code); each commit it helped write says so in its message.

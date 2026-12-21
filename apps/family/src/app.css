@@ -63,3 +63,8 @@ a{color:inherit}
 #pg .feed{margin-top:0}
 #pg .radar{margin-top:auto}
 .rnote{margin:10px 0 0;font-size:12.5px;line-height:1.4;color:var(--mute)}
+/* "Use a passkey for Ada instead": a quiet link-style choice under set-up. */
+.linkish{background:none;border:0;padding:6px 0;min-height:44px;font:inherit;font-size:14px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-align:left;cursor:pointer}
+.setup #pk-go{margin-top:6px}
+.setup #pk-go[hidden],.linkish[hidden]{display:none}
+.g5 .setup .linkish{background:none;box-shadow:none;border-radius:0;padding:6px 0;justify-content:flex-start}

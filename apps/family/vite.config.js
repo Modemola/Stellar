@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 // Phones in use today: iOS Safari 15.4+ and Chrome/Android from 2021 on.
@@ -21,8 +22,17 @@ const csp = {
   transformIndexHtml: (html) => html.replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n<meta name="referrer" content="no-referrer">`),
 };
 
+// The bundled font (SIL Open Font License 1.1) must travel with its licence,
+// so the built site carries it next to the font.
+const fontLicence = {
+  name: "font-licence", apply: "build",
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "assets/schibsted-grotesk-OFL.txt", source: readFileSync(resolve("src/fonts/OFL.txt")) });
+  },
+};
+
 export default {
-  plugins: [csp],
+  plugins: [csp, fontLicence],
   base: "./",
   define: { global: "globalThis" },
   server: { port: 5200, strictPort: true, fs: { allow: ["../.."] } },

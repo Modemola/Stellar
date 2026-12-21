@@ -1,6 +1,7 @@
 {
   "name": "pause-family",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host localhost",
@@ -9,7 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "17.4.0"
+    "@stellar/stellar-sdk": "17.4.0",
+    "smart-account-kit": "0.11.1"
   },
   "devDependencies": {
     "lightningcss": "^1.33.0",

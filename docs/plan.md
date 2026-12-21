@@ -1,4 +1,4 @@
-# Plan: Pause, the scam firewall for Stellar
+# Plan: Pause (one family's block warns every wallet on Stellar)
 
 *Updated Dec 20, 2026. Deadline **Dec 29** (DoraHacks countdown is the official clock).*
 **Judging (official, /100):** Working product 30 · Innovation 25 · Market fit 25 · Code quality 20. Judges clone, build and run; unconfirmable claims count as not done; video optional.

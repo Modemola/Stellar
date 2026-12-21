@@ -47,13 +47,18 @@ function fresh() {
 }
 
 // ------------------------------------------------------------------ set-up
-const STEPS = [
+const STEPS_ALL = [
   ["accounts", "Make test accounts for Ada and Tolu"],
+  ["passkey", "Ada makes her passkey"],
   ["open", "Open Ada's Pause vault"],
   ["faucet", "Add $2,000 test dollars to the vault"],
   ["invite", "Ada invites Tolu as her guardian"],
   ["accept", "Tolu accepts"],
 ];
+// The passkey step only when Ada signs with a passkey.
+const STEPS = STEPS_ALL.filter(([k]) => k !== "passkey" || session.passkey);
+// Passkeys need a secure page and a browser that supports them.
+const passkeysPossible = () => !!window.PublicKeyCredential && window.isSecureContext;
 
 const took = {}; // step -> seconds, for steps run in this visit
 function renderSteps(state, err) {
@@ -106,11 +111,15 @@ async function setup() {
   renderSteps(state);
   try {
     await step("accounts", () => chain.fund());
-    await step("open", () => chain.open());
+    // With a passkey, each prompt waits for a tap: some browsers only show a
+    // passkey prompt straight after one, and Ada should know what she signs.
+    if (session.passkey) await step("passkey", async () => { await tapToConfirm("Create Ada's passkey"); await chain.makePasskey(); saveSession(session); });
+    await step("open", async () => { if (session.passkey) await tapToConfirm("Open the vault with the passkey"); return chain.open(); });
     // Two different signers: these two run at the same time. Wait for both
     // to settle before showing an error, so "Try again" never repeats one
     // that is still in flight.
-    const both = await Promise.allSettled([step("faucet", () => chain.faucet()), step("invite", () => chain.invite())]);
+    const invite = async () => { if (session.passkey) await tapToConfirm("Invite Tolu with the passkey"); return chain.invite(); };
+    const both = await Promise.allSettled([step("faucet", () => chain.faucet()), step("invite", invite)]);
     const failed = both.find((x) => x.status === "rejected");
     if (failed) throw failed.reason;
     // Ada can start now; Tolu's acceptance finishes while she pays the pharmacy.
@@ -133,6 +142,13 @@ async function setup() {
     for (const k in state) if (state[k] === "run") state[k] = "err";
     renderSteps(state, friendly(e));
   }
+}
+
+/** Show one button in the set-up sheet and wait for Ada to tap it. */
+function tapToConfirm(label) {
+  const b = $("pk-go");
+  b.hidden = false; b.textContent = label; b.focus({ preventScroll: true });
+  return new Promise((done) => { b.onclick = () => { b.onclick = null; b.hidden = true; done(); }; });
 }
 
 async function closeSetup() {
@@ -571,7 +587,7 @@ async function send() {
   S.bal -= amt;
   if (r.sent) {
     renderPayees(); renderBal(true);
-    toast("otoast", `Sending ${money(amt)} to ${p.label}…`);
+    toast("otoast", `Sending ${money(amt)} to ${p.label}…${session.passkey ? " Confirm with your passkey." : ""}`);
     // The task card must not keep saying "tap…" while testnet confirms.
     const step1 = session.stage === "medicine" && p.id === "pharm";
     const hint = step1 && $("task").querySelector(".hint");
@@ -607,6 +623,7 @@ async function send() {
   };
   if (dy && motion) afterScroll(go); else requestAnimationFrame(go);
   if (session.stage === "scam") { session.stage = "free"; saveSession(session); stage(); }
+  if (session.passkey) toast("otoast", "Confirm with your passkey to send it into the pause.");
   try {
     const { hash, result } = await chain.submit(pre.tx, p.address, amt);
     // Another family may have paused a payment between our simulation and
@@ -637,6 +654,7 @@ async function act(kind, id) {
   const h = S.holds.get(String(id));
   if (!h || S.acting.has(String(id))) return;
   S.acting.add(String(id)); renderHolds(); renderSlot();
+  if (kind === "undone" && session.passkey) toast("otoast", "Confirm with your passkey to undo it.");
   try {
     const r = kind === "undone" ? await chain.cancel(h.id) : kind === "blocked" ? await chain.block(h.id) : kind === "approved" ? await chain.approve(h.id) : await chain.release(h.id);
     S.acting.delete(String(id));
@@ -755,6 +773,9 @@ document.addEventListener("click", (e) => {
   else if (id === "tab-o") setTab("o");
   else if (id === "tab-g") setTab("g");
   else if (id === "setup-retry") setup();
+  else if (id === "use-passkey") {
+    if (session.stage === "new" || confirm("Start over with Ada signing by passkey? This demo's test keys and history are discarded.")) { session = newSession({ passkey: true }); location.reload(); }
+  }
   else if (id === "reset") {
     // Starting over throws away Ada's and Tolu's test keys: ask first.
     if (session.stage === "new" || confirm("Start over with a new Ada and Tolu? This demo's test keys and history are discarded.")) { session = newSession(); location.reload(); }
@@ -775,6 +796,8 @@ const net = createNet($("net"), () => [...document.querySelectorAll(".top .brand
 setTab("o");
 $("partner-link").href = `./partner.html?addr=${encodeURIComponent(SCAM.address)}`;
 renderPayees(); renderSlot(); renderBal(false); refreshRadar();
+$("use-passkey").hidden = !!session.passkey || !passkeysPossible();
+if (session.passkey) { $("vfoot-txt").textContent = "Protected · Ada signs with her passkey"; $("setup-why").textContent = "Ada's money answers only to her passkey. Her browser's test key just pays the fees."; }
 // Hooks for the e2e and animation tests. Never the keys: nothing here can sign.
 window.__pause = { S, CONTRACTS, TASKS, net: () => net, fly, render: () => { renderHolds(); renderSlot(); } };
 // A call can't survive a reload: whoever left mid-ring finds a missed call.

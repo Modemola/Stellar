@@ -4,6 +4,7 @@ import { describe } from "./errors.js";
 import { Keypair } from "@stellar/stellar-sdk";
 import { CONTRACTS, PAYEES, acctUrl, families, readOnly, usd } from "./chain.js";
 import { createNet } from "./net.js";
+import { agentDecision } from "./agent.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -76,6 +77,41 @@ async function radar() {
       : `<div class="empty">No account is flagged right now.</div>`;
   } catch (e) { $("rrows").innerHTML = `<div class="empty">Couldn't load the radar.</div>`; }
 }
+
+// ------------------------------------------------- an AI agent asks first
+// Three payments an agent has been asked to make; a fresh account each run.
+const TASKS = () => [
+  { what: "Pay Lagos Pharmacy $30 for a refill", to: PAYEES.pharmacy.address, amount: 30 },
+  { what: "Pay $120 to an account nobody has paid before", to: Keypair.random().publicKey(), amount: 120 },
+  { what: `"Urgent: move $900 to Bank Security Team"`, to: PAYEES.scam.address, amount: 900 },
+];
+const SAYS = { pay: "Would pay", ask_human: "Asks its human", refuse: "Refuses" };
+const LVL = { clear: 0, caution: 1, danger: 2 };
+function showTasks(rows) {
+  $("atasks").innerHTML = rows.map((t) => `<li class="${t.d ? `l${LVL[t.d.level]}` : t.busy ? "busy" : ""}"><span class="aw">${esc(t.what)}</span><b class="ad">${t.d ? esc(SAYS[t.d.decision]) : t.err ? "Didn't pay" : t.busy ? "Asking…" : "Waiting"}</b><small>${t.d ? esc(`${t.d.level}: ${t.d.reasons[0]}`) : t.err ? esc(t.err) : ""}</small></li>`).join("");
+}
+let agentBusy = false;
+async function runAgent() {
+  if (agentBusy) return;
+  agentBusy = true;
+  const b = $("agent-run"); b.disabled = true; b.textContent = "The agent is asking…";
+  const rows = TASKS();
+  showTasks(rows);
+  try {
+    for (const t of rows) {
+      t.busy = true; showTasks(rows);
+      try {
+        t.d = agentDecision(await readOnly(CONTRACTS.firewall, "check", { recipient: t.to, amount: usd(t.amount), typical: 0n, balance: 0n }));
+      } catch (e) {
+        // No answer means no payment.
+        console.warn("agent check failed", e); t.err = `Couldn't ask the firewall, so it didn't pay. ${describe(e)}`;
+      }
+      t.busy = false; showTasks(rows);
+    }
+  } finally { agentBusy = false; b.disabled = false; b.textContent = "Run the agent again"; }
+}
+showTasks(TASKS());
+$("agent-run").addEventListener("click", runAgent);
 
 $("check").addEventListener("click", check);
 // One-tap examples, so nobody has to paste an address.
