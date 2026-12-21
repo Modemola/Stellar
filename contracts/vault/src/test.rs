@@ -27,6 +27,9 @@ fn config() -> Config {
         min_payments: 2,
         min_age: 7 * DAY,
         min_stake: 200,
+        max_reports: 3,
+        max_vouches: 10,
+        signal_window: 30 * DAY,
     }
 }
 
@@ -80,6 +83,18 @@ impl T<'_> {
         assert!(self.vault.pay(&o, &shop, &20).sent);
         self.skip(7 * DAY);
         o
+    }
+
+    /// Three established families (distinct guardians) each pay `shop` 60,
+    /// over the firewall minimum: the shop is now known to the network.
+    fn known(&self, shop: &Address) -> std::vec::Vec<Address> {
+        (0..3)
+            .map(|_| {
+                let fam = self.family(&self.addr());
+                assert!(self.vault.pay(&fam, shop, &60).sent);
+                fam
+            })
+            .collect()
     }
 
     fn balance(&self, o: &Address) -> i128 {
@@ -162,10 +177,8 @@ fn caution_waits_an_hour_and_owner_can_undo() {
     let o = t.owner(2_000, None);
     let shop = t.addr();
     t.vault.pay(&o, &shop, &100);
-    // An established family has paid the shop, so it is known to the network.
-    let g = t.addr();
-    let fam = t.family(&g);
-    t.vault.pay(&fam, &shop, &20);
+    // Three established families have paid the shop: known to the network.
+    let fams = t.known(&shop);
     // 1,000 is over 3x this owner's typical payment (100): unusual, so caution.
     let r = t.vault.pay(&o, &shop, &1_000);
     assert_eq!(r.verdict.level, Level::Caution);
@@ -175,7 +188,9 @@ fn caution_waits_an_hour_and_owner_can_undo() {
     t.vault.cancel(&o, &r.hold_id);
     assert_eq!(t.balance(&o), 1_900);
     assert_eq!(t.vault.try_hold(&r.hold_id), Err(Ok(Error::NoHold)));
-    t.assert_solvent(&[o, fam]);
+    let mut all = fams.clone();
+    all.push(o);
+    t.assert_solvent(&all);
 }
 
 #[test]
@@ -634,4 +649,161 @@ fn money_is_always_accounted_for() {
         "sent {sent} held {held} blocked {blocked} cancelled {cancelled} released {released}"
     );
     assert!(sent > 5 && held > 20 && blocked > 5 && cancelled > 5 && released > 5);
+}
+
+// ------------------------------------------- fixes from the independent review
+
+/// Review R1: a ring of three sock families can no longer smear an unlimited
+/// number of honest shops. Each family warns the network at most
+/// `max_reports` times per window, and its stake stays locked meanwhile.
+#[test]
+fn a_sybil_ring_can_smear_only_a_few_shops_and_its_stake_is_locked() {
+    let t = setup();
+    let ring: std::vec::Vec<(Address, Address)> = (0..3)
+        .map(|_| {
+            let g = t.addr();
+            (t.family(&g), g)
+        })
+        .collect();
+    let mut smeared = 0;
+    for _ in 0..10 {
+        let shop = t.addr();
+        for (o, g) in ring.iter() {
+            let r = t.vault.pay(o, &shop, &100);
+            assert!(!r.sent);
+            t.vault.block(g, &r.hold_id);
+        }
+        if t.fw.flags(&shop) >= 3 {
+            smeared += 1;
+        }
+    }
+    assert_eq!(smeared, 3, "max_reports per family per window");
+    // The stake can't leave the vault while it backs those warnings...
+    let (o, _) = &ring[0];
+    let all = t.balance(o);
+    assert_eq!(
+        t.vault.try_withdraw(o, &(all - 199)),
+        Err(Ok(Error::StakeLocked))
+    );
+    assert_eq!(
+        t.vault.try_pay(o, &t.addr(), &(all - 199)),
+        Err(Ok(Error::StakeLocked))
+    );
+    // ...but money above it can.
+    assert!(t.vault.try_withdraw(o, &(all - 200)).is_ok());
+    // After the window, the family can report again and the stake is free.
+    t.skip(30 * DAY);
+    let shop = t.addr();
+    let (o, g) = &ring[1];
+    let r = t.vault.pay(o, &shop, &100);
+    assert_eq!(t.vault.block(g, &r.hold_id), 1);
+    assert!(t
+        .vault
+        .try_withdraw(&ring[2].0, &t.balance(&ring[2].0))
+        .is_ok());
+}
+
+/// Review R1: an honest family over its report limit still gets its money
+/// back; only the network warning is skipped.
+#[test]
+fn blocking_still_refunds_after_the_report_limit() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.family(&g);
+    for i in 0..4 {
+        let before = t.balance(&o);
+        let r = t.vault.pay(&o, &t.addr(), &300);
+        assert!(!r.sent);
+        let flags = t.vault.block(&g, &r.hold_id);
+        assert_eq!(flags, if i < 3 { 1 } else { 0 });
+        assert_eq!(t.balance(&o), before);
+    }
+    t.assert_solvent(&[o]);
+}
+
+/// Review R2: a dust payment from one sock family doesn't launder a fresh
+/// scam account: the victim's payment is still danger, 24h.
+#[test]
+fn a_dust_payment_does_not_make_a_scammer_look_known() {
+    let t = setup();
+    let sock = t.family(&t.addr());
+    let scammer = t.addr();
+    assert!(t.vault.pay(&sock, &scammer, &1).sent);
+    // Even a real amount from that one family isn't enough on its own.
+    let r = t.vault.pay(&sock, &scammer, &60);
+    t.skip(DAY);
+    t.vault.release(&r.hold_id);
+    assert_eq!(t.fw.recipient(&scammer).successes, 1);
+    let tolu = t.addr();
+    let mum = t.family(&tolu);
+    let r = t.vault.pay(&mum, &scammer, &900);
+    assert_eq!(r.verdict.level, Level::Danger);
+    assert!(r.verdict.new_to_network);
+    let h = t.vault.hold(&r.hold_id);
+    assert_eq!(h.release_at - h.created_at, DAY);
+}
+
+/// Review R2: one family vouches for at most `max_vouches` new recipients
+/// per window.
+#[test]
+fn a_family_vouches_for_a_limited_number_of_new_recipients() {
+    let t = setup();
+    let o = t.family(&t.addr());
+    let shops: std::vec::Vec<Address> = (0..12).map(|_| t.addr()).collect();
+    for s in shops.iter() {
+        assert!(t.vault.pay(&o, s, &60).sent);
+    }
+    let vouched = shops
+        .iter()
+        .filter(|s| t.fw.recipient(s).successes == 1)
+        .count();
+    assert_eq!(vouched, 10);
+    assert_eq!(t.vault.account(&o).vouches.len(), 10);
+}
+
+/// Review R3: withdrawing in halves no longer skips the guardian's pause.
+#[test]
+fn splitting_a_large_withdrawal_into_halves_is_still_held() {
+    let t = setup();
+    let g = t.addr();
+    let mum = t.owner(10_000, Some(&g));
+    let r1 = t.vault.withdraw(&mum, &5_000); // exactly half: not over it
+    assert!(r1.sent);
+    let r2 = t.vault.withdraw(&mum, &2_500);
+    assert!(!r2.sent, "over half of the day's starting balance in total");
+    assert_eq!(r2.verdict.level, Level::Danger);
+    let h = t.vault.hold(&r2.hold_id);
+    assert_eq!(h.release_at - h.created_at, DAY);
+    // A new day starts a new window.
+    t.vault.cancel(&mum, &r2.hold_id);
+    t.skip(DAY);
+    assert!(t.vault.withdraw(&mum, &1_000).sent);
+}
+
+/// Review R3: the same for payments to a fresh address.
+#[test]
+fn splitting_a_large_payment_into_halves_is_still_paused() {
+    let t = setup();
+    let mum = t.owner(10_000, Some(&t.addr()));
+    let thief = t.addr();
+    assert!(t.vault.pay(&mum, &thief, &5_000).sent);
+    let r = t.vault.pay(&mum, &thief, &2_500);
+    assert!(!r.sent);
+    assert!(r.verdict.unusual);
+    assert_eq!(r.verdict.level, Level::Danger);
+}
+
+/// Review R3: a cancelled or blocked payment doesn't count as money out.
+#[test]
+fn refunded_payments_do_not_count_toward_the_daily_outflow() {
+    let t = setup();
+    let g = t.addr();
+    let mum = t.owner(10_000, Some(&g));
+    for _ in 0..3 {
+        let r = t.vault.withdraw(&mum, &6_000);
+        assert!(!r.sent);
+        t.vault.cancel(&mum, &r.hold_id);
+    }
+    assert_eq!(t.vault.account(&mum).out_total, 0);
+    assert!(t.vault.withdraw(&mum, &4_000).sent);
 }

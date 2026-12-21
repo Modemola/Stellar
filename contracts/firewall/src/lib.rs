@@ -12,8 +12,10 @@
 //!   A flag **fades** after 30 days.
 //! * Families and guardians are stored as hashes, so the shared registry is
 //!   not a public list of victims' addresses.
-//! * Good standing ("known to the network") counts **distinct** established
-//!   families who paid the recipient, so it costs as much to fake as a flag.
+//! * Good standing ("known to the network") needs [`KNOWN_VOUCHES`]
+//!   distinct established families, with distinct guardians, who each paid
+//!   the recipient at least the minimum amount: a dust payment from one sock
+//!   family can't launder a fresh scam account.
 //! * Flags only ever cause a **pause**, never a block: the worst a flag storm
 //!   can do to an honest recipient is delay payments, with the reason shown.
 //! * A recipient **verified** by a registered attester (e.g. a licensed payment
@@ -23,8 +25,9 @@
 //! * the admin can't write flags itself: only registered vaults can;
 //! * a new vault or attester only becomes active after a public delay
 //!   (`role_delay`), announced by event, so wallets can see it coming;
-//! * removing a vault is instant and **voids every flag it wrote**; removing
-//!   an attester voids its verifications;
+//! * removing a vault is instant and **voids every flag it wrote**, for good
+//!   (re-adding it does not bring them back); removing an attester voids its
+//!   verifications, and an attester can only change its own;
 //! * handing over the admin role takes two steps (propose, then accept);
 //! * the contract can't be upgraded: nobody can change these rules later.
 #![no_std]
@@ -44,6 +47,9 @@ pub const DANGER_FLAGS: u32 = 3;
 pub const MAX_BLOCKS: u32 = 32;
 /// Recipients kept in the public "recently flagged" radar list.
 pub const RADAR_MAX: u32 = 20;
+/// Distinct established families (and guardians) who must have paid a
+/// recipient before it stops being "new to the network".
+pub const KNOWN_VOUCHES: u32 = 3;
 
 const DAY_LEDGERS: u32 = 17_280;
 const TTL: u32 = 60 * DAY_LEDGERS;
@@ -57,6 +63,8 @@ pub enum Error {
     NotAttester = 2,
     AmountTooSmall = 3,
     NotPendingAdmin = 4,
+    /// Another active attester verified this recipient; only it can change that.
+    VerifiedByOther = 5,
 }
 
 #[contracttype]
@@ -77,7 +85,8 @@ pub struct Verdict {
     pub level: Level,
     /// Distinct families who blocked payments to this recipient in the window.
     pub flags: u32,
-    /// The recipient has never received a completed payment through Pause.
+    /// Fewer than `KNOWN_VOUCHES` established families have paid this
+    /// recipient through Pause.
     pub new_to_network: bool,
     /// The amount is large for this payer (over 3x typical, or over half the balance).
     pub unusual: bool,
@@ -101,7 +110,8 @@ pub struct Block {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Recipient {
     pub blocks: Vec<Block>,
-    /// Distinct established families who completed a payment to this recipient.
+    /// Distinct established families (with distinct guardians) who completed
+    /// a payment of at least the minimum amount to this recipient.
     pub successes: u32,
     /// The attester who verified this recipient, if any.
     pub verified_by: Option<Address>,
@@ -126,6 +136,7 @@ enum Key {
     Attester(Address),
     Recipient(Address),
     Vouched(Address, BytesN<32>),
+    VouchedBy(Address, BytesN<32>),
     Radar,
 }
 
@@ -177,8 +188,9 @@ pub struct FirewallContract;
 
 #[contractimpl]
 impl FirewallContract {
-    /// `min_amount`: smallest escrowed payment whose block can create a flag
-    /// (in the token's smallest units), so flags can't be made with dust.
+    /// `min_amount`: smallest payment (in the token's smallest units) that
+    /// counts as a signal either way: a blocked payment that creates a flag,
+    /// or a completed payment that vouches. Dust counts for nothing.
     /// `role_delay`: seconds before a newly added vault or attester counts.
     pub fn __constructor(env: Env, admin: Address, min_amount: i128, role_delay: u64) {
         env.storage().instance().set(&Key::Admin, &admin);
@@ -187,6 +199,7 @@ impl FirewallContract {
         env.storage()
             .instance()
             .set(&Key::Radar, &Vec::<Address>::new(&env));
+        Self::bump(&env);
     }
 
     // ----------------------------------------------------------- governance
@@ -295,29 +308,40 @@ impl FirewallContract {
     }
 
     /// Called by a registered vault when an established family's payment
-    /// completes unblocked. Each family vouches for a recipient once.
+    /// completes unblocked. Each family, and each guardian, vouches for a
+    /// recipient once, and only with a payment of at least the minimum
+    /// amount. Returns whether this vouch counted.
     pub fn record_success(
         env: Env,
         vault: Address,
         recipient: Address,
         family: BytesN<32>,
-    ) -> Result<(), Error> {
+        guardian: BytesN<32>,
+        amount: i128,
+    ) -> Result<bool, Error> {
         vault.require_auth();
         if !Self::is_vault(env.clone(), vault) {
             return Err(Error::NotVault);
         }
-        let key = Key::Vouched(recipient.clone(), family);
-        if env.storage().persistent().has(&key) {
-            return Ok(());
+        Self::bump(&env);
+        let min: i128 = env.storage().instance().get(&Key::MinAmount).unwrap_or(0);
+        if amount < min {
+            return Ok(false);
         }
-        env.storage().persistent().set(&key, &true);
-        env.storage()
-            .persistent()
-            .extend_ttl(&key, TTL_THRESHOLD, TTL);
+        let by_family = Key::Vouched(recipient.clone(), family);
+        let by_guardian = Key::VouchedBy(recipient.clone(), guardian);
+        let p = env.storage().persistent();
+        if p.has(&by_family) || p.has(&by_guardian) {
+            return Ok(false);
+        }
+        for key in [&by_family, &by_guardian] {
+            p.set(key, &true);
+            p.extend_ttl(key, TTL_THRESHOLD, TTL);
+        }
         let mut r = Self::load(&env, &recipient);
         r.successes = r.successes.saturating_add(1);
         Self::save(&env, &recipient, &r);
-        Ok(())
+        Ok(true)
     }
 
     /// A registered attester (e.g. a licensed payment company) vouches for a
@@ -333,6 +357,13 @@ impl FirewallContract {
             return Err(Error::NotAttester);
         }
         let mut r = Self::load(&env, &recipient);
+        // An attester can only change its own verification (a removed
+        // attester's verification no longer counts, so it can be replaced).
+        if let Some(other) = &r.verified_by {
+            if *other != attester && Self::is_attester(env.clone(), other.clone()) {
+                return Err(Error::VerifiedByOther);
+            }
+        }
         r.verified_by = if verified {
             Some(attester.clone())
         } else {
@@ -359,9 +390,12 @@ impl FirewallContract {
         typical: i128,
         balance: i128,
     ) -> Verdict {
+        // Every vault payment calls this, so ordinary traffic keeps the
+        // firewall's own storage alive (a no-op when it is already long).
+        Self::bump(&env);
         let r = Self::load(&env, &recipient);
         let flags = Self::active(&env, &r.blocks, env.ledger().timestamp()).len();
-        let new_to_network = r.successes == 0;
+        let new_to_network = r.successes < KNOWN_VOUCHES;
         let verified = match &r.verified_by {
             Some(a) => Self::is_attester(env.clone(), a.clone()),
             None => false,
@@ -466,6 +500,7 @@ impl FirewallContract {
             active_at,
         }
         .publish(env);
+        Self::bump(env);
     }
 
     fn active_role(env: &Env, key: Key) -> bool {
@@ -475,28 +510,43 @@ impl FirewallContract {
         }
     }
 
-    /// Blocks inside the window whose reporting vault is still registered.
+    /// Blocks inside the window, written by a vault that is registered now
+    /// and was already registered then: removing a vault voids its flags for
+    /// good, even if it is added again later.
     fn active(env: &Env, blocks: &Vec<Block>, now: u64) -> Vec<Block> {
         let mut out = Vec::new(env);
         // Usually every block comes from the same few vaults: remember answers.
-        let mut seen: Vec<(Address, bool)> = Vec::new(env);
+        // u64::MAX means "not an active vault".
+        let mut seen: Vec<(Address, u64)> = Vec::new(env);
         for b in blocks.iter() {
             if now.saturating_sub(b.at) >= WINDOW_SECS {
                 continue;
             }
-            let ok = match seen.iter().find(|(v, _)| *v == b.vault) {
-                Some((_, ok)) => ok,
+            let since = match seen.iter().find(|(v, _)| *v == b.vault) {
+                Some((_, t)) => t,
                 None => {
-                    let ok = Self::active_role(env, Key::Vault(b.vault.clone()));
-                    seen.push_back((b.vault.clone(), ok));
-                    ok
+                    let t = match env
+                        .storage()
+                        .persistent()
+                        .get::<_, u64>(&Key::Vault(b.vault.clone()))
+                    {
+                        Some(t) if now >= t => t,
+                        _ => u64::MAX,
+                    };
+                    seen.push_back((b.vault.clone(), t));
+                    t
                 }
             };
-            if ok {
+            if b.at >= since {
                 out.push_back(b);
             }
         }
         out
+    }
+
+    /// Keep the contract's own storage (admin, settings, radar) alive.
+    fn bump(env: &Env) {
+        env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL);
     }
 
     fn bump_radar(env: &Env, recipient: &Address) {
