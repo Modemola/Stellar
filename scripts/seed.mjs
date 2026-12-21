@@ -35,20 +35,29 @@ async function family(n) {
 const fams = [];
 for (let n = 1; n <= 3; n++) fams.push(await family(n));
 await new Promise((r) => setTimeout(r, 12_000));
+// While the pharmacy is still new to the network, each $60 payment waits the
+// short pause (testnet: 2 minutes); then anyone can release it.
+const held = [];
 for (const [i, f] of fams.entries()) {
   const r = await invoke(f.vm, "pay", { owner: f.me, to: pharmacy, amount: dollars(60) });
-  if (!r.result.sent) throw new Error("the pharmacy payment should be sent at once");
-  step(`family ${i + 1}: established, pays the pharmacy $60 (vouches)`, r.hash);
+  if (r.result.sent || r.result.verdict.level !== 1) throw new Error("a new recipient should get a short pause");
+  step(`family ${i + 1}: established, pays the pharmacy $60 (short pause: new to the network)`, r.hash);
+  held.push({ f, i, id: r.result.hold_id });
+}
+console.log(`    (waiting ${dep.params.vault.hold_short + 5}s for the pauses to end)`);
+await new Promise((r) => setTimeout(r, (dep.params.vault.hold_short + 5) * 1000));
+for (const { f, i, id } of held) {
+  step(`family ${i + 1}: pause over, payment released (vouches)`, (await invoke(f.vm, "release", { hold_id: id })).hash);
 }
 
 const fw = await client(firewall, fams[0].mum);
 const rec = await read(fw, "recipient", { recipient: pharmacy });
 const v = await read(fw, "check", { recipient: pharmacy, amount: dollars(30), typical: 0n, balance: 0n });
-console.log(`pharmacy: ${rec.successes} vouches, new to network: ${v.new_to_network}`);
+console.log(`pharmacy: ${rec.vouches.length} vouches, new to network: ${v.new_to_network}`);
 if (v.new_to_network) throw new Error("the pharmacy should now be known");
 writeFileSync("../deployments/testnet-seed.json", JSON.stringify({
   ranAt: new Date().toISOString(),
   purpose: "Three established families with distinct guardians pay the demo pharmacy $60 each, so it is known to the network.",
-  pharmacy, vouches: rec.successes, steps,
+  pharmacy, vouches: rec.vouches.length, steps,
 }, null, 2) + "\n");
 console.log("\nSeed done.");
