@@ -62,3 +62,4 @@ a{color:inherit}
 .feed{min-height:124px;justify-content:flex-end}
 #pg .feed{margin-top:0}
 #pg .radar{margin-top:auto}
+.rnote{margin:10px 0 0;font-size:12.5px;line-height:1.4;color:var(--mute)}

@@ -2,7 +2,7 @@
 
 A payment pauses only when the network says the recipient is risky. The owner can undo, a guardian can block, and **every real block warns every wallet on Stellar**.
 
-> Work in progress for Stellar Hacks: Full Orbit. This README lists only what is built and can be checked now.
+> Built for Stellar Hacks: Full Orbit. Every claim below links to a transaction, a contract or a command you can run.
 
 ## Try it
 
@@ -17,7 +17,7 @@ cd apps/family && npm ci && npm run dev     # then open http://localhost:5200
 1. Ada's vault is opened and funded on testnet (~15 s, each step linked to the explorer).
 2. **Ada pays her pharmacy $30.** The network says *clear*, and it's sent at once.
 3. **The phone rings.** "Your bank" tells her to move $900 to a "safe account". She sends it. The network says *danger* (the account is new to the network and the amount is unusual), so the payment **pauses**.
-4. **Tolu's phone** reads the pause from the chain. She taps **Block**: the money goes back to Ada, and the scam account is **flagged for every wallet**. The count shown is the real number of families who blocked it, across everyone who has tried the app (shown as "32+" once it reaches the cap below).
+4. **Tolu's phone** reads the pause from the chain. She taps **Block**: the money goes back to Ada, and the scam account is **flagged for every wallet**. The count shown is the real number of families who blocked it on the shared firewall (shown as "32+" once it reaches the cap below). Most of those families come from our own automated test runs (the end-to-end and soak tests play the story with fresh accounts each time); judges' and visitors' blocks add to the same count. The radar also lists accounts blocked outside the story, such as the one each `npm run smoke` run flags; the app marks those as unnamed and says so.
 5. **"What another wallet sees"** plays a different wallet that never saw Ada. One tap checks the scam account, the pharmacy, or a brand-new random account against the shared firewall, live. It shows the ~10 lines of code any wallet needs.
 
 A three-step strip at the top ("The network checks", "Risky payments pause", "One block warns every wallet") lights up as the story reaches each step.
