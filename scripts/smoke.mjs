@@ -18,6 +18,7 @@ const step = (what, hash, extra = "") => {
 };
 
 // People. Classic accounts need a trustline to hold the test dollar.
+let r;
 const [mum, tolu, shop, scammer, partner, sock, accomplice] = await Promise.all(
   Array.from({ length: 7 }, () => fundedKey()),
 );
@@ -37,7 +38,17 @@ step("Mum invites Tolu as guardian",
   (await invoke(vm, "propose", { owner: me, change: { tag: "Guardian", values: [tolu.publicKey()] } })).hash);
 step("Tolu accepts", (await invoke(vt, "accept_guardian", { guardian: tolu.publicKey(), owner: me })).hash);
 
-let r = await invoke(vm, "pay", { owner: me, to: shop.publicKey(), amount: dollars(30) });
+// Phishing defences, on chain. "Send it now to this new account" waits, and
+// a guardian of a few seconds can't wave it through.
+r = await invoke(vm, "pay", { owner: me, to: accomplice.publicKey(), amount: dollars(300) });
+if (r.result.sent || r.result.verdict.level !== 1 || !r.result.verdict.new_to_network) throw new Error("a real amount to a new account should get a short pause");
+step("Mum sends $300 to an account nobody established has paid: PAUSED", r.hash, `level 1 (caution), new to network, hold #${r.result.hold_id}`);
+const early = await vt.approve({ guardian: tolu.publicKey(), hold_id: r.result.hold_id });
+if (!/Error\(Contract, #16\)/.test(String(early.simulation?.error ?? ""))) throw new Error("a brand-new guardian must not approve early");
+console.log("OK  Tolu, guardian for seconds, tries to let it through early: refused by the vault (GuardianTooNew)");
+step("Mum undoes it: the $300 is back", (await invoke(vm, "cancel", { owner: me, hold_id: r.result.hold_id })).hash);
+
+r = await invoke(vm, "pay", { owner: me, to: shop.publicKey(), amount: dollars(30) });
 if (!r.result.sent) throw new Error("ordinary payment should be instant");
 step("Mum pays the pharmacy $30: sent at once", r.hash, `verdict level ${r.result.verdict.level}`);
 

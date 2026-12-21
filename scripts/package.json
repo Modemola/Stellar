@@ -6,7 +6,10 @@
   "scripts": {
     "deploy": "node deploy.mjs",
     "smoke": "node smoke.mjs",
-    "verify": "node verify.mjs"
+    "verify": "node verify.mjs",
+    "seed": "node seed.mjs"
   },
-  "dependencies": { "@stellar/stellar-sdk": "17.4.0" }
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0"
+  }
 }

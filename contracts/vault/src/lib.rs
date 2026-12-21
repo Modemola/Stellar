@@ -20,10 +20,24 @@
 //! * the token balance of the vault always equals what owners have plus what
 //!   is held;
 //! * a large withdrawal (over half the balance) is held like a risky payment,
-//!   so "move it to a safe account" scams don't bypass the pause;
+//!   so "move it to a safe account" scams don't bypass the pause. "Large" is
+//!   judged on everything sent out in the last 24 hours, so splitting it into
+//!   halves doesn't help;
+//! * a family's block warns the network at most `max_reports` times per
+//!   `signal_window`, and each counted block keeps `min_stake` locked in the
+//!   vault for that window: smearing honest recipients ties up one real stake
+//!   per family, and one family can't smear an unlimited number;
+//! * a family vouches for at most `max_vouches` new recipients per window;
 //! * while there is a guardian, weakening changes (new guardian, removing the
-//!   guardian, adding a trusted payee) wait out a delay, and the guardian sees
-//!   them. The guardian can approve them early but can't veto them forever;
+//!   guardian) wait out a delay, and the guardian sees them. A trusted payee
+//!   always waits the delay, guardian or not. The guardian can approve them
+//!   early but can't veto them forever;
+//! * a guardian can't approve anything early until they have held the role
+//!   for the same delay, so a scammer posing as a helper can't use the role
+//!   to wave money out (they can still block, which only returns money);
+//! * the guardian can object once to a pending change, which then waits one
+//!   more delay: time to talk the owner out of a scam, never a veto;
+//! * a trusted payee skips the short pause, never a danger pause entirely;
 //! * the rules are fixed at deployment: the vault has no admin and can't be
 //!   upgraded.
 #![no_std]
@@ -39,6 +53,8 @@ mod test;
 const DAY_LEDGERS: u32 = 17_280;
 const TTL: u32 = 60 * DAY_LEDGERS;
 const TTL_THRESHOLD: u32 = TTL - DAY_LEDGERS;
+/// Large withdrawals and payments are judged on what left in this window.
+const OUTFLOW_WINDOW: u64 = 24 * 3600;
 /// Trusted payees per owner.
 pub const MAX_TRUSTED: u32 = 20;
 /// Open holds per owner.
@@ -78,7 +94,14 @@ pub trait Firewall {
         guardian: BytesN<32>,
         amount: i128,
     ) -> u32;
-    fn record_success(env: Env, vault: Address, recipient: Address, family: BytesN<32>);
+    fn record_success(
+        env: Env,
+        vault: Address,
+        recipient: Address,
+        family: BytesN<32>,
+        guardian: BytesN<32>,
+        amount: i128,
+    ) -> bool;
 }
 
 // -------------------------------------------------------------------- types
@@ -101,6 +124,11 @@ pub enum Error {
     ChangePending = 12,
     GuardianIsRecipient = 13,
     BadGuardian = 14,
+    /// The family's stake is locked after a block that warned the network.
+    StakeLocked = 15,
+    /// A guardian can't rush anything through until they have been the
+    /// guardian for `settings_delay`.
+    GuardianTooNew = 16,
 }
 
 #[contracttype]
@@ -118,8 +146,15 @@ pub struct Config {
     /// ...and this many seconds since opening...
     pub min_age: u64,
     /// ...while keeping at least this much in the vault (not counting the
-    /// payment being blocked). Every sock-puppet family ties up real money.
+    /// payment being blocked). After a counted block it stays locked for
+    /// `signal_window`, so every sock-puppet family ties up real money.
     pub min_stake: i128,
+    /// Counted blocks (network warnings) per family per `signal_window`.
+    pub max_reports: u32,
+    /// New recipients a family can vouch for per `signal_window`.
+    pub max_vouches: u32,
+    /// Seconds for the two limits above and the stake lock (30 days for real).
+    pub signal_window: u64,
 }
 
 #[contracttype]
@@ -134,6 +169,19 @@ pub struct Account {
     pub opened_at: u64,
     pub trusted: Vec<Address>,
     pub holds: Vec<u64>,
+    /// When this family's recent counted blocks happened (inside the window).
+    pub reports: Vec<u64>,
+    /// When this family's recent vouches happened (inside the window).
+    pub vouches: Vec<u64>,
+    /// `min_stake` can't be spent before this time (0: not locked).
+    pub stake_until: u64,
+    /// Rolling 24h outflow: start of the window, the balance then, and what
+    /// has gone out (sent or held) since.
+    pub out_since: u64,
+    pub out_base: i128,
+    pub out_total: i128,
+    /// When the current guardian took the role.
+    pub guardian_since: u64,
 }
 
 #[contracttype]
@@ -175,6 +223,8 @@ pub struct PendingChange {
     pub ready_at: u64,
     /// The current guardian agreed early.
     pub approved: bool,
+    /// The current guardian asked for more time (once per change).
+    pub objected: bool,
 }
 
 /// What happened to a payment.
@@ -247,6 +297,16 @@ pub struct ChangeProposed {
     pub ready_at: u64,
 }
 
+/// A pending change was withdrawn by the owner or agreed early by the guardian.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChangeUpdated {
+    #[topic]
+    pub owner: Address,
+    pub cancelled: bool,
+    pub approved: bool,
+}
+
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChangeApplied {
@@ -289,6 +349,13 @@ impl VaultContract {
             opened_at: env.ledger().timestamp(),
             trusted: Vec::new(&env),
             holds: Vec::new(&env),
+            reports: Vec::new(&env),
+            vouches: Vec::new(&env),
+            stake_until: 0,
+            out_since: 0,
+            out_base: 0,
+            out_total: 0,
+            guardian_since: 0,
         };
         Self::save(&env, &owner, &acct);
         Ok(())
@@ -320,14 +387,34 @@ impl VaultContract {
         if to == owner || to == env.current_contract_address() {
             return Err(Error::BadRecipient);
         }
-        let verdict = Self::firewall(&env).check(&to, &amount, &acct.typical, &acct.balance);
+        Self::check_stake(&env, &acct, amount)?;
+        let mut verdict = Self::firewall(&env).check(&to, &amount, &acct.typical, &acct.balance);
+        // Splitting a large payment into halves must not make it look small:
+        // judge it on everything sent out in the last 24 hours too.
+        if Self::outflow_is_large(&env, &mut acct, amount) && !verdict.unusual {
+            verdict.unusual = true;
+            let by_amount = if verdict.new_to_network {
+                Level::Danger
+            } else {
+                Level::Caution
+            };
+            if by_amount > verdict.level {
+                verdict.level = by_amount;
+            }
+            if verdict.verified && verdict.level == Level::Danger {
+                verdict.level = Level::Caution;
+            }
+        }
+        acct.out_total += amount;
         // Trusted payees skip the pause, unless the network has flagged them.
         let trusted = acct.trusted.contains(&to) && verdict.flags == 0;
         let cfg = Self::config(&env);
+        // A trusted payee skips the short pause, but a danger verdict (e.g.
+        // most of the balance at once) still waits the short pause.
         let wait = match (trusted, verdict.level) {
-            (true, _) | (_, Level::Clear) => 0,
-            (_, Level::Caution) => cfg.hold_short,
-            (_, Level::Danger) => cfg.hold_long,
+            (_, Level::Clear) | (true, Level::Caution) => 0,
+            (true, Level::Danger) | (false, Level::Caution) => cfg.hold_short,
+            (false, Level::Danger) => cfg.hold_long,
         };
         acct.balance -= amount;
         if wait == 0 {
@@ -368,7 +455,9 @@ impl VaultContract {
         if amount > acct.balance {
             return Err(Error::InsufficientFunds);
         }
-        let large = amount.saturating_mul(2) > acct.balance;
+        Self::check_stake(&env, &acct, amount)?;
+        let large = Self::outflow_is_large(&env, &mut acct, amount);
+        acct.out_total += amount;
         let verdict = Verdict {
             level: if large { Level::Danger } else { Level::Clear },
             flags: 0,
@@ -443,7 +532,13 @@ impl VaultContract {
         // `acct` was read before the refund, so its balance excludes this payment.
         Self::refund(&env, &hold);
         let mut flags = 0;
-        if hold.kind == HoldKind::Payment && Self::established(&env, &acct) {
+        let now = env.ledger().timestamp();
+        let cfg = Self::config(&env);
+        let reports = Self::recent(&env, &acct.reports, now, cfg.signal_window);
+        if hold.kind == HoldKind::Payment
+            && Self::established(&env, &acct)
+            && reports.len() < cfg.max_reports
+        {
             // A firewall refusal (e.g. amount under its minimum) must never
             // stop the money going back to the owner.
             if let Ok(Ok(n)) = Self::firewall(&env).try_record_block(
@@ -454,6 +549,13 @@ impl VaultContract {
                 &hold.amount,
             ) {
                 flags = n;
+                // The warning counted: it uses one of this family's reports
+                // and keeps its stake in the vault for the whole window.
+                let mut a = Self::load(&env, &hold.owner)?;
+                a.reports = reports;
+                a.reports.push_back(now);
+                a.stake_until = now + cfg.signal_window;
+                Self::save(&env, &hold.owner, &a);
             }
         }
         Stopped {
@@ -478,6 +580,7 @@ impl VaultContract {
         if hold.to == guardian {
             return Err(Error::GuardianIsRecipient);
         }
+        Self::settled_in(&env, &acct)?;
         Self::finish(&env, &hold);
         Ok(())
     }
@@ -513,7 +616,9 @@ impl VaultContract {
             }
             _ => {}
         }
-        let delay = if acct.guardian.is_some() {
+        // A trusted payee skips the pause, so it always waits, guardian or
+        // not: "add me as trusted, then pay me" can't skip the pause.
+        let delay = if acct.guardian.is_some() || matches!(change, Change::Trust(_)) {
             Self::config(&env).settings_delay
         } else {
             0
@@ -522,6 +627,7 @@ impl VaultContract {
             change: change.clone(),
             ready_at: env.ledger().timestamp() + delay,
             approved: false,
+            objected: false,
         };
         let key = Key::Pending(owner.clone());
         env.storage().persistent().set(&key, &pending);
@@ -542,16 +648,51 @@ impl VaultContract {
     /// The owner withdraws a pending change.
     pub fn cancel_change(env: Env, owner: Address) -> Result<(), Error> {
         owner.require_auth();
-        let key = Key::Pending(owner);
+        let key = Key::Pending(owner.clone());
         if !env.storage().persistent().has(&key) {
             return Err(Error::NoChange);
         }
         env.storage().persistent().remove(&key);
+        ChangeUpdated {
+            owner,
+            cancelled: true,
+            approved: false,
+        }
+        .publish(&env);
         Ok(())
     }
 
     /// The current guardian agrees to a pending change early.
     pub fn approve_change(env: Env, guardian: Address, owner: Address) -> Result<(), Error> {
+        guardian.require_auth();
+        let acct = Self::load(&env, &owner)?;
+        if acct.guardian != Some(guardian) {
+            return Err(Error::NotGuardian);
+        }
+        Self::settled_in(&env, &acct)?;
+        let key = Key::Pending(owner.clone());
+        let mut p: PendingChange = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(Error::NoChange)?;
+        p.approved = true;
+        env.storage().persistent().set(&key, &p);
+        ChangeUpdated {
+            owner: owner.clone(),
+            cancelled: false,
+            approved: true,
+        }
+        .publish(&env);
+        let _ = Self::try_apply(&env, &owner, None);
+        Ok(())
+    }
+
+    /// The current guardian asks for more time on a pending change (for
+    /// example their own removal right after a suspicious call): it waits one
+    /// more `settings_delay`. Only once per change, so a guardian can delay
+    /// but never veto, and it cancels any early approval.
+    pub fn object_change(env: Env, guardian: Address, owner: Address) -> Result<(), Error> {
         guardian.require_auth();
         let acct = Self::load(&env, &owner)?;
         if acct.guardian != Some(guardian) {
@@ -563,9 +704,19 @@ impl VaultContract {
             .persistent()
             .get(&key)
             .ok_or(Error::NoChange)?;
-        p.approved = true;
+        if p.objected {
+            return Err(Error::NoChange);
+        }
+        p.objected = true;
+        p.approved = false;
+        p.ready_at = p.ready_at.saturating_add(Self::config(&env).settings_delay);
         env.storage().persistent().set(&key, &p);
-        let _ = Self::try_apply(&env, &owner, None);
+        ChangeProposed {
+            owner,
+            change: p.change,
+            ready_at: p.ready_at,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -659,6 +810,51 @@ impl VaultContract {
             && acct.balance >= cfg.min_stake
     }
 
+    /// Timestamps still inside the window.
+    fn recent(env: &Env, times: &Vec<u64>, now: u64, window: u64) -> Vec<u64> {
+        let mut out = Vec::new(env);
+        for t in times.iter() {
+            if now.saturating_sub(t) < window {
+                out.push_back(t);
+            }
+        }
+        out
+    }
+
+    /// A guardian who took the role less than `settings_delay` ago can block
+    /// but can't rush money or changes through: a scammer who talks an owner
+    /// into making them guardian can't then wave their own payment past the
+    /// pause.
+    fn settled_in(env: &Env, acct: &Account) -> Result<(), Error> {
+        let since = acct.guardian_since;
+        if env.ledger().timestamp() < since.saturating_add(Self::config(env).settings_delay) {
+            return Err(Error::GuardianTooNew);
+        }
+        Ok(())
+    }
+
+    /// While the stake is locked, `min_stake` can't leave the vault.
+    fn check_stake(env: &Env, acct: &Account, amount: i128) -> Result<(), Error> {
+        if env.ledger().timestamp() < acct.stake_until
+            && acct.balance - amount < Self::config(env).min_stake
+        {
+            return Err(Error::StakeLocked);
+        }
+        Ok(())
+    }
+
+    /// Would sending `amount` now take over half of what the owner had at the
+    /// start of the current 24h window? Starts a new window when it is over.
+    fn outflow_is_large(env: &Env, acct: &mut Account, amount: i128) -> bool {
+        let now = env.ledger().timestamp();
+        if acct.out_since == 0 || now.saturating_sub(acct.out_since) >= OUTFLOW_WINDOW {
+            acct.out_since = now;
+            acct.out_base = acct.balance;
+            acct.out_total = 0;
+        }
+        acct.out_total.saturating_add(amount).saturating_mul(2) > acct.out_base.max(acct.balance)
+    }
+
     /// What the shared firewall stores instead of an address.
     fn hash(env: &Env, who: &Address) -> BytesN<32> {
         env.crypto().sha256(&who.clone().to_xdr(env)).into()
@@ -737,6 +933,10 @@ impl VaultContract {
     fn refund(env: &Env, hold: &Hold) {
         let mut acct = Self::close_hold(env, hold);
         acct.balance += hold.amount;
+        // Money that came back didn't leave: take it off this window's outflow.
+        if hold.created_at >= acct.out_since {
+            acct.out_total = (acct.out_total - hold.amount).max(0);
+        }
         Self::save(env, &hold.owner, &acct);
     }
 
@@ -772,13 +972,32 @@ impl VaultContract {
         Self::save(env, owner, &acct);
         Self::token(env).transfer(&env.current_contract_address(), to, &amount);
         // Only established families build a recipient's good standing, so
-        // fresh sock-puppet accounts can't launder a scammer's reputation.
+        // fresh sock-puppet accounts can't launder a scammer's reputation,
+        // and each family vouches for a limited number of new recipients.
         if established {
-            let _ = Self::firewall(env).try_record_success(
-                &env.current_contract_address(),
-                to,
-                &Self::hash(env, owner),
-            );
+            let cfg = Self::config(env);
+            let now = env.ledger().timestamp();
+            let vouches = Self::recent(env, &acct.vouches, now, cfg.signal_window);
+            if vouches.len() < cfg.max_vouches {
+                // Families without a guardian all share one "no guardian"
+                // id, so together they count as a single vouch.
+                let guardian = match &acct.guardian {
+                    Some(g) => Self::hash(env, g),
+                    None => BytesN::from_array(env, &[0; 32]),
+                };
+                if let Ok(Ok(true)) = Self::firewall(env).try_record_success(
+                    &env.current_contract_address(),
+                    to,
+                    &Self::hash(env, owner),
+                    &guardian,
+                    &amount,
+                ) {
+                    let mut a = Self::load(env, owner).unwrap();
+                    a.vouches = vouches;
+                    a.vouches.push_back(now);
+                    Self::save(env, owner, &a);
+                }
+            }
         }
         Paid {
             owner: owner.clone(),
@@ -797,7 +1016,7 @@ impl VaultContract {
             .get(&key)
             .ok_or(Error::NoChange)?;
         let mut acct = Self::load(env, owner)?;
-        let ready = acct.guardian.is_none() || p.approved || env.ledger().timestamp() >= p.ready_at;
+        let ready = p.approved || env.ledger().timestamp() >= p.ready_at;
         if !ready {
             return Err(Error::NotYet);
         }
@@ -812,6 +1031,7 @@ impl VaultContract {
                 }
                 Self::link(env, g, owner);
                 acct.guardian = Some(g.clone());
+                acct.guardian_since = env.ledger().timestamp();
             }
             Change::Guardian(None) => {
                 if let Some(old) = acct.guardian.clone() {

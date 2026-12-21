@@ -1,0 +1,33 @@
+// Turn anything a Stellar call can throw into one sentence a visitor
+// understands. Pure (no DOM), so it is unit-tested in errors.test.js.
+import { ContractError } from "./chain.js";
+
+const REFUSED = {
+  InsufficientFunds: "Ada's vault doesn't have enough for that right now.",
+  TooManyHolds: "Ada already has 20 payments paused. Undo one or wait for it to finish first.",
+  NoHold: "That payment was already settled.",
+  NotYet: "That pause hasn't ended yet.",
+  BadAmount: "That amount can't be sent.",
+  NoAccount: "Ada's vault isn't set up yet. Start over to make a new one.",
+  NotGuardian: "Only Ada's guardian can do that.",
+  AmountTooSmall: "That payment is too small to count as a report.",
+  StakeLocked: "Tolu's block warned the network, so $100 stays in Ada's vault for 30 days to back that warning. Try a smaller amount.",
+  GuardianTooNew: "Tolu became Ada's guardian moments ago. A new guardian can block straight away but can't let payments through early yet, so a scammer who talks someone into making them guardian gains nothing.",
+  TooSoon: "The test faucet was used a moment ago. Try again in a minute.",
+};
+export const OFFLINE = "Can't reach Stellar testnet right now. Check your connection and try again.";
+
+export function describe(e) {
+  if (e instanceof ContractError) return REFUSED[e.kind] || `The contract refused this (${e.kind || e.message}).`;
+  let m = typeof e === "string" ? e : e?.message;
+  if (typeof m !== "string" || !m.trim()) {
+    // A plain object or an empty error: never show "[object Object]".
+    try { m = e && typeof e === "object" ? JSON.stringify(e) : String(e ?? ""); } catch { m = ""; }
+    if (!m || m === "{}" || m === "null") return "Something went wrong on testnet. Please try again.";
+  }
+  if (/Failed to fetch|NetworkError|network|ERR_INTERNET|ECONNRESET|timed? ?out/i.test(m)) return OFFLINE;
+  if (/friendbot/i.test(m)) return m;
+  // A slow ledger isn't a failure: the payment may still land.
+  if (/hasn't confirmed/.test(m)) return m;
+  return "Something went wrong on testnet: " + m.slice(0, 160);
+}

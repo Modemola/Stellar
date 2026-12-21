@@ -1,7 +1,9 @@
 target/
 node_modules/
 dist/
-.env
+.env*
+*.pem
+*.key
 .stellar/
 test_snapshots/
 apps/*/dist/

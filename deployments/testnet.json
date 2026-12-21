@@ -1,53 +1,53 @@
 {
   "network": "testnet",
   "rpc": "https://soroban-testnet.stellar.org",
-  "deployedAt": "2026-12-20T19:14:34.190Z",
+  "deployedAt": "2026-12-21T11:12:43.860Z",
   "txs": {
-    "token_sac": "73f0b801b58b96b023d56e0d19acb9b01db98d6f6515201e826d20828aa558ad",
-    "firewall_upload": "520acd1de1ca188076ea3de9ea6207456177731e20bd23027f0237c596d26108",
-    "firewall_deploy": "34fbf697ebd609e96cbce9a66bcef439c9ef12ae02e66bea1fcac823e5a3dbe3",
-    "vault_upload": "d2b1591f12ff70373fbb80018232f371330698351cc80e2ae6b62e41775ec604",
-    "vault_deploy": "3444c434f32f292d8d0580596c048c8bc42d6add91228d336fc6b4cc51477cc9",
-    "faucet_upload": "90fced039198190e93955942a827629d996695c1a6754e6f2591c5fbe9e02d25",
-    "faucet_deploy": "a352d7792ccbe482d34fc31ff4fc5eb2925e54aeee50564b7c749994ec430609",
-    "firewall_set_vault": "ec9df651ffb28742d6995dec82636e9af12add0507555c24e39d18a2bebeb704",
-    "token_set_admin": "5cb36df6f08959ca26b58ac296b0eeb59a97993f64a36490e4aead9c60b0a78f",
-    "payee_pharmacy": "b4ff3ad199b58ff0a5d0f8e1aa722d439f78fafb3ef3af3a226da15454a4eaf0",
-    "payee_scam": "cc5ef50a183645ab9eb5b1fb186021f5398e378cf0716e608008adcb3e97dbfe",
-    "council_multisig": "3e85ae0546a38bceaf8ed35a3e1396694828f10d9290a475ef83322cce16b062",
-    "firewall_propose_admin": "047f081d417566b96938545f0e47168d18fd24e4f322a87f0df0f3e344e8e243",
-    "firewall_accept_admin": "a8ecaed1e79370d2d141865e9a0b3b89c89b7f9602dfedf2a79a7fd842f38a4e",
-    "issuer_locked": "ffb325cbe97d6d8b14b69060fdbea2a12bcfd1dc4d574ac967a264dcab59055b"
+    "token_sac": "6fa63a51bc23606dc4f2c3d8b7bc39e3ade1685f22a125dfec13e310ca41e3dc",
+    "firewall_upload": "5ee9fe6cfb7d186ff86ea40e43e0b4242104fcb5470b41f9ea79cab743bbdefb",
+    "firewall_deploy": "fa0473b45eefcab757b791482cf788820a0cd142c73096c79de3a7138518edec",
+    "vault_upload": "6951cb8e81273a8e38b3385eccb8570870e0409b00d36d631c77eb464495c8f9",
+    "vault_deploy": "326e09496fdfca9c183781bb9c84d5ba98106982508cb7cb8760f85dad8a5e31",
+    "faucet_upload": "431573f26c2df8bcdb5f14850e65593aa0bb5d88c87460a1d6dbe7809f2dd5e9",
+    "faucet_deploy": "87148c680ee35dc9ca5d202bf55a5b30e74dbe50173dab4f55f75317365014a0",
+    "firewall_set_vault": "2f3c43b091653f70b7cfd1c6a8a8f83401a34bf45017bbfcedf4f8982e2386a4",
+    "token_set_admin": "6f13659c7e57f3c0471630f3090da48a1a3095f9d502c68ca5da4c03415ac50b",
+    "payee_pharmacy": "bd617079ae85b1179a0ba9eb2377bcca8736add42ce07e4484836e0631f18ed6",
+    "payee_scam": "b75e05bb0706cd2658cdca217a66f411b89c9be42f5ff5cc8d2dc96cbd70e113",
+    "council_multisig": "51c4972ed7d648399bddb992d4676bba38fc39cdea6338927ef6be21725707c1",
+    "firewall_propose_admin": "378403ebe8073867d8d235e36b7260689fcd7c5e3622695ea15c7f7bd687a296",
+    "firewall_accept_admin": "4f1accb35585da3c01c9574b2f36e30cfb5b6be0f08b20e388efc1e6ff8ddb6c",
+    "issuer_locked": "639c499492d5504e66526970e21c4a7349601da7f54c934ed5af38f3bacf634c"
   },
   "contracts": {
-    "firewall": "CBYDLGXX66ZDXRQ5PUPNZFLGBBUR4NSTSGLKNKPCT2N64PRETXLIA5AS",
-    "vault": "CDYPTX3D7RLBVUNHUPIQGXAUZWLE2G75ID4AXP4KMBIIGLBH5J5TS754",
-    "faucet": "CAW4G3RYLJLWHAEXQHY7MJTNPFEON4ZRGOWI5CSJEU4J7UJUFT7ZHZON",
-    "token": "CCK7M2USG4JBIMGCBIVHVGXXDH6T6O7CCKC3XHQWI4BAGEQEI65RUXCV"
+    "firewall": "CAIOKK7Q7XDGW7J3LI7HJWQZ764LKBVJP3IW6XGUCEBPZQIEHHHGMNEX",
+    "vault": "CAENYACXRYONL5LFFCC6R3MKPWCEX26Z7H6XGN3GVMJKAMOIVZAYWMFU",
+    "faucet": "CBY2PVY3A273NIWCXXLFMJMA3E5L6CPSPAUCEBAJ6EADMYIIFEJPOFOZ",
+    "token": "CBRQY6TGYFVFFIOJGZIXMS2D335WQ23A3VZNXSLEOMHFV2TLFG633ES4"
   },
   "wasmHashes": {
-    "firewall": "43a2efa70f082c11363df18e3b8dc90c61267dd7488b7fe807ca253c67c0685d",
-    "vault": "e8cc93a2c4bf9a8bfc21a0e6bfb81d5836b0ec7dc2615b69894c54e22d988863",
-    "faucet": "a0e214aa3af971d0c6e51cba553149e48444e5f92e41a5b7c56a95b8332d1c95"
+    "firewall": "e9d561ccaa42bdedab3694969069194809ada5a59cf2e01b1666b0bafb122057",
+    "vault": "59254621d09d1dcd351fe93c6d68e3190a36a9f31f170b4f7d55633a599a95a3",
+    "faucet": "042ff977bc181d4d98d720e7edd494371b8eddab1df75fcb224d0f962716922a"
   },
   "token": {
     "code": "USDP",
-    "issuer": "GAIEODZBDJYBDGU42VJ5GROKTL3L46PDISJ73F6K2XWQP2URDPE5G4AJ",
+    "issuer": "GCV5N6QTNGMOWCB2PXGLYS7RLKUCPOBNLRHXWR2LFVURWF2JL2YNTG22",
     "decimals": 7
   },
   "admin": {
-    "firewall": "GDRSNND5IXJ5QA2U3BPHWQVN2HMVYSUZP63P5KSGUSVJELDZFRF5MPGN",
+    "firewall": "GATDL3VSUB4QJIWRV4PJRTYLIIPYAEPKYJNAZDZQEO5F37XW4AX2BFK5",
     "firewallKind": "2-of-3 multisig account",
     "vault": "none",
     "issuer": "locked (master weight 0)"
   },
   "payees": {
     "pharmacy": {
-      "address": "GAF2RL5BCGWICGQ4Z4IRDKCL3HRCCV6GSRCEBAOCU2CM2K45GGMXWNVU",
+      "address": "GCYFMGO5AKSQOINP42Y3VURN6X3N764AUE3OQLGQSKIEYUKCUAVUF3QI",
       "label": "Lagos Pharmacy"
     },
     "scam": {
-      "address": "GC7LSI2TYDNXG5HDJ4ODLQWWZMFPRV3YKJ4AHZ4DYJ425K7KXFHCJCQI",
+      "address": "GDIA7RDPVJ2X27UQJ3OZE4MYSRYI7JV3T6YCJCA3AW77UTU3XT35IHWO",
       "label": "Bank Security Team"
     }
   },
@@ -55,14 +55,19 @@
     "vault": {
       "hold_short": 120,
       "hold_long": 600,
-      "settings_delay": 600,
+      "settings_delay": 60,
       "min_payments": 1,
       "min_age": 10,
-      "min_stake": 1000000000
+      "min_stake": 1000000000,
+      "max_reports": 3,
+      "max_vouches": 10,
+      "signal_window": 2592000
     },
     "firewallMinFlagUsd": 50,
     "firewallRoleDelaySecs": 60,
     "faucetUsdPerClaim": 2000,
-    "note": "Every rule is on; testnet clocks and amounts are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay, a family's block counts after 2 payments + 7 days with $200 kept in the vault, 7-day delay for new vaults/attesters. Vault rules are fixed at deploy (no admin, no upgrade)."
+    "faucetUsdPerDay": 2000000,
+    "knownAfterFamilies": 3,
+    "note": "Every rule is on; testnet clocks and amounts are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay (and a new guardian's settling-in time), a family's block counts after 2 payments + 7 days with $200 kept in the vault, 7-day delay for new vaults/attesters. Anti-smear limits are the real values: 3 counted blocks and 10 new vouches per family per 30 days, stake locked 30 days after a counted block; a recipient is 'known' after 3 established families with distinct guardians each paid it at least $50. Vault rules are fixed at deploy (no admin, no upgrade)."
   }
 }

@@ -22,18 +22,24 @@ const tb = { TransactionBuilder, BASE_FEE };
 // the whole story in minutes. Realistic values (as in the contract tests):
 // 1h / 24h holds, 24h settings delay, a family's block counts only after
 // 2 payments + 7 days with $200 kept in the vault, and a new vault or
-// attester waits 7 days.
+// attester waits 7 days. The anti-smear limits are real-world values even
+// on testnet: a family warns the network at most 3 times and vouches for at
+// most 10 new recipients per 30 days, and its stake stays locked for 30 days
+// after a counted block.
 const VAULT_CONFIG = {
   hold_short: 120n,
   hold_long: 600n,
-  settings_delay: 600n,
+  settings_delay: 60n,
   min_payments: 1,
   min_age: 10n,
   min_stake: dollars(100),
+  max_reports: 3,
+  max_vouches: 10,
+  signal_window: 30n * 24n * 3600n,
 };
 const ROLE_DELAY = 60n;
-const MIN_FLAG = dollars(50); // smallest blocked payment that can flag
-const FAUCET = { amount: dollars(2000), cooldown: 3600n, cap: dollars(100_000_000) };
+const MIN_FLAG = dollars(50); // smallest payment that counts as a signal (a flag or a vouch)
+const FAUCET = { amount: dollars(2000), cooldown: 3600n, cap: dollars(2_000_000) }; // cap is per day
 
 const out = { network: "testnet", rpc: RPC_URL, deployedAt: new Date().toISOString(), txs: {} };
 const log = (k, hash) => {
@@ -43,8 +49,9 @@ const log = (k, hash) => {
 
 const admin = await fundedKey();
 console.log("deployer", admin.publicKey());
-mkdirSync("../.stellar", { recursive: true });
-writeFileSync("../.stellar/deployer.json", JSON.stringify({ secret: admin.secret() }));
+// Secret files are readable by this user only.
+mkdirSync("../.stellar", { recursive: true, mode: 0o700 });
+writeFileSync("../.stellar/deployer.json", JSON.stringify({ secret: admin.secret() }), { mode: 0o600 });
 
 // 1. The test dollar: a classic asset issued by the deployer, with its
 // Stellar Asset Contract.
@@ -81,10 +88,13 @@ const configVal = xdr.ScVal.scvMap([
   // Map keys must be sorted.
   new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("hold_long"), val: u64(VAULT_CONFIG.hold_long) }),
   new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("hold_short"), val: u64(VAULT_CONFIG.hold_short) }),
+  new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("max_reports"), val: nativeToScVal(VAULT_CONFIG.max_reports, { type: "u32" }) }),
+  new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("max_vouches"), val: nativeToScVal(VAULT_CONFIG.max_vouches, { type: "u32" }) }),
   new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("min_age"), val: u64(VAULT_CONFIG.min_age) }),
   new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("min_payments"), val: nativeToScVal(VAULT_CONFIG.min_payments, { type: "u32" }) }),
   new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("min_stake"), val: i128(VAULT_CONFIG.min_stake) }),
   new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("settings_delay"), val: u64(VAULT_CONFIG.settings_delay) }),
+  new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("signal_window"), val: u64(VAULT_CONFIG.signal_window) }),
 ]);
 const vault = await deploy("vault", [addr(firewall.id), addr(tokenId), configVal]);
 const faucet = await deploy("faucet", [addr(tokenId), addr(vault.id), i128(FAUCET.amount), u64(FAUCET.cooldown), i128(FAUCET.cap)]);
@@ -115,7 +125,9 @@ for (const [name, label] of [["pharmacy", "Lagos Pharmacy"], ["scam", "Bank Secu
 
 // 5. Hand the firewall to a 2-of-3 partner council (a native Stellar
 // multisig account: anyone can see its signers and thresholds on the
-// explorer). Its keys go to ../.stellar/council.json, never to git.
+// explorer). Each member's key goes to its own file in ../.stellar/, never
+// to git, so the three can be handed to three different people; on testnet
+// one operator still holds all three.
 const council = await fundedKey();
 const members = [Keypair.random(), Keypair.random(), Keypair.random()];
 const ms = await submitOps(council, [
@@ -123,7 +135,7 @@ const ms = await submitOps(council, [
   Operation.setOptions({ masterWeight: 0, lowThreshold: 2, medThreshold: 2, highThreshold: 2 }),
 ], tb, { classic: true });
 log("council_multisig", ms.hash);
-writeFileSync("../.stellar/council.json", JSON.stringify({ account: council.publicKey(), members: members.map((m) => m.secret()) }));
+members.forEach((m, i) => writeFileSync(`../.stellar/council-${i + 1}.json`, JSON.stringify({ account: council.publicKey(), secret: m.secret() }), { mode: 0o600 }));
 log("firewall_propose_admin", (await invoke(fw, "propose_admin", { new_admin: council.publicKey() })).hash);
 // Two of the three members sign the acceptance.
 const fwCouncil = await contract.Client.from({
@@ -152,7 +164,9 @@ Object.assign(out, {
     firewallMinFlagUsd: 50,
     firewallRoleDelaySecs: Number(ROLE_DELAY),
     faucetUsdPerClaim: 2000,
-    note: "Every rule is on; testnet clocks and amounts are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay, a family's block counts after 2 payments + 7 days with $200 kept in the vault, 7-day delay for new vaults/attesters. Vault rules are fixed at deploy (no admin, no upgrade).",
+    faucetUsdPerDay: 2_000_000,
+    knownAfterFamilies: 3,
+    note: "Every rule is on; testnet clocks and amounts are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay (and a new guardian's settling-in time), a family's block counts after 2 payments + 7 days with $200 kept in the vault, 7-day delay for new vaults/attesters. Anti-smear limits are the real values: 3 counted blocks and 10 new vouches per family per 30 days, stake locked 30 days after a counted block; a recipient is 'known' after 3 established families with distinct guardians each paid it at least $50. Vault rules are fixed at deploy (no admin, no upgrade).",
   },
 });
 mkdirSync("../deployments", { recursive: true });

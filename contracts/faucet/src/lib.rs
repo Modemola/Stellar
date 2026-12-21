@@ -3,7 +3,8 @@
 //! Hands out a fixed amount of a testnet token so anyone (a judge, a tester)
 //! can try Pause with no setup. The faucet contract is the token's admin, so
 //! no issuer key is needed after deployment. Each address can claim once
-//! per cooldown, and the total ever minted is capped.
+//! per cooldown, and the total minted per day is capped: draining it with
+//! fresh addresses can only stop it until the next day, never for good.
 //!
 //! `fund_vault` puts the test dollars straight into an owner's Pause vault
 //! in one transaction, so a new user needs no trustline and no extra steps.
@@ -20,6 +21,7 @@ use soroban_sdk::{
 mod test;
 
 const DAY_LEDGERS: u32 = 17_280;
+const DAY_SECS: u64 = 86_400;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -43,6 +45,8 @@ enum Key {
     Cooldown,
     Cap,
     Minted,
+    DayStart,
+    MintedToday,
     Last(Address),
 }
 
@@ -57,7 +61,7 @@ impl FaucetContract {
         vault: Address,
         amount: i128,
         cooldown: u64,
-        cap: i128,
+        cap: i128, // the most minted per day (a day starts at its first claim)
     ) {
         let s = env.storage().instance();
         s.set(&Key::Token, &token);
@@ -99,6 +103,17 @@ impl FaucetContract {
         Ok(amount)
     }
 
+    /// Minted in the current day.
+    pub fn minted_today(env: Env) -> i128 {
+        let s = env.storage().instance();
+        let start: u64 = s.get(&Key::DayStart).unwrap_or(0);
+        if env.ledger().timestamp().saturating_sub(start) >= DAY_SECS {
+            return 0;
+        }
+        s.get(&Key::MintedToday).unwrap_or(0)
+    }
+
+    /// Minted in total.
     pub fn minted(env: Env) -> i128 {
         env.storage().instance().get(&Key::Minted).unwrap()
     }
@@ -107,7 +122,7 @@ impl FaucetContract {
         env.storage().instance().get(&Key::Token).unwrap()
     }
 
-    /// Apply the cooldown and cap; returns the amount to mint.
+    /// Apply the cooldown and the daily cap; returns the amount to mint.
     fn take(env: &Env, who: &Address) -> Result<i128, Error> {
         let s = env.storage().instance();
         let amount: i128 = s.get(&Key::Amount).unwrap();
@@ -121,10 +136,18 @@ impl FaucetContract {
                 return Err(Error::TooSoon);
             }
         }
-        if minted + amount > cap {
+        let mut start: u64 = s.get(&Key::DayStart).unwrap_or(0);
+        let mut today: i128 = s.get(&Key::MintedToday).unwrap_or(0);
+        if now.saturating_sub(start) >= DAY_SECS {
+            start = now;
+            today = 0;
+        }
+        if today + amount > cap {
             return Err(Error::CapReached);
         }
-        s.set(&Key::Minted, &(minted + amount));
+        s.set(&Key::DayStart, &start);
+        s.set(&Key::MintedToday, &(today + amount));
+        s.set(&Key::Minted, &(minted.saturating_add(amount)));
         s.extend_ttl(DAY_LEDGERS * 29, DAY_LEDGERS * 30);
         env.storage().temporary().set(&key, &now);
         env.storage()
