@@ -24,8 +24,20 @@ export function reader(contractId) {
   return readers.get(contractId);
 }
 export async function readOnly(contractId, method, args) {
-  const tx = await (await reader(contractId))[method](args);
+  const tx = await busyRetry(async () => (await reader(contractId))[method](args));
   return unwrap(tx.result);
+}
+
+/** Public testnet sometimes answers "queue full; retry later" when it is
+ * overloaded. Simulations change nothing, so asking again is safe. */
+const BUSY = /queue full|retry later|too many requests|\b(429|503)\b/i;
+export async function busyRetry(fn, tries = 4) {
+  for (let i = 1; ; i++) {
+    try { return await fn(); } catch (e) {
+      if (i >= tries || !BUSY.test(String(e?.message ?? e))) throw e;
+      await sleep(700 * i);
+    }
+  }
 }
 
 export const usd = (n) => BigInt(Math.round(n * UNIT));
@@ -94,7 +106,7 @@ export class Chain {
   write(contractId, kp, method, args) {
     return this.queue(kp, async () => {
       for (let attempt = 1; ; attempt++) {
-        const tx = await (await this.client(contractId, kp))[method](args);
+        const tx = await busyRetry(async () => (await this.client(contractId, kp))[method](args));
         try { return await this.send(tx); } catch (e) {
           if (attempt >= 2 || !(e instanceof TxFailed)) throw e;
           console.warn(`${method} failed on the ledger; simulating again`);

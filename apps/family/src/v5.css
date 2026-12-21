@@ -223,3 +223,44 @@
    ("Sending…" -> "Sent…") must not move it. */
 .g5 .toast{min-height:70px;display:flex;align-items:center}
 .g5 .chip{border-radius:14px}
+
+/* ---------- How it works: three steps that light up as the demo reaches them ---------- */
+.how{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;counter-reset:how}
+.how li{position:relative;display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:18px;background:light-dark(#ffffffb8,#1d1c1ab8);box-shadow:0 0 0 1px light-dark(#e6e1d6,#2e2c28) inset;transition:box-shadow .35s,background-color .35s}
+.how li::before{counter-increment:how;content:counter(how);position:absolute;right:12px;top:10px;font-size:12px;font-weight:800;color:var(--mute)}
+.how b{font-size:15px;line-height:1.2;letter-spacing:-.01em}
+.how li>span:last-child{font-size:13.5px;line-height:1.35;color:var(--mute)}
+.hi{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;margin-bottom:4px;background:light-dark(#efece6,#2a2926);color:var(--mute);transition:background-color .35s,color .35s}
+.hi svg{width:20px;height:20px}
+.how li.on .hi{background:var(--ink);color:light-dark(#7cc7ff,#0a6ab8)}
+.how li[data-s="3"].on .hi{background:var(--bad);color:#fff}
+.how li.now{box-shadow:0 0 0 2px var(--ink) inset}
+.how li.now .hi{animation:pop .45s cubic-bezier(.2,1.5,.4,1)}
+/* Wide screens: the steps sit beside the headline, over the network. */
+@media(min-width:1100px){
+  .g5 .top{display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:56px;align-items:start}
+  .g5 .top>*{grid-column:1}
+  .g5 .how{grid-column:2;grid-row:1/span 6;align-self:center;grid-template-columns:1fr;margin:0}
+  .g5 .how li{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;padding:12px 14px}
+  .g5 .how .hi{grid-row:span 2;margin:0}
+}
+/* Phones: icons and titles only, in one compact row. */
+@media(max-width:760px){
+  .how{gap:6px;margin-top:14px}
+  .how li{padding:10px 8px;gap:2px;align-items:center;text-align:center;border-radius:14px}
+  .how li::before{display:none}
+  .how b{font-size:12.5px;line-height:1.2}
+  .how li>span:last-child{display:none}
+  .hi{width:30px;height:30px;border-radius:10px;margin-bottom:2px}
+  .hi svg{width:18px;height:18px}
+}
+
+/* ---------- Glass: the sticky phone switch (phones only) ----------
+   The one blurred surface in the app: small, and only over the strip of
+   page scrolling beneath it. Measured before/after (see README). */
+@media(max-width:760px){
+  .g5 .tabs{background:color-mix(in srgb,var(--page) 62%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7);box-shadow:0 1px 0 light-dark(#0000000f,#ffffff0d)}
+  .g5 .tabs::after{background:color-mix(in srgb,light-dark(#ffffff,#2a2926) 55%,transparent);box-shadow:0 0 0 1px light-dark(#ffffffa0,#ffffff14) inset,0 6px 18px -10px light-dark(#0000004d,#000000aa)}
+  .g5 .tabs button:not([aria-pressed=true]){color:var(--ink)}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){@media(max-width:760px){.g5 .tabs{background:var(--page)}}}

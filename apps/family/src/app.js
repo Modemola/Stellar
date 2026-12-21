@@ -312,6 +312,15 @@ function renderSlot() {
   $("gdot").classList.toggle("on", !!h && S.tab === "o");
 }
 
+// "How it works": light each step as the demo reaches it.
+function how(n) {
+  for (const li of document.querySelectorAll("#how li")) {
+    const k = +li.dataset.s;
+    li.classList.toggle("on", k <= n);
+    li.classList.toggle("now", k === n);
+  }
+}
+
 // The small network in Tolu's card: the warning travels from her (left) to
 // every wallet. Plays once the card is on screen (it may be on a hidden tab).
 let miniPending = false;
@@ -442,7 +451,7 @@ async function preview() {
   const seq = ++previewSeq;
   try {
     const v = await chain.check(p.address, S.amt, S.typical, BigInt(Math.round(S.bal * 1e7)));
-    if (seq === previewSeq) { S.verdict = v; renderWarn(); net.ping($("btn-send"), v.level); }
+    if (seq === previewSeq) { S.verdict = v; renderWarn(); net.ping($("btn-send"), v.level); if (!document.querySelector("#how li.on")) how(1); }
   } catch (e) { console.warn("check", e); }
 }
 
@@ -477,6 +486,7 @@ async function send() {
   for (const rc of S.receipts.values()) rc.show = false;
   S.gdone = null;
   S.holds.set(id, h);
+  how(2);
   renderPayees(); renderHolds();
   requestAnimationFrame(() => {
     fly(fromRect, $("ring-" + id));
@@ -524,7 +534,7 @@ async function act(kind, id) {
       if (r.result === undefined) { const now = await chain.flags(h.to); flags = now > (h.flags ?? 0) ? now : 0; }
     }
     settled(String(id), h, kind, r.hash, flags);
-    if (kind === "blocked") { S.myBlocks.add(h.to); refreshRadar(); if (flags > 0) net.warn($("galert")); }
+    if (kind === "blocked") { S.myBlocks.add(h.to); refreshRadar(); if (flags > 0) { net.warn($("galert")); how(3); } }
   } catch (e) {
     S.acting.delete(String(id));
     if (/Error\(Contract, #6\)/.test(String(e?.message))) {
@@ -630,7 +640,7 @@ const clock = () => { const t = new Date().toLocaleTimeString([], { hour: "numer
 clock(); setInterval(clock, 15000);
 
 // ------------------------------------------------------------------- start
-const net = createNet($("net"), () => [...document.querySelectorAll(".top .brand,.top h1,.top p,.top .live,.top .bar,.phone,.legend")], { fill: true });
+const net = createNet($("net"), () => [...document.querySelectorAll(".top .brand,.top h1,.top p,.top .live,.top .bar,.how,.phone,.legend")], { fill: true });
 setTab("o");
 $("partner-link").href = `./partner.html?addr=${encodeURIComponent(SCAM.address)}`;
 renderPayees(); renderSlot(); renderBal(false); refreshRadar();
