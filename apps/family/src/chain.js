@@ -1,7 +1,7 @@
 // Everything the app does on Stellar testnet. No secrets ship with the app:
 // each visitor's browser makes its own throwaway testnet keys for "Mum"
 // and "Tolu" (funded by Friendbot) and keeps them in localStorage.
-import { Keypair, Networks, SorobanDataBuilder, contract, rpc } from "@stellar/stellar-sdk";
+import { Keypair, Networks, SorobanDataBuilder, StrKey, contract, rpc } from "@stellar/stellar-sdk";
 import dep from "../../../deployments/testnet.json";
 
 export const RPC = "https://soroban-testnet.stellar.org";
@@ -30,6 +30,7 @@ export function reader(contractId) {
 }
 export async function readOnly(contractId, method, args) {
   const tx = await busyRetry(async () => (await reader(contractId))[method](args));
+  refused(tx, contractId);
   return unwrap(tx.result);
 }
 
@@ -56,9 +57,15 @@ const KEY = "pause.session.v1";
 export function loadSession() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (s && s.vault === CONTRACTS.vault) return s; // same deployment
+    // Same deployment, and in a shape we can use (a damaged entry must not
+    // blank the page: start a new session instead).
+    if (s && s.vault === CONTRACTS.vault && validSession(s)) return s;
   } catch {}
   return newSession();
+}
+export function validSession(s) {
+  return typeof s === "object" && StrKey.isValidEd25519SecretSeed(s.mum) && StrKey.isValidEd25519SecretSeed(s.tolu) &&
+    Array.isArray(s.log) && typeof s.stage === "string" && (s.done === undefined || Array.isArray(s.done));
 }
 export function newSession() {
   const s = { vault: CONTRACTS.vault, mum: Keypair.random().secret(), tolu: Keypair.random().secret(), stage: "new", log: [] };
@@ -112,6 +119,7 @@ export class Chain {
     return this.queue(kp, async () => {
       for (let attempt = 1; ; attempt++) {
         const tx = await busyRetry(async () => (await this.client(contractId, kp))[method](args));
+        refused(tx, contractId);
         try { return await this.send(tx); } catch (e) {
           if (attempt >= 2 || !(e instanceof TxFailed)) throw e;
           console.warn(`${method} failed on the ledger; simulating again`);
@@ -186,6 +194,7 @@ export class Chain {
   async preview(to, amount) {
     return this.queue(this.mum, async () => {
       const tx = await (await this.client(CONTRACTS.vault, this.mum)).pay({ owner: this.mumId, to, amount: usd(amount) });
+      refused(tx, CONTRACTS.vault);
       return { tx, result: unwrap(tx.result) };
     });
   }
@@ -218,7 +227,7 @@ export class Chain {
  * payments), it is rejected and has to be simulated and sent again, which
  * doubles the wait. Declare a small margin, and pay for it: +1 KB written,
  * +10% CPU, and twice the resource fee plus 0.001 XLM. */
-function pad(tx) {
+export function pad(tx) {
   const d = tx.simulationData.transactionData; // fields are plain properties in this SDK
   const r = d.resources;
   tx.simulationTransactionData = new SorobanDataBuilder(d)
@@ -229,13 +238,36 @@ function pad(tx) {
 
 export function unwrap(v) {
   if (v && typeof v.isOk === "function") {
-    if (v.isErr()) throw new ContractError(v.unwrapErr());
+    if (v.isErr()) throw new ContractError(null, null, v.unwrapErr()?.message);
     return v.unwrap();
   }
   return v;
 }
+
+// The contracts' error enums (contracts/*/src/lib.rs), by code. The SDK
+// turns a contract error into { message: <doc comment> }, which is empty for
+// these, so read the code from the simulation instead.
+const ERRORS = {
+  [CONTRACTS.vault]: [, "NoAccount", "AccountExists", "BadAmount", "InsufficientFunds", "BadRecipient", "NoHold", "NotGuardian", "NotYet",
+    "TooManyHolds", "TooManyTrusted", "NoChange", "ChangePending", "GuardianIsRecipient", "BadGuardian", "StakeLocked"],
+  [CONTRACTS.firewall]: [, "NotVault", "NotAttester", "AmountTooSmall", "NotPendingAdmin", "VerifiedByOther"],
+  [CONTRACTS.faucet]: [, "TooSoon", "CapReached"],
+};
+/** If the simulation says the contract refused, throw that as a ContractError. */
+export function refused(tx, contractId) {
+  const sim = tx?.simulation;
+  if (!sim || !rpc.Api.isSimulationError(sim)) return;
+  const m = /Error\(Contract, #(\d+)\)/.exec(String(sim.error));
+  if (m) throw new ContractError(+m[1], contractId);
+}
 export class ContractError extends Error {
-  constructor(e) { super(e?.message || String(e)); this.detail = e; }
+  /** `code` and `kind` (e.g. 4, "InsufficientFunds") when known. The message
+   * keeps the "Error(Contract, #n)" form the ledger uses. */
+  constructor(code, contractId, detail) {
+    const kind = code ? ERRORS[contractId]?.[code] || "" : "";
+    super(code ? `Error(Contract, #${code})${kind ? " " + kind : ""}` : detail || "The contract refused this call");
+    this.code = code; this.kind = kind;
+  }
 }
 export class TxFailed extends Error {}
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

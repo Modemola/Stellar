@@ -1,4 +1,5 @@
 // "Another wallet": checks recipients against the shared firewall contract.
+import { describe } from "./errors.js";
 import { Keypair } from "@stellar/stellar-sdk";
 import { CONTRACTS, PAYEES, acctUrl, families, readOnly, usd } from "./chain.js";
 import { createNet } from "./net.js";
@@ -31,17 +32,20 @@ const ICON = [
 ];
 const HEAD = ["Clear: send it", "Caution: pause and warn", "Danger: pause and alert a guardian"];
 
+let checkSeq = 0; // only the latest question may answer
 async function check() {
   const out = $("verdict"), b = $("check");
-  const recipient = $("addr").value.trim(), amount = Math.max(0, +$("amt").value || 0);
+  const my = ++checkSeq;
+  const recipient = $("addr").value.trim(), amount = Math.min(1e12, Math.max(0, +$("amt").value || 0)); // keep it a sane i128
   if (!/^[GC][A-Z2-7]{55}$/.test(recipient)) { out.className = "verdict on l1"; out.innerHTML = `<div class="vmsg">That doesn't look like a Stellar address (G… or C…, 56 characters).</div>`; return; }
   b.disabled = true; b.textContent = "Asking the firewall…";
   out.classList.add("asking");
   try {
     const v = await readOnly(CONTRACTS.firewall, "check", { recipient, amount: usd(amount), typical: 0n, balance: 0n });
+    if (my !== checkSeq) return;
     const r = [];
     if (v.flags > 0) r.push(`Blocked by ${families(v.flags)} using Pause in the last 30 days`);
-    if (v.new_to_network) r.push(v.level ? "Never paid successfully through Pause" : "Never paid through Pause yet. On its own that is no reason to pause; with an unusually large amount it would be");
+    if (v.new_to_network) r.push(v.level ? "Not yet paid by 3 established families through Pause" : "Not yet paid by 3 established families through Pause. On its own that is no reason to pause; with an unusually large amount it would be");
     if (v.verified) r.push("Verified by a registered attester (capped at caution)");
     if (!r.length) r.push("Paid by established families, and no one has blocked it");
     out.className = `verdict on l${v.level}`;
@@ -50,15 +54,16 @@ async function check() {
       <ul>${r.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
     net.ping(b, v.level);
   } catch (e) {
-    out.className = "verdict on l1"; out.innerHTML = `<div class="vmsg">Couldn't reach Stellar testnet: ${esc(String(e?.message || e).slice(0, 140))}</div>`;
-  } finally { b.disabled = false; b.textContent = "Check with the firewall"; }
+    if (my !== checkSeq) return;
+    out.className = "verdict on l1"; console.warn("check failed", e); out.innerHTML = `<div class="vmsg">${esc(describe(e))}</div>`;
+  } finally { if (my === checkSeq) { b.disabled = false; b.textContent = "Check with the firewall"; } }
 }
 
 async function radar() {
   try {
     const rows = (await readOnly(CONTRACTS.firewall, "radar", {})).sort((x, y) => y.flags - x.flags);
     const max = Math.max(1, ...rows.map((r) => r.flags));
-    $("rrows").innerHTML = rows.length ? rows.map((r) => `<div class="rrow" data-a="${r.recipient}"><b>${esc(NAMES[r.recipient] || short(r.recipient))}</b><span>${families(r.flags)}</span>${NAMES[r.recipient] ? `<small>${short(r.recipient)}</small>` : "<small>Unnamed account</small>"}<div class="rbar"><i style="width:100%;transform:scaleX(${r.flags / max})"></i></div></div>`).join("")
+    $("rrows").innerHTML = rows.length ? rows.map((r) => `<div class="rrow" role="button" tabindex="0" aria-label="Check ${esc(NAMES[r.recipient] || r.recipient)}" data-a="${r.recipient}"><b>${esc(NAMES[r.recipient] || short(r.recipient))}</b><span>${families(r.flags)}</span>${NAMES[r.recipient] ? `<small>${short(r.recipient)}</small>` : "<small>Unnamed account</small>"}<div class="rbar"><i style="width:100%;transform:scaleX(${r.flags / max})"></i></div></div>`).join("")
       : `<div class="empty">No account is flagged right now.</div>`;
   } catch (e) { $("rrows").innerHTML = `<div class="empty">Couldn't load the radar.</div>`; }
 }
@@ -72,6 +77,8 @@ document.querySelector(".try").addEventListener("click", (e) => {
 });
 const net = createNet($("net"), () => [...document.querySelectorAll(".top .brand,.top h1,.top p,.top .live,.top .bar,.pcard,.legend")], { fill: true });
 $("addr").addEventListener("keydown", (e) => { if (e.key === "Enter") check(); });
-$("rrows").addEventListener("click", (e) => { const r = e.target.closest(".rrow"); if (r) { $("addr").value = r.dataset.a; check(); } });
+const pickRow = (e) => { const r = e.target.closest(".rrow"); if (r) { $("addr").value = r.dataset.a; check(); } };
+$("rrows").addEventListener("click", pickRow);
+$("rrows").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickRow(e); } });
 check(); radar();
 setInterval(() => { if (!document.hidden) radar(); }, 10000);
