@@ -10,6 +10,9 @@ export const PASS = Networks.TESTNET;
 export const EXPLORER = "https://stellar.expert/explorer/testnet";
 export const CONTRACTS = dep.contracts;
 export const PAYEES = dep.payees; // { pharmacy: {address,label}, scam: {address,label} }
+// Demo payees replaced after being flagged (see scripts/new-pharmacy.mjs).
+// Named in the radar so an old flag never reads as a mystery account.
+export const RETIRED = Object.fromEntries((dep.retiredPayees || []).map((p) => [p.address, `${p.label} (retired demo account)`]));
 export const PARAMS = dep.params.vault; // testnet clocks
 export const UNIT = 1e7;
 // The firewall keeps the newest 32 blocks per account (MAX_BLOCKS in

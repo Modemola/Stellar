@@ -9,7 +9,8 @@
     "smoke": "node smoke.mjs",
     "verify": "node verify.mjs",
     "seed": "node seed.mjs",
-    "check-recipient": "node check-recipient.mjs"
+    "check-recipient": "node check-recipient.mjs",
+    "new-pharmacy": "node new-pharmacy.mjs"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0"
