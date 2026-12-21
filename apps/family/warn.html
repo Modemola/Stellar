@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" class="g3 g4 g5">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scam warning, checked live on Stellar · Pause</title>
+<meta name="description" content="A scam warning that can't be faked: this page asks the shared firewall on Stellar testnet live, so the network answers, not whoever sent the link.">
+<meta property="og:title" content="Scam warning, checked live on Stellar">
+<meta property="og:description" content="Open it and the network answers, not whoever sent the link. One family's block warns every wallet on Stellar.">
+<meta property="og:image" content="https://modemola.github.io/Stellar/og-warning.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#efece6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23141414'/%3E%3Crect x='10' y='8' width='4' height='16' rx='2' fill='%237cc7ff'/%3E%3Crect x='18' y='8' width='4' height='16' rx='2' fill='%237cc7ff'/%3E%3C/svg%3E">
+<link rel="preload" href="./src/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./src/base.css">
+<link rel="stylesheet" href="./src/app.css">
+<link rel="stylesheet" href="./src/v5.css">
+<link rel="stylesheet" href="./src/warn.css">
+</head>
+<body>
+<div class="world">
+<div class="net" id="net" aria-hidden="true"></div>
+<header class="top wtop">
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span><span class="wm">Pause</span><span class="wkick">Scam warning</span></div>
+</header>
+<main class="wstage">
+  <section class="wcard wait" id="wcard" aria-live="polite">
+    <div class="wrow"><span class="wlive"><i aria-hidden="true"></i><span id="wlive">Asking the network…</span></span><span class="pv wait" id="wverdict">Danger</span></div>
+    <h1 id="whead">Checking this account on the shared firewall…</h1>
+    <p class="wname" id="wname">&nbsp;</p>
+    <p class="waddr" id="waddr">&nbsp;</p>
+    <ul class="wfacts" id="wfacts"><li>&nbsp;</li><li>&nbsp;</li></ul>
+    <button id="wretry" class="send" hidden>Ask again</button>
+  </section>
+  <section class="wcard wdo" id="wdo" hidden>
+    <h2>What to do</h2>
+    <ul>
+      <li><b>Don't send it money.</b> A real bank never asks you to move money to a "safe account".</li>
+      <li><b>Already paid?</b> Call your bank on the number printed on your card, not a number the caller gave you.</li>
+      <li><b>Pass it on</b> to anyone who might get the same call. This link always shows what the network says right now.</li>
+    </ul>
+  </section>
+  <section class="wcard whow">
+    <h2>Why you can trust this page, not the sender</h2>
+    <p>The link only carries an address. This page asks the shared Pause firewall contract on Stellar testnet about it, live. A warning appears only when established families really blocked a payment to it, so nobody can make one up by sending a link.</p>
+    <p id="wtx" hidden></p>
+    <div class="wbar"><a class="cta" href="./index.html">See how one family's block warns everyone</a><a class="btn" id="wcheck" href="./partner.html">Check any account ↗</a></div>
+  </section>
+</main>
+</div>
+<p class="note">A Stellar testnet demo: the accounts and money are test ones. Firewall contract <a id="fw" target="_blank" rel="noopener"></a>.</p>
+<script type="module" src="./src/warn.js"></script>
+</body>
+</html>

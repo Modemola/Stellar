@@ -339,3 +339,22 @@
 /* Phones show one phone at a time: from Ada's paused payment, a way to Tolu. */
 .to-tolu{display:none}
 @media(max-width:760px){.g5 .hold .acts{flex-wrap:wrap}.g5 .hold .acts .to-tolu{display:block;flex:1 0 100%;order:-1;background:var(--ink);color:var(--bg)}.g5 .hold .acts .to-tolu:disabled{opacity:.55}}
+/* The share moment, on Tolu's card after a block that warns every wallet. */
+.shr{display:flex;margin-top:10px}
+.shr .share{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border:0;border-radius:14px;background:var(--bad);color:#fff;font-weight:800;font-size:16px;box-shadow:0 10px 22px -12px #d2412fcc;animation:pop .45s .9s cubic-bezier(.2,1.5,.4,1) both}
+.shr .share svg{width:19px;height:19px}
+.shr .share:active{scale:.97}
+.links{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;margin:4px 0 -10px}
+.links a,.slot .links .tx{display:inline-flex;align-items:center;min-height:44px;margin:0;font-size:14px}
+.links .also{font-weight:700;color:light-dark(#1d4fd6,#8fb4ff);text-decoration:none}
+@media(max-width:760px){.shr .share{flex:1 0 100%}}
+.sharebox{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:start;margin-top:12px;padding:12px;border-radius:16px;background:light-dark(#ffffffb3,#ffffff10);box-shadow:0 0 0 1px light-dark(#cfe9dc,#1f4a3a) inset;animation:enter .3s cubic-bezier(.2,.9,.25,1) both}
+.sharebox[hidden]{display:none}
+.sharebox img{width:88px;height:auto;border-radius:10px;box-shadow:0 6px 16px -8px #0008}
+.sbx{display:grid;gap:8px;min-width:0}
+.sbx input{font:13px ui-monospace,monospace;min-height:40px;width:100%;border-radius:10px;border:1px solid var(--line);background:light-dark(#fff,#1d1c1a);color:inherit;padding:0 10px}
+.sbtn{display:flex;flex-wrap:wrap;gap:6px}
+.sbtn button,.sbtn .btn{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:12px;font-size:14px;font-weight:700;text-decoration:none;color:inherit;background:light-dark(#f2f0ec,#2a2926);border:0}
+.sbtn button{background:var(--ink);color:var(--bg)}
+.sbx small{font-size:12.5px;color:var(--mute);line-height:1.4}
+@media(prefers-reduced-motion:reduce){.shr .share,.sharebox{animation:none}}

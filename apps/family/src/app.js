@@ -5,9 +5,10 @@
 import "./guard.js";
 import { describe } from "./errors.js";
 import {
-  Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, ContractError, acctUrl, dollars, families, loadSession, newSession, readOnly, saveSession, sleep, txUrl, usd,
+  Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, RETIRED, ContractError, acctUrl, dollars, families, loadSession, newSession, readOnly, saveSession, sleep, txUrl, usd,
 } from "./chain.js";
 import { createNet } from "./net.js";
+import { drawCard, shareText, toBlob, warningUrl } from "./share.js";
 
 const $ = (id) => document.getElementById(id);
 const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -28,7 +29,7 @@ const mins = (s) => (s % 60 === 0 && s >= 60 ? `${s / 60} minute${s === 60 ? "" 
 
 const PHARM = { id: "pharm", ...PAYEES.pharmacy, note: "Her local pharmacy", col: "#2b59ff" };
 const SCAM = { id: "scam", ...PAYEES.scam, note: "New payee: from the call", col: "#d2412f" };
-const NAMES = { [PHARM.address]: PHARM.label, [SCAM.address]: SCAM.label };
+const NAMES = { ...RETIRED, [PHARM.address]: PHARM.label, [SCAM.address]: SCAM.label };
 const AMTS = [30, 120, 900];
 
 let session = loadSession();
@@ -409,15 +410,19 @@ function renderSlot() {
     const d = S.gdone;
     a.className = "slot alert done";
     const flagged = d.status === "blocked" && d.flags > 0;
-    a.innerHTML = `<div class="enter"><h3>${{ blocked: "You stopped it", approved: "You let it through", undone: "Mum undid it herself", released: "Sent after the pause", returned: "Returned to Mum" }[d.status]}</h3>
+    const scam = d.to === SCAM.address;
+    a.innerHTML = `<div class="enter"><h3>${flagged && scam ? `You stopped a ${money(d.amount).replace(".00", "")} scam` : { blocked: "You stopped it", approved: "You let it through", undone: "Mum undid it herself", released: "Sent after the pause", returned: "Returned to Mum" }[d.status]}</h3>
       <div>${money(d.amount)} to <b>${esc(nameOf(d.to))}</b>${d.status !== "approved" && d.status !== "released" ? " is back in Mum's vault." : " was sent."}</div>
       ${flagged ? `<span class="chip">${d.flags >= MAX_FLAGS ? `Your block joins ${families(d.flags)} on Stellar` : `Now flagged by ${families(d.flags)} on Stellar`}</span>
-        <div class="mininet" id="mininet" aria-hidden="true"></div><div class="spreadtxt">Every wallet that checks the firewall is now warned.</div>
-        <a class="cta" href="./partner.html?addr=${encodeURIComponent(d.to)}" target="_blank" rel="noopener">See what another wallet sees ↗</a>` : ""}
+        <div class="mininet" id="mininet" aria-hidden="true"></div><div class="spreadtxt">Every wallet that checks is now warned.</div>
+        <div class="shr"><button class="share" id="g-share">${SHARE}Share the warning</button></div>
+        <div class="sharebox" id="sharebox" hidden></div>
+        <div class="links"><a class="also" href="./partner.html?addr=${encodeURIComponent(d.to)}" target="_blank" rel="noopener">What another wallet sees ↗</a>${txLink(d.hash, "explorer ↗")}</div>` : ""}
       ${d.status === "blocked" && !flagged ? `<div class="why">This block protected Mum but didn't add a network warning: her account is too new. A family's block counts after ${PARAMS.min_payments} completed payment and ${PARAMS.min_age} seconds of history on testnet (2 payments and 7 days for real), so fake accounts can't smear anyone.</div>` : ""}
-      ${txLink(d.hash)}</div>`;
+      ${flagged ? "" : txLink(d.hash)}</div>`;
     miniPending = flagged;
     playMini();
+    if (flagged) { prepShare(d); requestAnimationFrame(() => keepShareInView(a)); }
   } else {
     a.className = "slot";
     a.innerHTML = `<div class="enter"><h3>Mum is protected</h3>
@@ -450,6 +455,81 @@ function how(n) {
     li.classList.toggle("on", k <= n);
     li.classList.toggle("now", k === n);
   }
+}
+
+// ------------------------------------------------------------ the share
+// After a block that flags an account, Tolu can share the warning: a link
+// that asks the firewall live when opened (warn.html), with a picture of it.
+// The picture is drawn ahead, once the moment's animation is over, so the
+// tap can call the phone's share sheet straight away (Safari wants that).
+const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+let shareCard = null; // { id, url, text, canvas, file }
+function shareInfo(d) {
+  const url = warningUrl(d.to, d.hash);
+  const scam = d.to === SCAM.address;
+  return { id: d.id, url, text: shareText({ amount: d.amount, scam, flags: d.flags }, url), scam, d };
+}
+function prepShare(d) {
+  if (shareCard?.id === d.id) return;
+  const info = (shareCard = shareInfo(d));
+  const go = async () => {
+    if (shareCard !== info) return;
+    performance.mark("share-0");
+    const canvas = await drawCard({ name: NAMES[d.to], addr: d.to, amount: d.amount, flags: d.flags, scam: info.scam, url: info.url });
+    performance.measure("share-draw", "share-0");
+    const blob = await toBlob(canvas);
+    if (shareCard !== info || !blob) return;
+    info.file = new File([blob], "pause-scam-warning.png", { type: "image/png" });
+  };
+  // After the warning has spread across the card (about 2 s).
+  setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 2000 }) : go()), 2600);
+}
+// Small phones: the share button would sit under the "Blocked" message at the
+// bottom of the screen. Scroll the card up (never past the tabs) to clear it.
+function keepShareInView(card) {
+  const b = $("g-share");
+  if (!b || !narrowMQ.matches || $("pg").hidden) return;
+  const clear = innerHeight - 96, under = document.querySelector(".tabs").getBoundingClientRect().bottom + 8;
+  const dy = Math.min(b.getBoundingClientRect().bottom - clear, card.getBoundingClientRect().top - under);
+  if (dy > 0) scrollBy({ top: dy, behavior: motion ? "smooth" : "instant" });
+}
+async function share() {
+  const d = S.gdone; if (!d) return;
+  const info = shareCard?.id === d.id ? shareCard : (shareCard = shareInfo(d));
+  if (navigator.share) {
+    const withFile = info.file && navigator.canShare?.({ files: [info.file] });
+    try {
+      await navigator.share(withFile ? { files: [info.file], text: info.text } : { title: "Scam warning, checked live on Stellar", text: info.text, url: info.url });
+      toast("gtoast", "Shared. Whoever opens it gets the network's live answer.");
+      return;
+    } catch (e) {
+      if (e?.name === "AbortError") return; // they closed the share sheet
+      console.warn("share failed", e);
+    }
+  }
+  openShareBox(info);
+}
+// No share sheet (most desktops): show the picture, the link and a copy button.
+async function openShareBox(info) {
+  const box = $("sharebox"); if (!box) return;
+  if (!info.file) {
+    const canvas = await drawCard({ name: NAMES[info.d.to], addr: info.d.to, amount: info.d.amount, flags: info.d.flags, scam: info.scam, url: info.url });
+    info.file = new File([await toBlob(canvas)], "pause-scam-warning.png", { type: "image/png" });
+  }
+  // A blob URL of the PNG made ahead: no second encode on the tap.
+  const src = (info.src ||= URL.createObjectURL(info.file));
+  box.innerHTML = `<img src="${src}" decoding="async" alt="The warning card: don't pay ${esc(nameOf(info.d.to))}, blocked by ${esc(families(info.d.flags))} on Stellar." width="1080" height="1350">
+    <div class="sbx"><input id="share-url" readonly aria-label="Warning link" value="${esc(info.url)}">
+    <div class="sbtn"><button id="share-copy">Copy link</button><a class="btn" href="${src}" download="pause-scam-warning.png">Save picture</a><a class="btn" href="${esc(info.url)}" target="_blank" rel="noopener">Open it ↗</a></div>
+    <small>Whoever opens the link sees the network's live answer, not your word for it.</small></div>`;
+  box.hidden = false;
+  box.scrollIntoView({ block: "nearest", behavior: motion ? "smooth" : "instant" });
+  if (!box.matches(":focus-within")) $("share-copy").focus({ preventScroll: true });
+}
+async function copyLink() {
+  const url = $("share-url")?.value; if (!url) return;
+  try { await navigator.clipboard.writeText(url); toast("gtoast", "Link copied. Paste it in any chat."); }
+  catch { $("share-url").select(); toast("gtoast", "Select the link and copy it."); }
 }
 
 // The small network in Tolu's card: the warning travels from her (left) to
@@ -804,6 +884,8 @@ document.addEventListener("click", (e) => {
   else if (id === "call-back") callState("ring");
   else if (id === "tab-o") setTab("o");
   else if (id === "tab-g" || id === "see-tolu") setTab("g");
+  else if (id === "g-share") share();
+  else if (id === "share-copy") copyLink();
   else if (id === "setup-retry") setup();
   else if (id === "use-passkey") {
     if (session.stage === "new" || confirm("Start over with Ada signing by passkey? This demo's test keys and history are discarded.")) { session = newSession({ passkey: true }); location.reload(); }
@@ -831,7 +913,7 @@ renderPayees(); renderSlot(); renderBal(false); refreshRadar();
 $("use-passkey").hidden = !!session.passkey || !passkeysPossible();
 if (session.passkey) { $("vfoot-txt").textContent = "Protected · Ada signs with her passkey"; $("setup-why").textContent = "Ada's money answers only to her passkey. Her browser's test key just pays the fees."; }
 // Hooks for the e2e and animation tests. Never the keys: nothing here can sign.
-window.__pause = { S, CONTRACTS, TASKS, net: () => net, fly, render: () => { renderHolds(); renderSlot(); } };
+window.__pause = { S, CONTRACTS, SCAM: SCAM.address, TASKS, net: () => net, fly, render: () => { renderHolds(); renderSlot(); } };
 // A call can't survive a reload: whoever left mid-ring finds a missed call.
 if (session.stage === "ringing") { session.stage = "missed"; saveSession(session); }
 if (session.stage === "new" || !(session.done || []).includes("accept")) { showProof(); setup(); }

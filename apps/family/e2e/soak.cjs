@@ -33,6 +33,15 @@ async function bot(browser, name, opts) {
   const R = rng(SEED + name.length * 7919);
   const pick = (a) => a[Math.floor(R() * a.length)];
   const ctx = await browser.newContext(opts.ctx);
+  // Bots may block only the story's scam account. A block flags the recipient
+  // on the shared firewall for every visitor (for 30 days), so a random block
+  // of the demo pharmacy would break step 1 of the story for everyone. This
+  // happened on Dec 21; this guard stops every input route (tap, keyboard).
+  await ctx.addInitScript(() => addEventListener("click", (e) => {
+    const b = e.target.closest?.("#g-block"); if (!b) return;
+    const P = window.__pause, h = P && [...P.S.holds.values()].find((x) => String(x.id) === b.dataset.h);
+    if (!h || h.to !== P.SCAM) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true));
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
   if (opts.throttle) await cdp.send("Emulation.setCPUThrottlingRate", { rate: opts.throttle });
