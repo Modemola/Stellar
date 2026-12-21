@@ -1,7 +1,8 @@
 // The other paths a real first-time user can take, on real testnet.
 //   npm run build && npm run preview   (in another terminal)
-//   node e2e/paths.cjs [url] [only]      only = undo | approve | reload | offline | release | sizes
-// "release" waits for a paused payment to go through on its own (~11 min).
+//   node e2e/paths.cjs [url] [only]      only = undo | approve | reload | offline | setupreload | ringreload | keys | release | releaseoffline | sizes
+// "release" waits for a paused payment to go through on its own (~11 min);
+// "releaseoffline" does the same, offline at the moment the pause ends.
 const { chromium } = require("playwright");
 const url = process.argv[2] || "http://localhost:5201/";
 const only = process.argv[3];
@@ -91,12 +92,67 @@ const scenarios = {
     page.errors = page.errors.filter((e) => !/Failed to fetch|ERR_INTERNET_DISCONNECTED|NetworkError/i.test(e));
     return { page, note: `offline message: "${err}"; "Try again" finished set-up` };
   },
+  // Review fix: a reload while a set-up step is in flight used to strand the
+  // visitor on an error that "Try again" couldn't fix (the step had landed).
+  async setupreload(browser) {
+    const { page } = await open(browser);
+    await page.goto(url);
+    await page.waitForFunction(() => document.querySelectorAll("#steps li.ok").length === 1 && document.querySelectorAll("#steps li.run").length, null, { timeout: 120000 });
+    await page.waitForTimeout(3000); // "open" is on its way to the ledger
+    await page.reload();
+    await page.waitForFunction(() => document.getElementById("setup").hidden, null, { timeout: 150000 });
+    await page.waitForFunction(() => document.getElementById("gname").textContent === "Guardian: Tolu", null, { timeout: 90000 });
+    return { page, note: "reloaded mid-step; set-up finished on its own, Tolu is guardian" };
+  },
+  // Review fix: a reload while the phone rang used to leave no call and no scam payee.
+  async ringreload(browser) {
+    const { page } = await open(browser);
+    await page.goto(url);
+    await page.waitForFunction(() => document.getElementById("setup").hidden, null, { timeout: 120000 });
+    await page.click("#pay-pharm"); await page.click("#amt-30");
+    await page.waitForFunction(() => /now$/.test(document.getElementById("btn-send").textContent), null, { timeout: 20000 });
+    await page.click("#btn-send");
+    await page.waitForSelector("#call-answer", { state: "visible", timeout: 60000 });
+    await page.reload();
+    await page.waitForSelector("#call-back", { state: "visible", timeout: 60000 });
+    await page.click("#call-back");
+    await page.waitForSelector("#call-answer", { state: "visible", timeout: 20000 });
+    return { page, note: "reloaded while ringing: a missed call, and Call back rings again" };
+  },
+  // Review fix: choosing with the keyboard used to drop focus to the page top.
+  async keys(browser) {
+    const { page } = await open(browser);
+    await page.goto(url);
+    await page.waitForFunction(() => document.getElementById("setup").hidden, null, { timeout: 120000 });
+    const seen = [];
+    for (const id of ["pay-pharm", "amt-30", "amt-120"]) {
+      await page.focus("#" + id); await page.keyboard.press("Enter");
+      await page.waitForTimeout(300);
+      seen.push(await page.evaluate(() => document.activeElement.id || document.activeElement.tagName));
+    }
+    if (seen.join() !== "pay-pharm,amt-30,amt-120") throw new Error("focus moved to " + seen.join(", "));
+    return { page, note: `focus stays on the chosen button (${seen.join(", ")})` };
+  },
   async release(browser) {
     const { page } = await open(browser);
     await toPause(page);
     const t0 = Date.now();
     await page.waitForFunction(() => /nobody stopped it/.test(document.querySelector(".hold.done .msg")?.textContent || ""), null, { timeout: 15 * 60000 });
     return { page, note: `went through on its own after ${Math.round((Date.now() - t0) / 1000)} s; balance stays $${await bal(page)}` };
+  },
+  // Review fix: if the automatic release failed once (offline at that
+  // moment), it was never tried again and the card sat at 0:00.
+  async releaseoffline(browser) {
+    const { ctx, page } = await open(browser);
+    await toPause(page);
+    await page.waitForFunction(() => /^0:0[0-3]$/.test(document.querySelector("[id^=left-]")?.textContent || ""), null, { timeout: 15 * 60000 });
+    await ctx.setOffline(true);
+    await page.waitForTimeout(15000); // the first release attempt fails
+    await ctx.setOffline(false);
+    const t0 = Date.now();
+    await page.waitForFunction(() => /nobody stopped it/.test(document.querySelector(".hold.done .msg")?.textContent || ""), null, { timeout: 3 * 60000 });
+    page.errors = page.errors.filter((e) => !/Failed to fetch|ERR_INTERNET_DISCONNECTED|NetworkError/i.test(e));
+    return { page, note: `offline as the pause ended; released ${Math.round((Date.now() - t0) / 1000)} s after coming back online` };
   },
   async sizes(browser) {
     const out = [];
@@ -118,7 +174,7 @@ const scenarios = {
 (async () => {
   const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "localhost,127.0.0.1" } : undefined;
   const browser = await chromium.launch({ proxy });
-  const names = only ? only.split(",") : ["undo", "approve", "reload", "offline", "sizes"];
+  const names = only ? only.split(",") : ["undo", "approve", "reload", "offline", "setupreload", "ringreload", "keys", "sizes"];
   let failed = 0;
   // Two at a time: more makes the shared public testnet RPC the bottleneck.
   const run = async (n) => {
