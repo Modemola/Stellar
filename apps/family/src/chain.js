@@ -1,7 +1,7 @@
 // Everything the app does on Stellar testnet. No secrets ship with the app:
 // each visitor's browser makes its own throwaway testnet keys for "Mum"
 // and "Tolu" (funded by Friendbot) and keeps them in localStorage.
-import { Keypair, Networks, SorobanDataBuilder, StrKey, contract, rpc } from "@stellar/stellar-sdk";
+import { Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, contract, rpc } from "@stellar/stellar-sdk";
 import dep from "../../../deployments/testnet.json";
 
 export const RPC = "https://soroban-testnet.stellar.org";
@@ -184,21 +184,30 @@ export class Chain {
     return this.passkeySend(tx);
   }
   /** Check the call is exactly what the app asked for and that the passkey
-   * would authorise nothing else, then sign with the passkey (one prompt). No
-   * automatic retry: each try would be another prompt. */
+   * would authorise nothing else, then have the passkey sign only its
+   * authorisation (one prompt). Re-simulate with that signature, add the
+   * same resource margin as every other call, check everything again
+   * (including the fee), and send it with the fee key. No automatic retry:
+   * each try would be another prompt. */
   async passkeySend(tx) {
-    checkBuilt(tx.built, tx.options.contractId, tx.options.method, this.mumId);
-    const hash = await (await this.passkey()).signAndSubmit(tx);
-    if (!/^[0-9a-f]{64}$/.test(String(hash))) throw new Error("Testnet answered with an unexpected transaction id. Refresh to see if it went through.");
-    const got = await this.await(hash);
-    if (!got) throw new Error(`Testnet hasn't confirmed ${hash.slice(0, 8)}… yet. Refresh in a minute to see if it went through.`);
-    if (got.status !== "SUCCESS") throw new TxFailed(`Transaction ${got.status.toLowerCase()} (${hash})`);
-    let result;
-    try { result = got.returnValue === undefined ? undefined : unwrap(tx.options.parseResultXdr(got.returnValue)); } catch (e) {
-      if (e instanceof ContractError) throw e;
-      console.warn("could not decode return value of", hash, e?.message);
+    const { contractId, method } = tx.options;
+    checkBuilt(tx.built, contractId, method, this.mumId);
+    const func = tx.built.operations[0].func;
+    const auth = await (await this.passkey()).signAuth(tx);
+    const server = (this.rpc ||= new rpc.Server(RPC));
+    const raw = new TransactionBuilder(await busyRetry(() => server.getAccount(this.mum.publicKey())), { fee: "100", networkPassphrase: PASS })
+      .addOperation(Operation.invokeHostFunction({ func, auth }))
+      .setTimeout(120).build();
+    const sim = await busyRetry(() => server.simulateTransaction(raw));
+    if (rpc.Api.isSimulationError(sim)) {
+      const m = /Error\(Contract, #(\d+)\)/.exec(String(sim.error));
+      throw m ? new ContractError(+m[1], contractId) : new Error(`Testnet couldn't run the signed call: ${String(sim.error).slice(0, 120)}`);
     }
-    return { hash, result };
+    padSim(sim);
+    const ready = rpc.assembleTransaction(raw, sim).build();
+    checkBuilt(ready, contractId, method, this.mumId);
+    ready.sign(this.mum);
+    return this.submitSigned(ready, (v) => tx.options.parseResultXdr(v));
   }
 
   /** Sign, send and wait for the ledger. The SDK's own wait checks at 1,
@@ -207,18 +216,22 @@ export class Chain {
    * while a transaction is in flight). */
   async send(tx) {
     if (!tx.signed) { pad(tx); checkBuilt(tx.built, tx.options.contractId, tx.options.method); await tx.sign(); }
+    return this.submitSigned(tx.signed, (v) => tx.options.parseResultXdr(v));
+  }
+  /** Send a signed transaction, wait for the ledger, decode its result. */
+  async submitSigned(signed, parse) {
     const server = (this.rpc ||= new rpc.Server(RPC));
     let sub;
     for (let i = 0; ; i++) {
       // Resending the same signed transaction is safe: same hash, so the
       // network treats it as a duplicate, never as a second payment.
-      sub = await busyRetry(() => server.sendTransaction(tx.signed));
+      sub = await busyRetry(() => server.sendTransaction(signed));
       if (sub.status !== "TRY_AGAIN_LATER" || i >= 4) break;
       await sleep(1000);
     }
     // The hash is ours to compute, never the server's to tell us: it ends up
     // in links on the page.
-    const hash = hex(tx.signed.hash());
+    const hash = hex(signed.hash());
     if (sub.hash && sub.hash !== hash) throw new Error("Testnet answered about a different transaction. Nothing more was sent.");
     if (sub.status === "ERROR" || sub.status === "TRY_AGAIN_LATER") throw new TxFailed(`Transaction not accepted: ${sub.status.toLowerCase()} (${hash})`);
     const got = await this.await(hash);
@@ -227,7 +240,7 @@ export class Chain {
     // The tx is in a ledger. Decoding its return value occasionally fails in
     // the SDK; callers then read the facts from the contracts instead.
     let result;
-    try { result = got.returnValue === undefined ? undefined : unwrap(tx.options.parseResultXdr(got.returnValue)); } catch (e) {
+    try { result = got.returnValue === undefined ? undefined : unwrap(parse(got.returnValue)); } catch (e) {
       if (e instanceof ContractError) throw e;
       console.warn("could not decode return value of", hash, e?.message);
     }
@@ -306,12 +319,25 @@ export class Chain {
  * doubles the wait. Declare a small margin, and pay for it: +1 KB written,
  * +10% CPU, and twice the resource fee plus 0.001 XLM. */
 export function pad(tx) {
-  const d = tx.simulationData.transactionData; // fields are plain properties in this SDK
-  const r = d.resources;
-  tx.simulationTransactionData = new SorobanDataBuilder(d)
-    .setResources(Math.ceil(r.instructions * 1.1), r.diskReadBytes, r.writeBytes + 1024)
-    .setResourceFee((BigInt(d.resourceFee) * 2n + 10_000n).toString())
-    .build();
+  tx.simulationTransactionData = padded(tx.simulationData.transactionData).build();
+}
+/** The same margin for a raw simulation result (the passkey path), before
+ * it is assembled into a transaction. */
+export function padSim(sim) {
+  const b = padded(sim.transactionData.build());
+  sim.transactionData = b;
+  const built = b.build();
+  sim.minResourceFee = String(typeof built.resourceFee === "function" ? built.resourceFee() : built.resourceFee);
+}
+function padded(d) {
+  // Accept both forms: SDK plain objects (`resources` field) and XDR
+  // objects (`resources()` method).
+  const r = typeof d.resources === "function" ? d.resources() : d.resources;
+  const get = (o, k, x) => (typeof o[k] === "function" ? Number(o[k]()) : Number(o[x ?? k]));
+  const fee = typeof d.resourceFee === "function" ? BigInt(d.resourceFee().toString()) : BigInt(d.resourceFee);
+  return new SorobanDataBuilder(d)
+    .setResources(Math.ceil(get(r, "instructions") * 1.1), get(r, "diskReadBytes"), get(r, "writeBytes") + 1024)
+    .setResourceFee((fee * 2n + 10_000n).toString());
 }
 
 /** Calls that need the vault owner's own authorisation. */

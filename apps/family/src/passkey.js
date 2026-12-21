@@ -9,6 +9,9 @@
 // Fees are paid by Ada's throwaway testnet key, which never signs for her
 // money: only the passkey can.
 import { SmartAccountKit, LocalStorageAdapter } from "smart-account-kit";
+// (The kit's own signAndSubmit re-simulates without a resource margin, so
+// about half of the payments failed on the ledger with "resource limit
+// exceeded". The app does that last step itself, as for key-signed calls.)
 import { PASS, RPC } from "./chain.js";
 
 // The smart-account code and WebAuthn verifier on testnet that the kit
@@ -57,17 +60,21 @@ export class Passkey {
     return this.ready;
   }
 
-  /** Sign the call's authorisation with the passkey (one prompt), then
-   * submit with the fee key. The caller has already checked the call. */
-  async signAndSubmit(tx) {
+  /** Sign the call's authorisation entries with the passkey (one prompt).
+   * Only those entries: re-simulating, fees and submitting stay with the
+   * app (chain.js), which checks the result again before the fee key signs.
+   * Returns the signed authorisation entries. */
+  async signAuth(tx) {
     await this.connect();
-    const r = await this.kit.signAndSubmit(tx, { forceMethod: "rpc" });
-    if (!r?.success) {
-      const msg = String(r?.error?.message ?? r?.error ?? "The passkey payment didn't go through");
-      const err = new Error(/NotAllowed|cancel|abort/i.test(msg) ? "The passkey request was cancelled. Nothing was sent." : msg);
-      err.cancelled = /NotAllowed|cancel|abort/i.test(msg);
+    try {
+      await this.kit.sign(tx);
+    } catch (e) {
+      const msg = String(e?.message ?? e);
+      const cancelled = /NotAllowed|cancel|abort/i.test(`${e?.name} ${msg}`);
+      const err = new Error(cancelled ? "The passkey request was cancelled. Nothing was sent." : msg);
+      err.cancelled = cancelled;
       throw err;
     }
-    return r.hash;
+    return tx.built.operations[0].auth;
   }
 }
