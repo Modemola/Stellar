@@ -12,6 +12,7 @@ const REFUSED = {
   NotGuardian: "Only Ada's guardian can do that.",
   AmountTooSmall: "That payment is too small to count as a report.",
   StakeLocked: "Tolu's block warned the network, so $100 stays in Ada's vault for 30 days to back that warning. Try a smaller amount.",
+  GuardianTooNew: "Tolu became Ada's guardian moments ago. A new guardian can block straight away but can't let payments through early yet, so a scammer who talks someone into making them guardian gains nothing.",
   TooSoon: "The test faucet was used a moment ago. Try again in a minute.",
 };
 export const OFFLINE = "Can't reach Stellar testnet right now. Check your connection and try again.";

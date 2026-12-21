@@ -60,12 +60,18 @@ const scenarios = {
     const { page } = await open(browser);
     await toPause(page);
     await page.waitForSelector("#g-approve", { timeout: 30000 });
+    // Tolu became guardian moments ago: "Let it through" waits out the
+    // settling-in time (a scammer made guardian can't rush money out), with a
+    // countdown. Blocking works at once.
+    const early = await page.locator("#g-approve").evaluate((b) => ({ disabled: b.disabled, text: b.textContent }));
+    if (!early.disabled || !/Possible in \d+:\d\d/.test(early.text)) throw new Error(`expected a settling-in countdown, got ${JSON.stringify(early)}`);
+    await page.waitForFunction(() => !document.getElementById("g-approve")?.disabled, null, { timeout: 120000 });
     await page.click("#g-approve");
     await page.waitForFunction(() => /let it through/.test(document.getElementById("galert").textContent), null, { timeout: 60000 });
     await page.waitForTimeout(5000); // let a chain refresh run: the money must stay gone
     const b = await bal(page);
     if (b !== 1070) throw new Error(`balance ${b}, expected 1070`);
-    return { page, note: "Tolu let it through; balance stays $1,070 after a chain refresh" };
+    return { page, note: `countdown shown first ("${early.text}"); then Tolu let it through and the balance stays $1,070` };
   },
   async reload(browser) {
     const { page } = await open(browser);

@@ -21,6 +21,7 @@ group("contract refusals", () => {
     try { refused(refusal(3), CONTRACTS.firewall); } catch (e) { expect(e.kind).toBe("AmountTooSmall"); }
     try { refused(refusal(5), CONTRACTS.firewall); } catch (e) { expect(e.kind).toBe("VerifiedByOther"); }
     try { refused(refusal(15), CONTRACTS.vault); } catch (e) { expect(e.kind).toBe("StakeLocked"); }
+    try { refused(refusal(16), CONTRACTS.vault); } catch (e) { expect(e.kind).toBe("GuardianTooNew"); }
     try { refused(refusal(1), CONTRACTS.faucet); } catch (e) { expect(e.kind).toBe("TooSoon"); }
   });
   it("leave successful and non-contract simulations alone", () => {
@@ -42,6 +43,7 @@ group("describe(error)", () => {
     expect(describe(coded(6))).toBe("That payment was already settled.");
     expect(describe(coded(1, CONTRACTS.faucet))).toMatch(/faucet/);
     expect(describe(coded(15))).toMatch(/\$100 stays in Ada's vault/);
+    expect(describe(coded(16))).toMatch(/can block straight away/);
   });
   it("names an unexpected refusal instead of hiding it", () => {
     expect(describe(coded(13))).toBe("The contract refused this (GuardianIsRecipient).");
@@ -101,5 +103,40 @@ group("slow ledger", () => {
   it("keeps the 'hasn't confirmed yet' message as it is: the payment may still land", () => {
     const m = "Testnet hasn't confirmed ab12cd34… yet. Refresh in a minute to see if it went through.";
     expect(describe(new Error(m))).toBe(m);
+  });
+});
+
+// ------------------------------------------------ signing safety (Dec 21)
+import { Account, Keypair as KP, Operation, TransactionBuilder, Networks as N, nativeToScVal } from "@stellar/stellar-sdk";
+import { checkBuilt, checkWasm, MAX_FEE } from "./chain.js";
+import dep from "../../../deployments/testnet.json";
+
+function built(contractId, method, fee = "100000") {
+  const src = new Account(KP.random().publicKey(), "1");
+  return new TransactionBuilder(src, { fee, networkPassphrase: N.TESTNET })
+    .addOperation(Operation.invokeContractFunction({ contract: contractId, function: method, args: [nativeToScVal(1, { type: "u64" })] }))
+    .setTimeout(30).build();
+}
+
+group("before signing", () => {
+  it("accepts exactly the call the app asked for", () => {
+    expect(() => checkBuilt(built(CONTRACTS.vault, "cancel"), CONTRACTS.vault, "cancel")).not.toThrow();
+  });
+  it("refuses another contract, another method, or a huge fee", () => {
+    expect(() => checkBuilt(built(CONTRACTS.firewall, "cancel"), CONTRACTS.vault, "cancel")).toThrow(/wasn't signed/);
+    expect(() => checkBuilt(built(CONTRACTS.vault, "withdraw"), CONTRACTS.vault, "cancel")).toThrow(/wasn't signed/);
+    expect(() => checkBuilt(built(CONTRACTS.vault, "cancel", String(MAX_FEE + 1n)), CONTRACTS.vault, "cancel")).toThrow(/wasn't signed/);
+  });
+  it("refuses authorisation that would need another signature", () => {
+    const b = built(CONTRACTS.vault, "cancel");
+    const fake = { operations: [{ ...b.operations[0], auth: [{ toJSON: () => ({ credentials: { address: { address: "G…" } } }) }] }], fee: b.fee };
+    expect(() => checkBuilt(fake, CONTRACTS.vault, "cancel")).toThrow(/wasn't signed/);
+  });
+  it("trusts contract code only if it matches the pinned hash", () => {
+    const wasm = new Uint8Array([0, 97, 115, 109]);
+    const pinned = Uint8Array.from(Buffer.from(dep.wasmHashes.vault, "hex"));
+    expect(checkWasm(CONTRACTS.vault, wasm, pinned)).toBe(wasm);
+    expect(() => checkWasm(CONTRACTS.vault, wasm, new Uint8Array(32))).toThrow(/pinned/);
+    expect(() => checkWasm("CUNKNOWN", wasm, pinned)).toThrow(/pinned/);
   });
 });
