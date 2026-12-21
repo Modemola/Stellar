@@ -1,6 +1,7 @@
 {
   "name": "pause-scripts",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "description": "Deploy Pause to Stellar testnet and replay the scam story on-chain.",
   "scripts": {
