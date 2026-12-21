@@ -25,6 +25,16 @@ cd apps/family && npm ci && npm run dev     # then open http://localhost:5200
 
 A three-step strip at the top ("The network checks", "Risky payments pause", "One block warns every wallet") lights up as the story reaches each step.
 
+## Who would use it, and why they'd pay
+
+**Families** use it for free. An older parent keeps their own money, and a grown-up child is their guardian.
+
+**Wallets and payment apps on Stellar are the buyers.** When their customer is scammed, they pay for it in refunds, support costs and lost trust. Regulators are already moving that cost onto payment firms: since 7 October 2024, UK firms must refund bank-transfer scam victims up to £85,000, **split 50:50 between the sending and the receiving firm** ([Payment Systems Regulator](https://www.psr.org.uk/news-and-updates/latest-news/news/psr-confirms-its-decision-on-app-scams-reimbursement/)). That rule covers bank transfers, not crypto, but it shows where the cost is heading: onto the firms that could have seen the scam coming. A sending firm that sees a flagged account before the money leaves avoids the loss. A receiving firm that sees one of its own accounts being flagged can act before the money is cashed out.
+
+**Adopting it is cheap.** Reading a verdict is one contract call, run as a free simulation, with no fee and no signature. The [partner page](https://modemola.github.io/Stellar/partner.html) shows the ~10 lines a wallet needs, and [AI agents](#for-ai-agents) can use `check-recipient`. A wallet that also runs vaults for its users adds their blocks to the shared signal, so each wallet that joins makes the warnings better for every other wallet.
+
+**Not proven yet:** no wallet or payment firm has integrated Pause, and no one outside the team has tested it yet.
+
 ## What's on testnet
 
 | Piece | What it does | Contract |
