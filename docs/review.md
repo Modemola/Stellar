@@ -188,3 +188,23 @@ A second pass fixed what was still weak:
 | An occasional layout shift (0.023) on phone runs | The vault re-read could replace the pending hold before our own submit returned, so the card lost its "Confirming…" line and then gained the explorer link. The re-read now keeps the pending flag until our submit finishes (the failure path still deletes the hold, so it can't get stuck) | 10 phone story runs | 10 of 10 at 0.000, no page errors |
 | Speed | | 3 alternating pairs each, 4x CPU, previous build against this one | Phone 0.22% against 0.21% of frames over 33 ms (5–6 frames a run on both), desktop 0.25% against 0.24%: within run-to-run noise; taps 16–37 ms; 8 paths, 2 passkey runs and a 3-minute soak pass |
 
+
+### The share moment (Dec 21)
+
+The question: what would someone screenshot or send? Before this change, nothing was made to be shared. The block screen said the right thing, but it was a small card inside a phone mock-up, and a screenshot of it proves nothing (anyone can fake a screenshot, and it never updates).
+
+The design: **a scam warning that can't be faked.** After Tolu's block flags the account, her card says "You stopped a $900 scam" and offers a red **Share the warning** button. What it shares is a link, `warn.html?a=<address>`, plus a picture for chats. The link carries only the address; the page asks the firewall live when it's opened. It shows *Danger* only if established families really blocked the account. If the network stops warning, the page says so (in grey, never "safe"). Phones get the system share sheet with the picture; desktops get a panel with the picture, the link, **Copy link** and **Save picture**. Chat apps show a preview image (`og-warning.png`); the app's own link has one too (`og.png`).
+
+| Check | Result |
+|---|---|
+| Story test (390, 320 and 1280 px) now taps Share, checks the link holds only the address and the block's hash, checks the 1080×1350 picture, opens the link and expects *Danger* | Pass, no page errors |
+| Warning page: the story's scam, the pharmacy (no warning), a brand-new account (caution, no scam advice), a mistyped address (checksum fails: "broken link", not a network error), offline, 320 px, dark mode | All as designed; no horizontal overflow, no page errors. The first version showed the full scam advice for a merely new account, a technical error for a mistyped address, and a stray "Ask again" button; all fixed |
+| A fake link (threat model row 20) | The page says only what the firewall says; names come from the app's own list, never the link |
+| Unit tests for the link and the share text | 38/38 |
+| Smallest phone (320×568) | The "Blocked" message covered the button; the card now scrolls it clear |
+| Speed, 3 alternating pairs against `main`, 4x CPU | The first version cost 230–390 ms on the Share tap (the picture was encoded again) and a layout shift (the card grew). Fixed: the picture is drawn once in idle time after the block (19–43 ms) and reused; the card was tightened to fit its old height. Final: Share tap 22–36 ms; layout shift 0.000; phone frames over 33 ms 0.29% against 0.21% (one or two more per run, from drawing the picture), desktop 0.29% against 0.26% |
+| Paths, 2 passkey runs, 3-minute soak | Pass |
+
+**What the soak test broke, and the fix.** The 3-minute soak run at 21:08 UTC had a bot block an unusual payment to the demo pharmacy. A block flags an account for 30 days and nothing can undo it (by design), so every visitor's step 1 turned from "sent at once" into "waits 2 minutes". Found by the next story run. Fixes: the soak test now cannot block anyone but the scam account (checked: a block on a pharmacy payment is stopped, on the scam it goes through); `scripts/new-pharmacy.mjs` set up a fresh pharmacy the same way the deploy script does ([tx](https://stellar.expert/explorer/testnet/tx/f4de1e5fda2c9ea10d73d54a014e365fa5ed954e44c1bee24a1b8fea05c79cc4)), and `npm run seed` gave it good standing (3 families, no longer new to the network); `npm run verify` passes. The old account is kept on the record (`retiredPayees`) and the radar names it as retired.
+
+**Still weak:** any visitor can do what the bot did, by sending the pharmacy an unusual amount and then blocking it as Tolu. That is the product working as designed (one family's block is a warning), but in a shared demo it can spoil step 1 for later visitors. The recovery is one command; a contract change (for example, caution only after two families) would need a redeploy and is left as a decision. Also unchanged and older than this work: at 320×568 the call screen shifts Ada's payee list once (layout shift 0.043 on `main` too).

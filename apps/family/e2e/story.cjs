@@ -14,7 +14,8 @@ const shots = process.env.SHOTS || "";
 (async () => {
   const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "localhost,127.0.0.1" } : undefined;
   const browser = await chromium.launch({ proxy });
-  const page = await (await browser.newContext({ ...(dev || { viewport: { width: W, height: H }, deviceScaleFactor: Number(process.env.DSF) || 1 }), colorScheme: process.env.SCHEME || "light" })).newPage();
+  const ctx = await browser.newContext({ ...(dev || { viewport: { width: W, height: H }, deviceScaleFactor: Number(process.env.DSF) || 1 }), colorScheme: process.env.SCHEME || "light" });
+  const page = await ctx.newPage();
   const errors = [];
   const perf = !!process.env.PERF;
   if (perf) {
@@ -105,6 +106,36 @@ const shots = process.env.SHOTS || "";
   mark("Ada balance after: " + (await page.locator("#bal").textContent()));
   const radar = (await page.locator("#rrows").textContent()).replace(/\s+/g, " ").trim();
   mark("radar: " + radar.slice(0, 160));
+  // The share moment: Tolu's card offers the warning; without a share sheet
+  // (headless desktop) a panel shows the picture and the link, and the link
+  // opens a page that asks the firewall live.
+  await tab("g");
+  // A PERF run against an older build (no share button) waits the same time and skips the rest.
+  const hasShare = await page.locator("#g-share").count();
+  if (!hasShare && !perf) throw new Error("no Share the warning button after the block");
+  await page.waitForTimeout(3500); // the picture is drawn ahead, after the moment's animation
+  if (hasShare) {
+  await click("#g-share");
+  await page.waitForSelector("#sharebox:not([hidden]) img", { timeout: 10000 });
+  const link = await page.locator("#share-url").inputValue();
+  const scam = await page.evaluate(() => window.__pause.SCAM);
+  if (!link.includes("warn.html?a=" + scam) || !/[?&]tx=[0-9a-f]{64}/.test(link)) throw new Error("share link wrong: " + link);
+  const img = await page.locator("#sharebox img").evaluate((i) => [i.naturalWidth, i.naturalHeight]);
+  if (img[0] !== 1080 || img[1] !== 1350) throw new Error("share picture size " + img);
+  const draw = await page.evaluate(() => performance.getEntriesByName("share-draw").map((m) => Math.round(m.duration)));
+  mark(`share panel: picture ${img.join("x")}, drawn in ${draw.join(", ")} ms, link ${link.replace(/^.*\//, "").slice(0, 40)}…`);
+  await shot("6share");
+  if (shots) {
+    const b64 = await page.locator("#sharebox img").evaluate((i) => { const c = document.createElement("canvas"); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext("2d").drawImage(i, 0, 0); return c.toDataURL().split(",")[1]; });
+    require("fs").writeFileSync(`${shots}/${W}-card.png`, Buffer.from(b64, "base64"));
+  }
+  const wp = await ctx.newPage();
+  await wp.goto(link);
+  await wp.waitForSelector("#wverdict.lv2", { timeout: 40000 });
+  mark("warning link opens: " + (await wp.locator("#whead").textContent()) + " · " + (await wp.locator("#wfacts").textContent()).slice(0, 70));
+  if (shots) await wp.screenshot({ path: `${shots}/${W}-7warn.png`, fullPage: true });
+  await wp.close();
+  }
   if (perf) {
     const P = await page.evaluate(() => window.__perf);
     const f = P.frames.filter((d) => d < 1000); // ignore background-tab gaps
