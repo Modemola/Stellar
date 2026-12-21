@@ -12,7 +12,7 @@
     "faucet_deploy": "87148c680ee35dc9ca5d202bf55a5b30e74dbe50173dab4f55f75317365014a0",
     "firewall_set_vault": "2f3c43b091653f70b7cfd1c6a8a8f83401a34bf45017bbfcedf4f8982e2386a4",
     "token_set_admin": "6f13659c7e57f3c0471630f3090da48a1a3095f9d502c68ca5da4c03415ac50b",
-    "payee_pharmacy": "bd617079ae85b1179a0ba9eb2377bcca8736add42ce07e4484836e0631f18ed6",
+    "payee_pharmacy": "f4de1e5fda2c9ea10d73d54a014e365fa5ed954e44c1bee24a1b8fea05c79cc4",
     "payee_scam": "b75e05bb0706cd2658cdca217a66f411b89c9be42f5ff5cc8d2dc96cbd70e113",
     "council_multisig": "51c4972ed7d648399bddb992d4676bba38fc39cdea6338927ef6be21725707c1",
     "firewall_propose_admin": "378403ebe8073867d8d235e36b7260689fcd7c5e3622695ea15c7f7bd687a296",
@@ -43,7 +43,7 @@
   },
   "payees": {
     "pharmacy": {
-      "address": "GCYFMGO5AKSQOINP42Y3VURN6X3N764AUE3OQLGQSKIEYUKCUAVUF3QI",
+      "address": "GAW6KZ755GHN3VHZGCEKHTDY2G5JA6WME52NIFNZ6XM4LAARXQGZZCUM",
       "label": "Lagos Pharmacy"
     },
     "scam": {
@@ -69,5 +69,14 @@
     "faucetUsdPerDay": 2000000,
     "knownAfterFamilies": 3,
     "note": "Every rule is on; testnet clocks and amounts are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay (and a new guardian's settling-in time), a family's block counts after 2 payments + 7 days with $200 kept in the vault, 7-day delay for new vaults/attesters. Anti-smear limits are the real values: 3 counted blocks and 10 new vouches per family per 30 days, stake locked 30 days after a counted block; a recipient is 'known' after 3 established families with distinct guardians each paid it at least $50. Vault rules are fixed at deploy (no admin, no upgrade)."
-  }
+  },
+  "retiredPayees": [
+    {
+      "address": "GCYFMGO5AKSQOINP42Y3VURN6X3N764AUE3OQLGQSKIEYUKCUAVUF3QI",
+      "label": "Lagos Pharmacy",
+      "setupTx": "bd617079ae85b1179a0ba9eb2377bcca8736add42ce07e4484836e0631f18ed6",
+      "retiredAt": "2026-12-21T21:15:18.051Z",
+      "reason": "Flagged on Dec 21 by our own soak test: a bot blocked an unusual payment to it. The soak test can no longer block anyone but the scam account."
+    }
+  ]
 }
