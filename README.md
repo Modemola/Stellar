@@ -8,8 +8,8 @@ When a scammer talks someone into sending money, Pause holds the payment, a fami
 
 **The 60-second tour**
 
-1. Open **https://modemola.github.io/Stellar/**. Within about 2 seconds it reads the shared firewall live: "Bank Security Team" is flagged by 32+ families (most from our own test runs), and any wallet that asks is told *Danger*.
-2. Play Ada's story (about a minute): pay the pharmacy (it goes at once), answer the fake bank's call, send $900 (it pauses), then switch to Tolu's phone and tap **Block**.
+1. Open **https://modemola.github.io/Stellar/**. Within about 2 seconds a card reads the shared firewall live and shows the verdict, **DANGER**: "Bank Security Team" is flagged by 32+ families (most from our own test runs).
+2. Play Ada's story (under a minute): press **Send** for the pharmacy (already filled in; it goes at once), answer the fake bank's call, send $900 (it pauses), then tap **Go to Tolu's phone** and **Block**.
 3. Tap **What another wallet sees**: a wallet that never met Ada checks the same account and gets the warning.
 
 Contract IDs and transactions are in [What's on testnet](#whats-on-testnet). `./check.sh --chain` runs every test and confirms the deployed contracts are this code.
@@ -27,9 +27,9 @@ cd apps/family && npm ci && npm run dev     # then open http://localhost:5200
 ```
 
 1. Ada's vault is opened and funded on testnet (~15 s, each step linked to the explorer). Meanwhile a card shows what the shared firewall tells every wallet, right now, about the scam account she is about to meet.
-2. **Ada pays her pharmacy $30.** The network says *clear*, and it's sent at once.
+2. **Ada pays her pharmacy $30.** The payment is already filled in; press **Send**. The network says *clear*, and it's sent at once.
 3. **The phone rings.** "Your bank" tells her to move $900 to a "safe account". She sends it. The network says *danger* (the account is new to the network and the amount is unusual), so the payment **pauses**.
-4. **Tolu's phone** reads the pause from the chain. She taps **Block**: the money goes back to Ada, and the scam account is **flagged for every wallet**. The count shown is the real number of families who blocked it on the shared firewall (shown as "32+" once it reaches the cap below). Most of those families come from our own automated test runs (the end-to-end and soak tests play the story with fresh accounts each time); judges' and visitors' blocks add to the same count. The radar also lists accounts blocked outside the story, such as the one each `npm run smoke` run flags; the app marks those as unnamed and says so.
+4. **Tolu's phone** (on a phone, the paused card has a **Go to Tolu's phone** button) reads the pause from the chain. She taps **Block**: the money goes back to Ada, and the scam account is **flagged for every wallet**. The count shown is the real number of families who blocked it on the shared firewall (shown as "32+" once it reaches the cap below). Most of those families come from our own automated test runs (the end-to-end and soak tests play the story with fresh accounts each time); judges' and visitors' blocks add to the same count. The radar also lists accounts blocked outside the story, such as the one each `npm run smoke` run flags; the app marks those as unnamed and says so.
 5. **"What another wallet sees"** plays a different wallet that never saw Ada. One tap checks the scam account, the pharmacy, or a brand-new random account against the shared firewall, live. It shows the ~10 lines of code any wallet needs.
 6. **An AI agent asks first** (same page): an agent asked to make three payments checks each recipient and follows one rule: clear, pay; caution, ask its human; danger, refuse. See [For AI agents](#for-ai-agents).
 
@@ -195,8 +195,8 @@ Measured with Playwright through the whole story on testnet, CPU throttled 4× t
 
 | | Phone 390×844 (3 runs) | Desktop 1280×900 (3 runs) |
 |---|---|---|
-| Frames over 33 ms | 0.08% (previous build 0.12%) | 0.26% (previous build 0.22%) |
-| Tap to next paint | 17–30 ms | 18–30 ms |
+| Frames over 33 ms | 0.22% (previous build 0.21%) | 0.25% (previous build 0.24%) |
+| Tap to next paint | 16–37 ms | 16–32 ms |
 | Layout shift (CLS) | 0.000 | 0.000 |
 | Long tasks | ~250 ms SDK start-up at page load (before any input) | same |
 
