@@ -1,0 +1,305 @@
+/* g5: the network made visible, a brand, lettering, and motion that tells
+   the story. Motion is transform/opacity only; everything is off for
+   reduced motion (see the end). */
+
+/* ---------- lettering ---------- */
+@font-face{font-family:"Schibsted Grotesk";src:url(./fonts/schibsted-grotesk.woff2) format("woff2");font-weight:400 900;font-style:normal;font-display:optional;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{--page:light-dark(#efece6,#141311);--amber:light-dark(#9a6a00,#f2c14e);--ease:cubic-bezier(.2,.9,.25,1)}
+.g5 body{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+.g5 .dur{font-variant-numeric:tabular-nums}
+.g5 .bal .c{font-size:.5em;font-weight:700;color:var(--mute);letter-spacing:0;margin-left:1px}
+
+/* ---------- brand + header ---------- */
+.mark{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:34px;height:34px;border-radius:11px;background:var(--ink);flex:none}
+.mark i{width:5px;height:15px;border-radius:3px;background:light-dark(#7cc7ff,#0a6ab8)}
+.g5 .brand{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.g5 .wm{font-weight:800;font-size:22px;letter-spacing:-.03em}
+.g5 h1{font-size:clamp(32px,5.2vw,60px);line-height:.98;letter-spacing:-.04em;max-width:13ch;margin-bottom:12px}
+.g5 .top p{max-width:52ch;text-wrap:pretty}
+.g5 .live{margin-top:14px}
+
+/* ---------- the network behind the phones ---------- */
+.g5 .world{position:relative;isolation:isolate}
+.g5 .stage::before{display:none}
+/* Fixed size (set by net.js), so page content changes never repaint it. The
+   soft light lives here too, for the same reason. */
+.net{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;pointer-events:none;overflow:hidden;contain:strict;background:radial-gradient(50% 45% at 72% 8%,light-dark(#fffaf0,#ffffff0a),transparent 70%),radial-gradient(45% 35% at 50% 62%,light-dark(#f7f3ea,#7cc7ff0a),transparent 70%)}
+.net svg{position:absolute;left:0;top:0}
+.net path{fill:none;stroke:light-dark(#dcd6ca,#292824);stroke-width:1}
+.nd{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:light-dark(#cdc6b8,#3b3934)}
+.nd.w{left:-6px;top:-6px;width:12px;height:12px;background:var(--page);box-shadow:0 0 0 2px light-dark(#c3bcad,#4a4740)}
+.nd b{position:absolute;inset:-1px;border-radius:50%;opacity:0;background:var(--lit,var(--bad))}
+.ripple{position:absolute;left:0;top:0;width:320px;height:320px;border-radius:50%;opacity:0;pointer-events:none;background:radial-gradient(closest-side,transparent 86%,var(--c) 92%,transparent 98%)}
+@supports (color:color-mix(in srgb,red 50%,blue)){.ripple{background:radial-gradient(closest-side,transparent 80%,color-mix(in srgb,var(--c) 45%,transparent) 92%,transparent 100%)}}
+.legend{display:flex;align-items:center;justify-content:flex-end;gap:8px;max-width:1100px;margin:-28px auto 0;padding:0 max(16px,4vw) 18px;font-size:12px;color:var(--mute)}
+.legend i{width:10px;height:10px;border-radius:50%;background:var(--page);box-shadow:0 0 0 2px light-dark(#c3bcad,#4a4740)}
+
+/* ---------- phones ---------- */
+.g5 .phone::before{z-index:6}
+.g5 .who b{letter-spacing:-.01em}
+.g5 .bal{letter-spacing:-.035em}
+.g5 .amts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.g5 .amts button{font-weight:600}
+.g5 .pay button{transition:transform .12s,box-shadow .2s,border-color .2s}
+.g5 .tag.new{background:light-dark(#fde8e4,#3a1a15);color:var(--bad);border-radius:999px;padding:3px 9px;font-size:12px;line-height:1.3;text-align:right}
+@media(hover:hover){.g5 .pay button:hover,.g5 .amts button:hover{border-color:light-dark(#cfcac0,#4a4740)}.g5 .send:not([disabled]):hover{filter:brightness(1.12)}}
+.g5 .send{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.2;padding:8px 14px;transition:transform .12s,background-color .25s,filter .2s}
+.g5 .send small{font-size:13px;font-weight:600;opacity:.78}
+.g5 .send.risky{background:light-dark(#2a1410,#f4d7cf);color:light-dark(#fff,#2a1410)}
+.g5 .warn{position:relative;padding:12px 14px 12px 44px}
+.g5 .warn::before{content:"!";position:absolute;left:12px;top:12px;width:22px;height:22px;border-radius:50%;background:var(--bad);color:#fff;font-weight:800;font-size:14px;display:grid;place-items:center}
+.g5 .warn.on{animation:enter .35s var(--ease) both}
+
+/* The paused payment: a dial with the time inside, why, and Undo. */
+.g5 .hold{grid-template-columns:auto minmax(0,1fr);gap:10px 14px;padding:14px 16px;align-content:center}
+.dial{position:relative;width:72px;height:72px;display:grid;place-items:center}
+.dial .ring{position:absolute;inset:0;width:100%;height:100%}
+.dial .t{font-weight:800;font-size:16px;letter-spacing:-.02em;color:var(--hold)}
+.dial .ic{width:28px;height:28px;color:var(--mute)}
+.g5 .ring circle{stroke-width:5}
+.hd{display:flex;flex-direction:column;gap:2px}
+.kick{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--hold)}
+.hold.lv2 .kick{color:var(--bad)}
+.hold.lv1 .kick{color:var(--amber)}
+.g5 .hold.done .kick{color:var(--mute)}
+.g5 .hold.done h3{padding-right:0}
+.g5 .hold.done.stopped .hd{padding-right:86px}
+.g5 .hold h3{font-size:17px;line-height:1.25;letter-spacing:-.01em}
+.g5 .hold p{font-size:13.5px;line-height:1.35}
+.chips{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.chips span{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:light-dark(#ffffffb3,#ffffff14);box-shadow:0 0 0 1px light-dark(#b9dcfa,#1f4a6e) inset}
+.chips span.bad{color:var(--bad);box-shadow:0 0 0 1px light-dark(#f2c2b7,#5a2a21) inset}
+.g5 .hold.done{grid-template-columns:auto minmax(0,1fr)}
+.g5 .hold.done .ring{opacity:1}
+.g5 .hold.done .ring .bg{stroke:light-dark(#e3dfd7,#34322d)}
+.hold.done.back .dial .ic{color:var(--good)}
+.hold.done.sent .dial .ic{color:var(--hold)}
+.hold.done.stopped .dial .ic{color:var(--bad)}
+.g5 .hold.done .msg{min-height:0;font-size:15px;line-height:1.35}
+.g5 .hold .acts button{font-weight:600}
+
+/* The next step on Ada's phone. */
+.g5 .oslot .task{justify-content:center;gap:4px;padding:18px;line-height:1.4}
+.g5 .task .kick{color:var(--amber);display:block}
+.g5 .task b{font-size:18px;line-height:1.25;letter-spacing:-.01em;margin:2px 0}
+.pips{display:flex;gap:4px;margin:2px 0 6px}
+.pips i{width:18px;height:4px;border-radius:2px;background:light-dark(#efdca4,#4d4122)}
+.pips i.on{background:var(--amber)}
+.hint{margin-top:10px;font-size:14px;font-weight:700;color:var(--amber)}
+.g5 .task button{align-self:flex-start;background:var(--ink);color:var(--bg);font-weight:700;padding:0 18px;margin-top:12px}
+
+/* ---------- Tolu's alert ---------- */
+.g5 .slot.alert:not(.done){position:relative}
+.g5 .slot.alert:not(.done)::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 3px var(--bad);opacity:0;pointer-events:none;animation:alertpulse 1.2s ease-out 3}
+@keyframes alertpulse{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.04)}}
+.ah{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--bad)}
+.ah i{width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.g5 .slot h3{letter-spacing:-.01em}
+.g5 .block{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.g5 .block svg{width:16px;height:16px}
+.spread{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--mute);line-height:1.35}
+.spread .dots{display:grid;grid-template-columns:repeat(4,10px);gap:5px;flex:none}
+.spread .dots i{position:relative;width:10px;height:10px;border-radius:50%;background:var(--line)}
+.spread .dots i::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--bad);opacity:0;transform:scale(.3);animation:lit .45s var(--ease) both;animation-delay:calc(.35s + var(--i) * 80ms)}
+@keyframes lit{to{opacity:1;transform:none}}
+
+/* ---------- the call ---------- */
+.g5 .call{padding:46px 22px 34px;gap:8px}
+.ctop{font-size:13px;color:#8b909c;letter-spacing:.02em;margin-bottom:10px}
+.g5 .cav{width:96px;height:96px;background:linear-gradient(160deg,#e2553f,#a92f20);box-shadow:0 10px 30px -8px #d2412f88}
+.call.ringing .cav{animation:buzz 1.4s var(--ease) infinite}
+@keyframes buzz{0%,40%,100%{transform:none}5%,15%,25%{transform:rotate(-6deg)}10%,20%,30%{transform:rotate(6deg)}}
+.g5 .cname{letter-spacing:-.02em}
+.wave{display:flex;align-items:center;gap:5px;height:26px;opacity:0;transition:opacity .3s}
+.call.talking .wave{opacity:1}
+.wave i{width:4px;height:26px;border-radius:2px;background:#7cc7ff;transform:scaleY(.18)}
+.call.talking .wave i{animation:wv .9s ease-in-out infinite}
+.wave i:nth-child(2){animation-delay:-.2s!important}.wave i:nth-child(3){animation-delay:-.5s!important}.wave i:nth-child(4){animation-delay:-.1s!important}.wave i:nth-child(5){animation-delay:-.7s!important}.wave i:nth-child(6){animation-delay:-.35s!important}.wave i:nth-child(7){animation-delay:-.6s!important}
+@keyframes wv{0%,100%{transform:scaleY(.18)}50%{transform:scaleY(1)}}
+.g5 .caps{margin-top:8px}
+.g5 .caps p{background:#1f242d;box-shadow:0 1px 0 #ffffff0d inset}
+.g5 .cacts{justify-content:space-around;margin-bottom:24px}
+.g5 .cacts button{flex:none;width:72px;height:72px;min-height:72px;border-radius:50%;padding:0;display:grid;place-items:center;position:relative}
+.g5 .cacts button svg{width:30px;height:30px}
+.g5 .cacts button span{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:8px;font-size:14px;font-weight:600;color:#c9ccd4;white-space:nowrap}
+.g5 .cacts .c-no svg{transform:rotate(135deg)}
+.call.ringing .c-ok svg{animation:wiggle 1.4s var(--ease) infinite}
+@keyframes wiggle{0%,50%,100%{transform:none}10%,30%{transform:rotate(-14deg)}20%,40%{transform:rotate(14deg)}}
+
+/* ---------- set-up sheet ---------- */
+.prog{position:absolute;left:0;right:0;top:0;height:4px;overflow:hidden;border-radius:inherit}
+.prog i{display:block;height:100%;background:var(--hold);transform-origin:left;transform:scaleX(0);transition:transform .7s var(--ease)}
+.mark.big{width:56px;height:56px;border-radius:18px;gap:6px}
+.mark.big i{width:8px;height:24px;border-radius:4px}
+.setup .mark i{animation:breathe 1.6s ease-in-out infinite}
+.setup .mark i+i{animation-delay:.25s}
+.setup.ok .mark i{animation:none}
+@keyframes breathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.55)}}
+.g5 .steps li{grid-template-columns:22px minmax(0,1fr) auto}
+.g5 .steps li .tx{grid-column:2/-1}
+.dur{font-size:12px;color:var(--mute)}
+.g5 .steps li.ok{animation:enter .3s var(--ease) both}
+
+/* ---------- feeds ---------- */
+.g5 .feed .row-new{animation:enter .35s var(--ease) both}
+.g5 .feed .status.bump{display:inline-block;animation:pop .45s cubic-bezier(.2,1.5,.4,1)}
+
+/* ---------- phone tabs (narrow screens): sticky, with a sliding pill ---------- */
+@media(max-width:760px){
+  .g5 .long{display:none}
+  .g5 .top{padding-top:16px}
+  .g5 .brand{margin-bottom:10px}
+  .g5 h1{font-size:clamp(30px,8.6vw,38px);max-width:none}
+  .g5 .top p{font-size:15.5px}
+  .g5 .bar{gap:6px;margin-top:12px}
+  .g5 .bar button,.g5 .bar a.btn{font-size:14.5px;padding:0 12px}
+  .g5 .tabs{display:grid;grid-template-columns:1fr 1fr;position:sticky;top:0;z-index:30;margin:6px 0 0;padding:8px 16px;background:var(--page);gap:0}
+  .g5 .tabs::after{content:"";position:absolute;inset:8px 16px;border-radius:14px;background:light-dark(#e4e0d8,#24231f);z-index:-1}
+  .g5 .tabs::before{content:"";position:absolute;left:19px;top:11px;bottom:11px;width:calc(50% - 22px);border-radius:11px;background:var(--ink);transition:transform .32s var(--ease)}
+  .g5 .tabs[data-tab=g]::before{transform:translateX(calc(100% + 6px))}
+  .g5 .tabs button{position:relative;background:transparent;border:0;font-weight:600;transition:color .25s}
+  .g5 .tabs button[aria-pressed=true]{background:transparent;color:var(--bg)}
+  .g5 .stage{padding-top:10px}
+  .legend{display:none}
+  .net{display:none}
+}
+.g5 .dot{position:relative}
+.g5 .dot.on::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--bad);animation:dotpulse 1.4s ease-out infinite}
+@keyframes dotpulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(2.6);opacity:0}}
+
+@media(prefers-reduced-motion:reduce){.g5 *,.g5 *::before,.g5 *::after{animation:none!important;transition:none!important}.spread .dots i::after{opacity:1;transform:none}}
+/* Very small phones: a tighter pause card so the status area keeps its size. */
+@media(max-width:360px){#galert{--galert:372px}.g5 .hold{padding:12px;gap:8px 10px}.dial{width:58px;height:58px}.dial .t{font-size:14px}.g5 .hold h3{font-size:15.5px}.g5 .hold p{font-size:13px}.kick{font-size:11px}.chips span{font-size:12px;padding:3px 8px}}
+
+/* Tolu's card: the warning travelling across wallets (see playMini). */
+.mininet{position:relative;height:48px;margin:10px 0 4px;border-radius:14px;overflow:hidden;contain:strict;background:light-dark(#e3f3ea,#10201a)}
+.mininet::before{content:"";position:absolute;left:5px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 3px light-dark(#e3f3ea,#10201a),0 0 0 5px var(--bad);z-index:1}
+.mininet .nd{background:light-dark(#b7d3c4,#2f4a3f)}
+.mininet .nd.w{background:light-dark(#e3f3ea,#10201a);box-shadow:0 0 0 2px light-dark(#9fc2b0,#3b5c4e)}
+.mininet path{stroke:light-dark(#c4dccf,#24382f)}
+.spreadtxt{font-size:14px;color:var(--mute);line-height:1.35}
+
+/* ---------- round 2: depth and materials (all static, or transform/opacity) ---------- */
+/* Soft light behind the scene. */
+/* (the soft light is drawn by .net, which never resizes with content) */
+/* Phone status bars (framed phones only). */
+.sbar{position:absolute;top:11px;left:34px;right:30px;z-index:7;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700;letter-spacing:-.01em;pointer-events:none}
+.sbar svg{width:58px;height:13px}
+.phone.oncall .sbar{color:#f2f2f2}
+@media(max-width:760px){.sbar{display:none}}
+/* Ada's balance as a vault card. */
+.vault{position:relative;overflow:hidden;border-radius:22px;padding:14px 16px;color:#f4f6fb;background:linear-gradient(135deg,#1d2638 0%,#0e1420 58%,#14243c 100%);box-shadow:0 16px 30px -20px #0b1220cc,inset 0 1px 0 #ffffff1a}
+.vault::after{content:"";position:absolute;right:-40px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(closest-side,#7cc7ff38,transparent);pointer-events:none}
+.vault .lbl{color:#a9b4c9}
+.g5 .vault .bal{color:#fff;margin-top:2px}
+.g5 .vault .bal .c{color:#8f9cb4}
+.vrow{display:flex;justify-content:space-between;align-items:center}
+.mark.sm{width:24px;height:24px;border-radius:8px;gap:3px;background:#ffffff1c}
+.mark.sm i{width:3.5px;height:10px;border-radius:2px;background:#7cc7ff}
+.vfoot{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:12.5px;font-weight:600;color:#9fb0c9}
+.vfoot i{width:7px;height:7px;border-radius:50%;background:#4fd1a5;box-shadow:0 0 0 3px #4fd1a52e}
+/* Avatars with a little light on them. */
+.g5 .avatar{background-image:linear-gradient(150deg,rgb(255 255 255/.32),rgb(0 0 0/.14));box-shadow:inset 0 0 0 1px rgb(0 0 0/.1),0 2px 6px -2px rgb(0 0 0/.3)}
+/* Paused money looks frozen: soft diagonal frost on the card. */
+.g5 .hold:not(.done){background-image:repeating-linear-gradient(135deg,transparent 0 12px,light-dark(#ffffff59,#ffffff07) 12px 24px),linear-gradient(160deg,light-dark(#e9f5ff,#11273b),light-dark(#d4ebff,#0c1e2f))}
+/* The dial: gradient arc and a knob that travels with the time left. */
+.g5 .ring .fg{stroke-width:5.5}
+/* Step once a second, no transition: a 0.6° move is invisible, and a
+   transition would repaint the dial every frame for the whole pause. */
+.knob{transform-origin:32px 32px}
+.g5 .ring .fg{transition:none}
+.knob circle{fill:#fff;stroke:#2b59ff;stroke-width:2.5}
+/* Receipt icons draw themselves once. */
+.g5 .hold.done .ic path{stroke-dasharray:48;stroke-dashoffset:48;animation:draw .6s .2s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+/* A shield watermark on Tolu's calm card. */
+.g5 #galert.slot:not(.alert){position:relative;overflow:hidden}
+.g5 #galert.slot:not(.alert)::after{content:"";position:absolute;right:16px;bottom:16px;width:56px;height:64px;opacity:.08;pointer-events:none;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z'/%3E%3C/svg%3E") center/contain no-repeat}
+/* Where the coin lands. */
+.spark{position:fixed;left:0;top:0;width:6px;height:6px;border-radius:50%;background:#f2c94c;pointer-events:none;z-index:9;opacity:0}
+@media(prefers-reduced-motion:reduce){.g5 .hold.done .ic path{stroke-dashoffset:0}}
+/* Radar names stay on one line, so "you blocked this" can't grow the row. */
+.g5 .rrow b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Toasts keep a two-line height: changing the message while one is showing
+   ("Sending…" -> "Sent…") must not move it. */
+.g5 .toast{min-height:70px;display:flex;align-items:center}
+.g5 .chip{border-radius:14px}
+
+/* ---------- How it works: three steps that light up as the demo reaches them ---------- */
+.how{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;counter-reset:how}
+.how li{position:relative;display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:18px;background:light-dark(#ffffffb8,#1d1c1ab8);box-shadow:0 0 0 1px light-dark(#e6e1d6,#2e2c28) inset;transition:box-shadow .35s,background-color .35s}
+.how li::before{counter-increment:how;content:counter(how);position:absolute;right:12px;top:10px;font-size:12px;font-weight:800;color:var(--mute)}
+.how b{font-size:15px;line-height:1.2;letter-spacing:-.01em}
+.how li>span:last-child{font-size:13.5px;line-height:1.35;color:var(--mute)}
+.hi{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;margin-bottom:4px;background:light-dark(#efece6,#2a2926);color:var(--mute);transition:background-color .35s,color .35s}
+.hi svg{width:20px;height:20px}
+.how li.on .hi{background:var(--ink);color:light-dark(#7cc7ff,#0a6ab8)}
+.how li[data-s="3"].on .hi{background:var(--bad);color:#fff}
+.how li.now{box-shadow:0 0 0 2px var(--ink) inset}
+.how li.now .hi{animation:pop .45s cubic-bezier(.2,1.5,.4,1)}
+/* Wide screens: the steps sit beside the headline, over the network. */
+@media(min-width:1100px){
+  .g5 .top{display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:56px;align-items:start}
+  .g5 .top>*{grid-column:1}
+  .g5 .how{grid-column:2;grid-row:1/span 6;align-self:center;grid-template-columns:1fr;margin:0}
+  .g5 .how li{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;padding:12px 14px}
+  .g5 .how .hi{grid-row:span 2;margin:0}
+}
+/* Phones: icons and titles only, in one compact row. */
+@media(max-width:760px){
+  .how{gap:6px;margin-top:14px}
+  .how li{padding:10px 8px;gap:2px;align-items:center;text-align:center;border-radius:14px}
+  .how li::before{display:none}
+  .how b{font-size:12.5px;line-height:1.2}
+  .how li>span:last-child{display:none}
+  .hi{width:30px;height:30px;border-radius:10px;margin-bottom:2px}
+  .hi svg{width:18px;height:18px}
+}
+
+/* ---------- Glass: the sticky phone switch (phones only) ----------
+   The one blurred surface in the app: small, and only over the strip of
+   page scrolling beneath it. Measured before/after (see README). */
+@media(max-width:760px){
+  .g5 .tabs{background:var(--page);-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7);box-shadow:0 1px 0 light-dark(#0000000f,#ffffff0d)}
+  .g5 .tabs::after{background:light-dark(#ffffff8c,#2a29268c);box-shadow:0 0 0 1px light-dark(#ffffffa0,#ffffff14) inset,0 6px 18px -10px light-dark(#0000004d,#000000aa)}
+  .g5 .tabs button:not([aria-pressed=true]){color:var(--ink)}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){@media(max-width:760px){.g5 .tabs{background:var(--page)}}}
+/* ---------- first-time judge pass ---------- */
+/* Fixed-height cards: anchor the content instead of centring it, so the
+   spare room sits in one place (before the hint / the buttons). */
+.g5 .oslot .task{justify-content:flex-start}
+.g5 .oslot .task .hint{margin-top:auto;padding-top:10px}
+.g5 .calmcard{justify-content:flex-start;padding:18px}
+.g5 .calmcard .kick{color:var(--good);display:block;margin-bottom:2px}
+.g5 .calmcard .btn{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none;font-size:15px}
+.g5 #galert.alert:not(.done){display:flex;flex-direction:column}
+.g5 #galert.alert:not(.done)>.enter{flex:1;display:flex;flex-direction:column}
+.g5 #galert.alert:not(.done) .next{margin:auto 0 0;padding-top:12px;font-size:14px;line-height:1.4;color:var(--mute)}
+.g5 #galert.alert:not(.done) .acts{padding-top:12px}
+.g5 .slot .acts button{white-space:nowrap;padding-inline:10px}
+/* Phones: a shorter header, so the phones start higher on the first screen. */
+@media(max-width:760px){
+  .g5 .top{padding-top:12px}
+  .g5 .brand{margin-bottom:6px}
+  .g5 h1{font-size:clamp(28px,7.8vw,34px);margin-bottom:8px}
+  .g5 .top p{font-size:15px;line-height:1.45}
+  .g5 .live{margin-top:10px}
+  .g5 .bar{margin-top:8px}
+  .g5 .how{margin-top:12px;gap:8px}
+  .g5 .how li{padding:10px 8px}
+}
+.g5 .caps p.chint{visibility:visible;background:none;box-shadow:none;padding:0;margin:28px 8px 0;text-align:center;color:#ffffff8c;font-size:14.5px;line-height:1.4;text-wrap:balance}
+.g5 .task .hint.busy{color:var(--mute)}
+.g5 .task .hint.busy::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--amber);vertical-align:1px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.2}}
+/* Glass needs both blur and color-mix(); without either, the bar stays solid. */
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) and (color:color-mix(in srgb,red 50%,blue)){@media(max-width:760px){.g5 .tabs{background:color-mix(in srgb,var(--page) 62%,transparent)}}}
+/* Toasts: on phones a snackbar at the bottom of the screen (taps pass
+   through); on wider screens the phone keeps room for them at the bottom. */
+.g5 .toast.snack{position:fixed;left:12px;right:12px;top:auto;bottom:calc(12px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;min-height:0;padding:12px 16px;font-size:14.5px;line-height:1.35;z-index:40;pointer-events:none;border-radius:16px}
+@media(min-width:761px){.g5 .phone{padding-bottom:104px}}
+/* Tolu's activity: rows from the top, with a label and an empty state. */
+.g5 #pg .feed{justify-content:flex-start;min-height:76px}
+.g5 #pg .feed::before{content:"Alerts";font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
+.g5 #pg .feed:not(:has(> *))::after{content:"Nothing yet. You hear from Pause only when it matters.";color:var(--mute);font-size:14px;line-height:1.4}

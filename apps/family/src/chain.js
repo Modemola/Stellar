@@ -1,16 +1,21 @@
 // Everything the app does on Stellar testnet. No secrets ship with the app:
 // each visitor's browser makes its own throwaway testnet keys for "Mum"
 // and "Tolu" (funded by Friendbot) and keeps them in localStorage.
-import { Keypair, Networks, contract, rpc } from "@stellar/stellar-sdk";
+import { Keypair, Networks, SorobanDataBuilder, contract, rpc } from "@stellar/stellar-sdk";
 import dep from "../../../deployments/testnet.json";
 
 export const RPC = "https://soroban-testnet.stellar.org";
+
 export const PASS = Networks.TESTNET;
 export const EXPLORER = "https://stellar.expert/explorer/testnet";
 export const CONTRACTS = dep.contracts;
 export const PAYEES = dep.payees; // { pharmacy: {address,label}, scam: {address,label} }
 export const PARAMS = dep.params.vault; // testnet clocks
 export const UNIT = 1e7;
+// The firewall keeps the newest 32 blocks per account (MAX_BLOCKS in
+// contracts/firewall), so 32 means "at least 32".
+export const MAX_FLAGS = 32;
+export const families = (n) => (n >= MAX_FLAGS ? `${MAX_FLAGS}+ families` : n === 1 ? "1 family" : `${n} families`);
 // Reads are simulations and sign nothing, but need an existing account as
 // their source: use the public firewall council account.
 const READ_SOURCE = dep.admin.firewall;
@@ -24,8 +29,20 @@ export function reader(contractId) {
   return readers.get(contractId);
 }
 export async function readOnly(contractId, method, args) {
-  const tx = await (await reader(contractId))[method](args);
+  const tx = await busyRetry(async () => (await reader(contractId))[method](args));
   return unwrap(tx.result);
+}
+
+/** Public testnet sometimes answers "queue full; retry later" when it is
+ * overloaded. Simulations change nothing, so asking again is safe. */
+const BUSY = /queue full|retry later|too many requests|\b(429|503)\b/i;
+export async function busyRetry(fn, tries = 4) {
+  for (let i = 1; ; i++) {
+    try { return await fn(); } catch (e) {
+      if (i >= tries || !BUSY.test(String(e?.message ?? e))) throw e;
+      await sleep(700 * i);
+    }
+  }
 }
 
 export const usd = (n) => BigInt(Math.round(n * UNIT));
@@ -94,7 +111,7 @@ export class Chain {
   write(contractId, kp, method, args) {
     return this.queue(kp, async () => {
       for (let attempt = 1; ; attempt++) {
-        const tx = await (await this.client(contractId, kp))[method](args);
+        const tx = await busyRetry(async () => (await this.client(contractId, kp))[method](args));
         try { return await this.send(tx); } catch (e) {
           if (attempt >= 2 || !(e instanceof TxFailed)) throw e;
           console.warn(`${method} failed on the ledger; simulating again`);
@@ -102,38 +119,48 @@ export class Chain {
       }
     });
   }
+  /** Sign, send and wait for the ledger. The SDK's own wait checks at 1,
+   * 2.5, 4.75, 8.1 s…, so a transaction that lands at ~5 s was only seen at
+   * ~8 s. We check every second instead (one small read per second, only
+   * while a transaction is in flight). */
   async send(tx) {
-    const sent = await tx.signAndSend();
-    const hash = sent.sendTransactionResponse?.hash;
-    let status = sent.getTransactionResponse?.status;
-    if (status === "NOT_FOUND" && hash) {
-      // The SDK stopped waiting, but the transaction may still land. Never
-      // resend it blind (that would act twice); keep asking about this hash.
-      status = await this.await(hash);
-      if (status === "SUCCESS") return { hash, result: undefined };
-      if (status === "NOT_FOUND") throw new Error(`Testnet hasn't confirmed ${hash.slice(0, 8)}… yet. Refresh in a minute to see if it went through.`);
+    if (!tx.signed) { pad(tx); await tx.sign(); }
+    const server = (this.rpc ||= new rpc.Server(RPC));
+    let sub;
+    for (let i = 0; ; i++) {
+      // Resending the same signed transaction is safe: same hash, so the
+      // network treats it as a duplicate, never as a second payment.
+      sub = await busyRetry(() => server.sendTransaction(tx.signed));
+      if (sub.status !== "TRY_AGAIN_LATER" || i >= 4) break;
+      await sleep(1000);
     }
-    if (status && status !== "SUCCESS") throw new TxFailed(`Transaction ${status.toLowerCase()} (${hash})`);
+    const hash = sub.hash;
+    if (sub.status === "ERROR" || sub.status === "TRY_AGAIN_LATER") throw new TxFailed(`Transaction not accepted: ${sub.status.toLowerCase()} (${hash})`);
+    const got = await this.await(hash);
+    if (!got) throw new Error(`Testnet hasn't confirmed ${hash.slice(0, 8)}… yet. Refresh in a minute to see if it went through.`);
+    if (got.status !== "SUCCESS") throw new TxFailed(`Transaction ${got.status.toLowerCase()} (${hash})`);
     // The tx is in a ledger. Decoding its return value occasionally fails in
     // the SDK; callers then read the facts from the contracts instead.
     let result;
-    try { result = unwrap(sent.result); } catch (e) {
+    try { result = got.returnValue === undefined ? undefined : unwrap(tx.options.parseResultXdr(got.returnValue)); } catch (e) {
       if (e instanceof ContractError) throw e;
       console.warn("could not decode return value of", hash, e?.message);
     }
     return { hash, result };
   }
 
+  /** Ask about `hash` every second for 30 s, then every 2 s up to ~90 s.
+   * Returns the final response, or null if it never showed up. */
   async await(hash) {
     const server = (this.rpc ||= new rpc.Server(RPC));
-    for (let i = 0; i < 30; i++) {
-      await sleep(2000);
+    for (let i = 0; i < 60; i++) {
+      await sleep(i < 30 ? 1000 : 2000);
       try {
         const r = await server.getTransaction(hash);
-        if (r.status !== "NOT_FOUND") return r.status;
+        if (r.status !== "NOT_FOUND") return r;
       } catch (e) { console.warn("getTransaction", e?.message); }
     }
-    return "NOT_FOUND";
+    return null;
   }
 
   // ------------------------------------------------------------- set-up
@@ -183,6 +210,21 @@ export class Chain {
     return this.read(CONTRACTS.firewall, "check", { recipient, amount: usd(amount), typical, balance });
   }
   radar() { return this.read(CONTRACTS.firewall, "radar", {}); }
+}
+
+/** A transaction declares the resources its simulation measured, exactly.
+ * When the real run writes a few more bytes (the ledger said "byte-write
+ * resources exceeds amount specified: 756 vs 716" on about half of our test
+ * payments), it is rejected and has to be simulated and sent again, which
+ * doubles the wait. Declare a small margin, and pay for it: +1 KB written,
+ * +10% CPU, and twice the resource fee plus 0.001 XLM. */
+function pad(tx) {
+  const d = tx.simulationData.transactionData; // fields are plain properties in this SDK
+  const r = d.resources;
+  tx.simulationTransactionData = new SorobanDataBuilder(d)
+    .setResources(Math.ceil(r.instructions * 1.1), r.diskReadBytes, r.writeBytes + 1024)
+    .setResourceFee((BigInt(d.resourceFee) * 2n + 10_000n).toString())
+    .build();
 }
 
 export function unwrap(v) {

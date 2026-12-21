@@ -65,7 +65,7 @@ Any Stellar wallet can enforce the signal with about 10 lines of code. The partn
 cd apps/family && npm ci && npm run dev    # open http://localhost:5200
 ```
 
-Live link: _added after the main branch is published to GitHub Pages; fill in only once it has been checked to work._
+**Live app:** https://modemola.github.io/Stellar/ (and what another wallet sees: https://modemola.github.io/Stellar/partner.html). Built from `main` by `.github/workflows/pages.yml`; the end-to-end tests pass against it.
 
 ### Who would use it
 
