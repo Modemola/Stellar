@@ -1,7 +1,9 @@
 /* Additions for the live testnet app. */
 .live{display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;font-weight:600;padding:6px 12px;border-radius:999px;background:light-dark(#e7f6ef,#13231c);color:var(--good)}
-.live i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 0 currentColor;animation:livepulse 2s infinite}
-@keyframes livepulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 60%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
+.live i{position:relative;width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+/* Pulse with transform/opacity only: no repaint every frame. */
+.live i::after{content:"";position:absolute;inset:0;border-radius:50%;background:currentColor;animation:livepulse 2s ease-out infinite}
+@keyframes livepulse{0%{transform:scale(1);opacity:.6}100%{transform:scale(3);opacity:0}}
 a{color:inherit}
 .bar a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:14px;background:light-dark(#f2f0ec,#2a2926);text-decoration:none}
 .tx{font-size:12px;color:var(--mute);text-decoration:none;white-space:nowrap}
@@ -47,7 +49,7 @@ a{color:inherit}
    payee list around (no layout shift). */
 .oslot{min-height:262px;display:grid}
 .oslot>*{min-height:100%}
-.oslot>[hidden]{display:none}
+.oslot>[hidden],.oslot .task[hidden]{display:none}
 #holds{display:grid}
 #holds:empty{display:none}
 .oslot .task{display:flex;flex-direction:column;justify-content:center}
@@ -56,7 +58,7 @@ a{color:inherit}
 .more{font-size:13px;color:var(--mute);grid-column:1/-1}
 /* Tolu's phone: fixed alert area and activity lists; the radar sits last so
    its rows can load without moving anything. */
-#galert{min-height:var(--galert,300px)}
+#galert{min-height:var(--galert,330px)}
 .feed{min-height:124px;justify-content:flex-end}
 #pg .feed{margin-top:0}
 #pg .radar{margin-top:auto}

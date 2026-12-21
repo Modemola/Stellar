@@ -1,5 +1,7 @@
 // "Another wallet": checks recipients against the shared firewall contract.
-import { CONTRACTS, PAYEES, acctUrl, readOnly, usd } from "./chain.js";
+import { Keypair } from "@stellar/stellar-sdk";
+import { CONTRACTS, PAYEES, acctUrl, families, readOnly, usd } from "./chain.js";
+import { createNet } from "./net.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -22,22 +24,33 @@ $("fw").textContent = short(CONTRACTS.firewall);
 const params = new URLSearchParams(location.search);
 $("addr").value = params.get("addr") || PAYEES.scam.address;
 
+const ICON = [
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.6"/><rect x="14" y="5" width="4" height="14" rx="1.6"/></svg>',
+  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"/></svg>',
+];
+const HEAD = ["Clear: send it", "Caution: pause and warn", "Danger: pause and alert a guardian"];
+
 async function check() {
   const out = $("verdict"), b = $("check");
   const recipient = $("addr").value.trim(), amount = Math.max(0, +$("amt").value || 0);
-  if (!/^[GC][A-Z2-7]{55}$/.test(recipient)) { out.className = "verdict on l1"; out.textContent = "That doesn't look like a Stellar address (G… or C…, 56 characters)."; return; }
+  if (!/^[GC][A-Z2-7]{55}$/.test(recipient)) { out.className = "verdict on l1"; out.innerHTML = `<div class="vmsg">That doesn't look like a Stellar address (G… or C…, 56 characters).</div>`; return; }
   b.disabled = true; b.textContent = "Asking the firewall…";
+  out.classList.add("asking");
   try {
     const v = await readOnly(CONTRACTS.firewall, "check", { recipient, amount: usd(amount), typical: 0n, balance: 0n });
     const r = [];
-    if (v.flags > 0) r.push(`Blocked by ${v.flags} ${v.flags === 1 ? "family" : "families"} using Pause in the last 30 days`);
-    if (v.new_to_network) r.push("Never paid successfully through Pause");
+    if (v.flags > 0) r.push(`Blocked by ${families(v.flags)} using Pause in the last 30 days`);
+    if (v.new_to_network) r.push(v.level ? "Never paid successfully through Pause" : "Never paid through Pause yet. On its own that is no reason to pause; with an unusually large amount it would be");
     if (v.verified) r.push("Verified by a registered attester (capped at caution)");
-    const head = ["Clear: send it", "Caution: pause and warn", "Danger: pause and alert a guardian"][v.level];
+    if (!r.length) r.push("Paid by established families, and no one has blocked it");
     out.className = `verdict on l${v.level}`;
-    out.innerHTML = `<b class="big">${head}</b>${NAMES[recipient] ? `Known in the demo as <b>${esc(NAMES[recipient])}</b>.` : ""}${r.length ? `<ul>${r.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`;
+    out.innerHTML = `<div class="vtop"><span class="vic">${ICON[v.level]}</span><div><b class="big">${HEAD[v.level]}</b>${NAMES[recipient] ? `<span class="vname">Known in the demo as <b>${esc(NAMES[recipient])}</b></span>` : `<span class="vname">${short(recipient)}</span>`}</div></div>
+      <div class="meter" aria-hidden="true"><i></i><i></i><i></i><span style="--x:${v.level}"></span></div>
+      <ul>${r.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+    net.ping(b, v.level);
   } catch (e) {
-    out.className = "verdict on l1"; out.textContent = "Couldn't reach Stellar testnet: " + String(e?.message || e).slice(0, 140);
+    out.className = "verdict on l1"; out.innerHTML = `<div class="vmsg">Couldn't reach Stellar testnet: ${esc(String(e?.message || e).slice(0, 140))}</div>`;
   } finally { b.disabled = false; b.textContent = "Check with the firewall"; }
 }
 
@@ -45,12 +58,19 @@ async function radar() {
   try {
     const rows = (await readOnly(CONTRACTS.firewall, "radar", {})).sort((x, y) => y.flags - x.flags);
     const max = Math.max(1, ...rows.map((r) => r.flags));
-    $("rrows").innerHTML = rows.length ? rows.map((r) => `<div class="rrow" data-a="${r.recipient}"><b>${esc(NAMES[r.recipient] || short(r.recipient))}</b><span>${r.flags} ${r.flags === 1 ? "family" : "families"}</span><small>${short(r.recipient)}</small><div class="rbar"><i style="width:100%;transform:scaleX(${r.flags / max})"></i></div></div>`).join("")
+    $("rrows").innerHTML = rows.length ? rows.map((r) => `<div class="rrow" data-a="${r.recipient}"><b>${esc(NAMES[r.recipient] || short(r.recipient))}</b><span>${families(r.flags)}</span>${NAMES[r.recipient] ? `<small>${short(r.recipient)}</small>` : "<small>Unnamed account</small>"}<div class="rbar"><i style="width:100%;transform:scaleX(${r.flags / max})"></i></div></div>`).join("")
       : `<div class="empty">No account is flagged right now.</div>`;
   } catch (e) { $("rrows").innerHTML = `<div class="empty">Couldn't load the radar.</div>`; }
 }
 
 $("check").addEventListener("click", check);
+// One-tap examples, so nobody has to paste an address.
+document.querySelector(".try").addEventListener("click", (e) => {
+  const x = e.target.closest("button")?.dataset.ex; if (!x) return;
+  $("addr").value = x === "scam" ? PAYEES.scam.address : x === "pharm" ? PAYEES.pharmacy.address : Keypair.random().publicKey();
+  check();
+});
+const net = createNet($("net"), () => [...document.querySelectorAll(".top .brand,.top h1,.top p,.top .live,.top .bar,.pcard,.legend")], { fill: true });
 $("addr").addEventListener("keydown", (e) => { if (e.key === "Enter") check(); });
 $("rrows").addEventListener("click", (e) => { const r = e.target.closest(".rrow"); if (r) { $("addr").value = r.dataset.a; check(); } });
 check(); radar();

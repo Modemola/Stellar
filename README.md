@@ -6,6 +6,8 @@ A payment pauses only when the network says the recipient is risky. The owner ca
 
 ## Try it
 
+**Live app: https://modemola.github.io/Stellar/** (open it on your phone; nothing to install).
+
 The family app runs the whole story on **Stellar testnet** with zero setup. Your browser makes two throwaway test accounts (Ada and her daughter Tolu), so there's no wallet and no sign-up.
 
 ```sh
@@ -15,8 +17,10 @@ cd apps/family && npm ci && npm run dev     # then open http://localhost:5200
 1. Ada's vault is opened and funded on testnet (~15 s, each step linked to the explorer).
 2. **Ada pays her pharmacy $30.** The network says *clear*, and it's sent at once.
 3. **The phone rings.** "Your bank" tells her to move $900 to a "safe account". She sends it. The network says *danger* (the account is new to the network and the amount is unusual), so the payment **pauses**.
-4. **Tolu's phone** reads the pause from the chain. She taps **Block**: the money goes back to Ada, and the scam account is **flagged for every wallet**. The count shown is the real number of families who blocked it, across everyone who has tried the app.
-5. **"What another wallet sees"** plays a different wallet that never saw Ada. It asks the shared firewall about the same account and gets the warning. It shows the ~10 lines of code any wallet needs.
+4. **Tolu's phone** reads the pause from the chain. She taps **Block**: the money goes back to Ada, and the scam account is **flagged for every wallet**. The count shown is the real number of families who blocked it, across everyone who has tried the app (shown as "32+" once it reaches the cap below).
+5. **"What another wallet sees"** plays a different wallet that never saw Ada. One tap checks the scam account, the pharmacy, or a brand-new random account against the shared firewall, live. It shows the ~10 lines of code any wallet needs.
+
+A three-step strip at the top ("The network checks", "Risky payments pause", "One block warns every wallet") lights up as the story reaches each step.
 
 ## What's on testnet
 
@@ -85,6 +89,7 @@ The tests check each of these (`contracts/*/src/test.rs`):
 - **Only real, escrowed, blocked payments create flags.** The block must come from a registered vault, be at least $50, and come from an *established* family: one with payment history, account age, and money kept in its vault. Brand-new accounts can't flag anyone.
 - **One family counts once, and so does one guardian.** A person guarding many sock-puppet families adds one flag, not many. Flags fade after 30 days.
 - **The strongest signal wins.** A flag can never make a risky payment look safer.
+- **Storage is bounded.** The firewall keeps the 32 newest blocks per account and drops older ones, so the app shows "32+" from there on. Danger needs only 3.
 - **Flags only ever pause, never block.** A business flagged unfairly can be *verified* by a registered attester, which caps it at a short caution pause.
 - **Good standing is as hard to fake as a flag.** "Known to the network" counts *distinct established* families who paid the recipient.
 - **Guardians can't take money.** Only the owner's signature moves funds. A guardian can't approve a payment to themselves, and blocking only returns money to the owner.
@@ -108,16 +113,22 @@ What is still not solved, and why, is in [`docs/threat-model.md`](docs/threat-mo
 
 ## Performance
 
-Measured with Playwright, CPU throttled 4× to phone speed, through the whole story (`PERF=1 node e2e/story.cjs`):
+Measured with Playwright through the whole story on testnet, CPU throttled 4× to phone speed. Single runs vary a lot (testnet replies land at different moments), so these are medians of several runs, alternating with the previous build to compare fairly (`PERF=1 node e2e/story.cjs`):
 
-| | Phone 390×844 | Desktop 1280×900 |
+| | Phone 390×844 (3 runs) | Desktop 1280×900 (3 runs) |
 |---|---|---|
-| Tap to next paint | 17–37 ms | 20–35 ms |
-| Frames over 33 ms | 0.25% | 0.28% |
-| Layout shift (CLS) | 0.022 | 0.003 |
+| Frames over 33 ms | 0.13% (previous build 0.13%) | 0.21% (previous build 0.17%) |
+| Tap to next paint | 17–33 ms | 18–32 ms |
+| Layout shift (CLS) | 0.000 | 0.000 |
 | Long tasks | ~250 ms SDK start-up at page load (before any input) | same |
 
-Each testnet transaction takes 3–6 s to reach a ledger. The app shows Ada's own actions at once and confirms them when the ledger closes. Each confirmed step links to the explorer.
+On desktop the latest build drops about one more slow frame per run than the one before it (5–6 frames out of roughly 2,500, against 4–5): that is within the run-to-run spread, but it is not an improvement. Both builds show rare taps of ~100 ms when a tap lands while the Stellar SDK is decoding a reply. Each animation was also measured on its own, with no testnet, 5 times each at 4× CPU: the network ping, the warning wave, the pause card and the coin each drop **0 frames**. All motion uses transform and opacity only, and nothing animates while idle. The frosted phone tabs were measured too: scrolling under them at 4× CPU, 6 runs with the blur and 6 without, missed 0 frames either way (the blur is drawn by the compositor, which this test only partly sees, so it is kept to that one bar).
+
+Each testnet transaction takes 3–6 s to reach a ledger. The app shows Ada's own actions at once and confirms them when the ledger closes. Each confirmed step links to the explorer. The app checks for the result every second (the SDK's default checks back at 1, 2.5, 4.75 and 8.1 s, so a payment that landed at 5 s showed at 8). Each transaction also declares a small resource margin (+1 KB written, +10% CPU, paid for in its fee): without it, about half of the test payments were rejected with "byte-write resources exceeds amount specified" and had to be sent twice. With both, 6 of 6 test payments confirmed on the first try in 4.9–6.4 s, where about half had needed two rounds and around 11 s.
+
+Browsers: the build targets Safari/iOS 15.4+, Chrome 100+ and Firefox 100+. Newer CSS (`light-dark()`, `color-mix()`) is lowered at build time by Lightning CSS, with plain fallbacks where it can't be, and switching that on changed no computed colour, size or spacing on any of the 792 elements checked on both pages (light and dark, phone and desktop). Tested in Chromium only: Safari is checked by build targets, not by running it.
+
+The app has also been run end to end with Playwright's Pixel 7, Galaxy S9+, iPhone SE and iPhone 14 Pro Max profiles (screen size, pixel density, touch taps; Chromium engine, not Safari): `DEVICE="Pixel 7" node e2e/story.cjs`.
 
 ## Repository
 
