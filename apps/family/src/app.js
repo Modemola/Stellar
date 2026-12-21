@@ -3,7 +3,7 @@
 // everything else (balances, pauses, Tolu's alerts, the radar) is read
 // from the contracts.
 import {
-  Chain, CONTRACTS, PAYEES, PARAMS, ContractError, acctUrl, dollars, loadSession, newSession, saveSession, sleep, txUrl,
+  Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, ContractError, acctUrl, dollars, families, loadSession, newSession, saveSession, sleep, txUrl,
 } from "./chain.js";
 import { createNet } from "./net.js";
 
@@ -96,7 +96,13 @@ async function setup() {
 async function closeSetup() {
   const el = $("setup");
   el.classList.add("ok");
-  if (motion) await el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-12px)" }], { duration: 320, easing: "ease-in" }).finished;
+  if (motion) {
+    // Contents leave first, then the plain sheet: the set-up text never
+    // shows on top of the wallet behind it.
+    await Promise.all([...el.children].map((c) => c.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-8px)" }], { duration: 180, easing: "ease-in", fill: "forwards" }).finished));
+    await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "ease-out" }).finished;
+    for (const c of el.children) c.getAnimations().forEach((a) => a.cancel());
+  }
   el.hidden = true;
   net.rebuild();
 }
@@ -113,6 +119,7 @@ function friendly(e) {
 const stepOf = (n, label) => `<span class="kick">Step ${n} of 3 · ${label}</span><span class="pips" aria-hidden="true">${[1, 2, 3].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>`;
 const TASKS = {
   medicine: `${stepOf(1, "An everyday payment")}<b>Ada needs her blood-pressure pills.</b>Pay Lagos Pharmacy $30. The network knows them, so it goes straight through.<span class="hint">Tap Lagos Pharmacy, then $30 ↓</span>`,
+  ringing: `${stepOf(2, "The call")}<b>Sent at once: the network knows the pharmacy.</b>Now Ada's phone is ringing. It says it's her bank.<span class="hint">Watch Ada's phone ↓</span>`,
   missed: `${stepOf(2, "The call")}<b>Missed call: Bank Security Team</b>Scammers call back until someone answers.<button id="call-back">Call back</button>`,
   scam: `${stepOf(3, "The scam")}<b>The caller is pushing Ada to send $900 to a "safe account".</b>Press Send and see what the network says.<span class="hint">Send is ready below ↓</span>`,
 };
@@ -145,8 +152,10 @@ function callState(st) {
   if (st === "off") { c.hidden = true; return; }
   c.hidden = false;
   if (st === "ring") {
-    caps.innerHTML = ""; $("cnum").textContent = "Incoming call · +1 555 0199";
+    caps.innerHTML = `<p class="chint">Step 2 of 3 · Answer it: many scams start with a call like this.</p>`; $("cnum").textContent = "Incoming call · +1 555 0199";
     acts.innerHTML = `<button class="c-no" id="call-decline" aria-label="Decline">${PHONE}<span>Decline</span></button><button class="c-ok" id="call-answer" aria-label="Answer">${PHONE}<span>Answer</span></button>`;
+    // Phones: keep Answer on screen (it is the next thing to tap).
+    if (S.tab === "o" && matchMedia("(max-width:760px)").matches && acts.getBoundingClientRect().bottom > innerHeight) acts.scrollIntoView({ block: "end", behavior: motion ? "smooth" : "instant" });
   } else if (st === "talk") {
     const t0 = Date.now();
     const clock = () => { const s = Math.floor((Date.now() - t0) / 1000); $("cnum").textContent = `On call · ${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
@@ -186,7 +195,7 @@ function renderWarn() {
   const p = payees().find((x) => x.id === S.sel);
   if (p && S.amt && v && v.level > 0) {
     const r = [];
-    if (v.flags > 0) r.push(`Blocked by ${v.flags} ${v.flags === 1 ? "family" : "families"} on Stellar in the last 30 days`);
+    if (v.flags > 0) r.push(`Blocked by ${families(v.flags)} on Stellar in the last 30 days`);
     if (v.new_to_network) r.push("Nobody has paid this account through Pause before");
     if (v.unusual) r.push(`Unusual for Ada: ${Math.round((S.amt / Math.max(S.bal, 1)) * 100)}% of her balance`);
     w.innerHTML = `${p.id === "scam" ? `<b>Did someone call and tell you to move money to a "safe account"? Banks never do that.</b> ` : ""}The network says <b>${v.level === 2 ? "danger" : "be careful"}</b>:<ul class="reasons">${r.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
@@ -208,7 +217,7 @@ const CHECK = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentCo
 const BACK = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
 // The two strongest reasons, strongest first (the card has a fixed size).
 const reasons = (h) => [
-  h.flags > 0 ? [`${h.flags} ${h.flags === 1 ? "family" : "families"} blocked`, 1] : null,
+  h.flags > 0 ? [`${families(h.flags)} blocked`, 1] : null,
   h.unusual ? ["Unusual amount", 0] : null,
   h.new_to_network ? ["New to the network", 0] : null,
 ].filter(Boolean).slice(0, 2);
@@ -231,7 +240,9 @@ function renderHolds() {
   task.hidden = !!(live.length || recs.length) || !task._h;
   const calm = !live.length && !recs.length && !task._h;
   const el = $("holds");
-  const html = (calm ? `<div class="calmcard"><b>Ada is protected by Pause</b>Everyday payments go straight through. A payment the network says is risky waits, and Tolu is told.</div>` : "") + live.map((h) => {
+  const html = (calm ? (session.stage === "free"
+    ? `<div class="calmcard end"><span class="kick">You've seen the whole story</span><b>Ada is still protected</b>Try another payment below, or check the scam account from a wallet that never met Ada.<a class="btn" href="./partner.html?addr=${encodeURIComponent(SCAM.address)}" target="_blank" rel="noopener">What another wallet sees ↗</a></div>`
+    : `<div class="calmcard"><b>Ada is protected by Pause</b>Everyday payments go straight through. A payment the network says is risky waits, and Tolu is told.</div>`) : "") + live.map((h) => {
     const total = Number(h.release_at - h.created_at) || 1;
     const acting = S.acting.has(String(h.id));
     const why = reasons(h);
@@ -296,7 +307,7 @@ function renderSlot() {
     const flagged = d.status === "blocked" && d.flags > 0;
     a.innerHTML = `<div class="enter"><h3>${{ blocked: "You stopped it", approved: "You let it through", undone: "Mum undid it herself", released: "Sent after the pause", returned: "Returned to Mum" }[d.status]}</h3>
       <div>${money(d.amount)} to <b>${esc(nameOf(d.to))}</b>${d.status !== "approved" && d.status !== "released" ? " is back in Mum's vault." : " was sent."}</div>
-      ${flagged ? `<span class="chip">Now flagged by ${d.flags} ${d.flags === 1 ? "family" : "families"} on Stellar</span>
+      ${flagged ? `<span class="chip">${d.flags >= MAX_FLAGS ? `Your block joins ${families(d.flags)} on Stellar` : `Now flagged by ${families(d.flags)} on Stellar`}</span>
         <div class="mininet" id="mininet" aria-hidden="true"></div><div class="spreadtxt">Every wallet that checks the firewall is now warned.</div>
         <a class="cta" href="./partner.html?addr=${encodeURIComponent(d.to)}" target="_blank" rel="noopener">See what another wallet sees ↗</a>` : ""}
       ${d.status === "blocked" && !flagged ? `<div class="why">This block protected Mum but didn't add a network warning: her account is too new. A family's block counts after ${PARAMS.min_payments} completed payment and ${PARAMS.min_age} seconds of history on testnet (2 payments and 7 days for real), so fake accounts can't smear anyone.</div>` : ""}
@@ -310,6 +321,22 @@ function renderSlot() {
       <div class="calm">You'll hear from Pause only if the network warns about someone she's paying.</div></div>`;
   }
   $("gdot").classList.toggle("on", !!h && S.tab === "o");
+}
+
+// Phones: the tabs stick to the top of the screen. If `el` starts above
+// them (hidden), scroll it to just under them. Returns how far it scrolled.
+function reveal(el, smooth = true) {
+  if (!matchMedia("(max-width:760px)").matches) return 0;
+  const under = Math.max(0, document.querySelector(".tabs").getBoundingClientRect().bottom) + 8;
+  const dy = el.getBoundingClientRect().top - under;
+  if (dy >= 0) return 0;
+  scrollBy({ top: dy, behavior: smooth && motion ? "smooth" : "instant" });
+  return dy;
+}
+function afterScroll(fn) {
+  let done = false;
+  const once = () => { if (!done) { done = true; removeEventListener("scrollend", once); fn(); } };
+  addEventListener("scrollend", once); setTimeout(once, 600);
 }
 
 // "How it works": light each step as the demo reaches it.
@@ -339,7 +366,7 @@ function renderRadar() {
   const rows = [...S.radar].sort((x, y) => y.flags - x.flags).slice(0, 5);
   if (!rows.length) { el.innerHTML = `<div class="empty">No account is flagged right now. Block the scam and it will appear here for everyone.</div>`; return; }
   const max = Math.max(...rows.map((r) => r.flags));
-  const html = rows.map((r) => `<div class="rrow ${S.myBlocks.has(r.recipient) ? "me" : ""}" data-a="${r.recipient}"><b>${esc(nameOf(r.recipient))}</b><span class="rn">${r.flags} ${r.flags === 1 ? "family" : "families"}</span><small><a class="tx" href="${acctUrl(r.recipient)}" target="_blank" rel="noopener">${short(r.recipient)} ↗</a> · last blocked ${ago(Number(r.last_at))}</small><div class="rbar"><i style="width:100%;transform:scaleX(${r.flags / max})"></i></div></div>`).join("");
+  const html = rows.map((r) => `<div class="rrow ${S.myBlocks.has(r.recipient) ? "me" : ""}" data-a="${r.recipient}"><b>${esc(nameOf(r.recipient))}</b><span class="rn">${families(r.flags)}</span><small><a class="tx" href="${acctUrl(r.recipient)}" target="_blank" rel="noopener">${short(r.recipient)} ↗</a> · last blocked ${ago(Number(r.last_at))}</small><div class="rbar"><i style="width:100%;transform:scaleX(${r.flags / max})"></i></div></div>`).join("");
   if (el._h === html) return;
   const before = Object.fromEntries([...el.querySelectorAll(".rrow")].map((x) => [x.dataset.a, x.querySelector(".rn").textContent]));
   el.innerHTML = html; el._h = html;
@@ -468,12 +495,16 @@ async function send() {
   if (r.sent) {
     renderPayees(); renderBal(true);
     toast("otoast", `Sending ${money(amt)} to ${p.label}…`);
+    // The task card must not keep saying "tap…" while testnet confirms.
+    const step1 = session.stage === "medicine" && p.id === "pharm";
+    const hint = step1 && $("task").querySelector(".hint");
+    if (hint) { hint.textContent = "Sending… Stellar confirms it in a few seconds"; hint.classList.add("busy"); }
     try {
       const { hash } = await chain.submit(pre.tx, p.address, amt);
       addFeed("o", `${money(amt)} to ${p.label}`, "Sent instantly", "instant", hash);
       toast("otoast", `Sent ${money(amt)} to ${p.label}. The network said: clear.`);
       if (session.stage === "medicine" && p.id === "pharm") afterMedicine();
-    } catch (e) { S.bal += amt; renderBal(true); toast("otoast", friendly(e)); }
+    } catch (e) { S.bal += amt; renderBal(true); toast("otoast", friendly(e)); if (step1) { $("task")._h = null; stage(); } }
     refresh();
     return;
   }
@@ -488,10 +519,14 @@ async function send() {
   S.holds.set(id, h);
   how(2);
   renderPayees(); renderHolds();
-  requestAnimationFrame(() => {
-    fly(fromRect, $("ring-" + id));
+  // On a phone the new pause card can sit under the sticky tabs: bring it
+  // into view first, then fly the coin from where the Send button is now.
+  const dy = reveal($("oslot"));
+  const go = () => {
+    fly(dy ? new DOMRect(fromRect.x, fromRect.y - dy, fromRect.width, fromRect.height) : fromRect, $("ring-" + id));
     requestAnimationFrame(() => renderBal(true));
-  });
+  };
+  if (dy && motion) afterScroll(go); else requestAnimationFrame(go);
   if (session.stage === "scam") { session.stage = "free"; saveSession(session); stage(); }
   try {
     const { hash, result } = await chain.submit(pre.tx, p.address, amt);
@@ -578,7 +613,7 @@ function settled(id, h, status, hash, flags = 0) {
   if (back && from) requestAnimationFrame(() => fly(from, $("bal"), () => renderBal(true)));
   else renderBal(back);
   toast("otoast", back ? `${money(amount)} is back in Ada's vault.` : `${money(amount)} sent to ${nameOf(h.to)}.`);
-  if (status === "blocked") toast("gtoast", flags > 0 ? `Blocked. ${nameOf(h.to)} is now flagged by ${flags} ${flags === 1 ? "family" : "families"} on Stellar.` : "Blocked. The money is back with Mum.");
+  if (status === "blocked") toast("gtoast", flags > 0 ? `Blocked. ${nameOf(h.to)} is now flagged by ${families(flags)} on Stellar.` : "Blocked. The money is back with Mum.");
 }
 
 // Auto-release: when a pause ends, anyone may release it; Ada's browser does.
@@ -602,6 +637,7 @@ function setTab(t) {
   const narrow = matchMedia("(max-width:760px)").matches;
   $("po").hidden = narrow && t !== "o"; $("pg").hidden = narrow && t !== "g";
   if (t === "g") playMini();
+  if (narrow && was !== t) reveal($(t === "o" ? "po" : "pg"), false);
   if (narrow && motion && was !== t) {
     $(t === "o" ? "po" : "pg").animate([{ transform: `translateX(${t === "g" ? 28 : -28}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 280, easing: "cubic-bezier(.2,.9,.25,1)" });
   }

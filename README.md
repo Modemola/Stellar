@@ -17,7 +17,7 @@ cd apps/family && npm ci && npm run dev     # then open http://localhost:5200
 1. Ada's vault is opened and funded on testnet (~15 s, each step linked to the explorer).
 2. **Ada pays her pharmacy $30.** The network says *clear*, and it's sent at once.
 3. **The phone rings.** "Your bank" tells her to move $900 to a "safe account". She sends it. The network says *danger* (the account is new to the network and the amount is unusual), so the payment **pauses**.
-4. **Tolu's phone** reads the pause from the chain. She taps **Block**: the money goes back to Ada, and the scam account is **flagged for every wallet**. The count shown is the real number of families who blocked it, across everyone who has tried the app.
+4. **Tolu's phone** reads the pause from the chain. She taps **Block**: the money goes back to Ada, and the scam account is **flagged for every wallet**. The count shown is the real number of families who blocked it, across everyone who has tried the app (shown as "32+" once it reaches the cap below).
 5. **"What another wallet sees"** plays a different wallet that never saw Ada. One tap checks the scam account, the pharmacy, or a brand-new random account against the shared firewall, live. It shows the ~10 lines of code any wallet needs.
 
 A three-step strip at the top ("The network checks", "Risky payments pause", "One block warns every wallet") lights up as the story reaches each step.
@@ -89,7 +89,7 @@ The tests check each of these (`contracts/*/src/test.rs`):
 - **Only real, escrowed, blocked payments create flags.** The block must come from a registered vault, be at least $50, and come from an *established* family: one with payment history, account age, and money kept in its vault. Brand-new accounts can't flag anyone.
 - **One family counts once, and so does one guardian.** A person guarding many sock-puppet families adds one flag, not many. Flags fade after 30 days.
 - **The strongest signal wins.** A flag can never make a risky payment look safer.
-- **Storage is bounded.** The firewall keeps the 32 newest blocks per account and drops older ones, so the count shown tops out at 32. Danger needs only 3.
+- **Storage is bounded.** The firewall keeps the 32 newest blocks per account and drops older ones, so the app shows "32+" from there on. Danger needs only 3.
 - **Flags only ever pause, never block.** A business flagged unfairly can be *verified* by a registered attester, which caps it at a short caution pause.
 - **Good standing is as hard to fake as a flag.** "Known to the network" counts *distinct established* families who paid the recipient.
 - **Guardians can't take money.** Only the owner's signature moves funds. A guardian can't approve a payment to themselves, and blocking only returns money to the owner.
@@ -117,9 +117,9 @@ Measured with Playwright through the whole story on testnet, CPU throttled 4× t
 
 | | Phone 390×844 (3 runs) | Desktop 1280×900 (3 runs) |
 |---|---|---|
-| Frames over 33 ms | 0.13% (previous build 0.11%) | 0.21% (previous build 0.18%) |
-| Tap to next paint | 17–30 ms | 17–32 ms |
-| Layout shift (CLS) | 0.000–0.001 | 0.000 |
+| Frames over 33 ms | 0.13% (previous build 0.14%) | 0.16% (previous build 0.20%) |
+| Tap to next paint | 18–30 ms | 19–32 ms |
+| Layout shift (CLS) | 0.000 | 0.000 |
 | Long tasks | ~250 ms SDK start-up at page load (before any input) | same |
 
 Both builds show rare taps of ~100 ms when a tap lands while the Stellar SDK is decoding a reply. Each animation was also measured on its own, with no testnet, 5 times each at 4× CPU: the network ping, the warning wave, the pause card and the coin each drop **0 frames**. All motion uses transform and opacity only, and nothing animates while idle. The frosted phone tabs were measured too: scrolling under them at 4× CPU, 6 runs with the blur and 6 without, missed 0 frames either way (the blur is drawn by the compositor, which this test only partly sees, so it is kept to that one bar).

@@ -264,3 +264,29 @@
   .g5 .tabs button:not([aria-pressed=true]){color:var(--ink)}
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){@media(max-width:760px){.g5 .tabs{background:var(--page)}}}
+/* ---------- first-time judge pass ---------- */
+/* Fixed-height cards: anchor the content instead of centring it, so the
+   spare room sits in one place (before the hint / the buttons). */
+.g5 .oslot .task{justify-content:flex-start}
+.g5 .oslot .task .hint{margin-top:auto;padding-top:10px}
+.g5 .calmcard{justify-content:flex-start;padding:18px}
+.g5 .calmcard .kick{color:var(--good);display:block;margin-bottom:2px}
+.g5 .calmcard .btn{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none;font-size:15px}
+.g5 #galert.alert:not(.done){display:flex;flex-direction:column}
+.g5 #galert.alert:not(.done)>.enter{flex:1;display:flex;flex-direction:column}
+.g5 #galert.alert:not(.done) .acts{margin-top:auto;padding-top:12px}
+/* Phones: a shorter header, so the phones start higher on the first screen. */
+@media(max-width:760px){
+  .g5 .top{padding-top:12px}
+  .g5 .brand{margin-bottom:6px}
+  .g5 h1{font-size:clamp(28px,7.8vw,34px);margin-bottom:8px}
+  .g5 .top p{font-size:15px;line-height:1.45}
+  .g5 .live{margin-top:10px}
+  .g5 .bar{margin-top:8px}
+  .g5 .how{margin-top:12px;gap:8px}
+  .g5 .how li{padding:10px 8px}
+}
+.g5 .caps p.chint{visibility:visible;background:none;box-shadow:none;padding:0;margin:28px 8px 0;text-align:center;color:#ffffff8c;font-size:14.5px;line-height:1.4;text-wrap:balance}
+.g5 .task .hint.busy{color:var(--mute)}
+.g5 .task .hint.busy::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--amber);vertical-align:1px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.2}}
