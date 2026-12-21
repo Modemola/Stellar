@@ -303,3 +303,24 @@
 .g5 #pg .feed{justify-content:flex-start;min-height:76px}
 .g5 #pg .feed::before{content:"Alerts";font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
 .g5 #pg .feed:not(:has(> *))::after{content:"Nothing yet. You hear from Pause only when it matters.";color:var(--mute);font-size:14px;line-height:1.4}
+
+/* Phones (main page): the story's first button sits above the fold. The
+   pitch moves to the three-step strip, the live badge joins the brand row,
+   and the two buttons share one row. */
+.ph-only{display:none}
+@media(max-width:760px){
+  .g5 .home .ph-hide{display:none}
+  .g5 .home .ph-only{display:inline}
+  .g5 .home{position:relative}
+  .g5 .home .live{position:absolute;right:max(16px,4vw);top:15px;margin:0;font-size:13px;padding:5px 10px}
+  .g5 .home h1{margin-bottom:4px}
+  .g5 .home p{font-size:14.5px}
+  .g5 .home .bar{margin-top:10px;flex-wrap:nowrap}
+  .g5 .home .bar button,.g5 .home .bar a.btn{white-space:nowrap}
+  .g5 .home .how{margin-top:10px}
+  .g5 .home .how li{padding:8px 6px;flex-direction:row;justify-content:center;gap:6px;text-align:left}
+  .g5 .home .how .hi{width:24px;height:24px;border-radius:8px;margin:0;flex:none}
+  .g5 .home .how .hi svg{width:15px;height:15px}
+  .g5 .home .how b{font-size:12px}
+}
+@media(max-width:360px){.g5 .home .how li{flex-direction:column;text-align:center;gap:3px}}
