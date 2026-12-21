@@ -73,6 +73,12 @@ cd apps/family && npm ci && npm run dev    # open http://localhost:5200
 
 **Live app:** https://modemola.github.io/Stellar/ (and what another wallet sees: https://modemola.github.io/Stellar/partner.html). Built from `main` by `.github/workflows/pages.yml`; the end-to-end tests pass against it.
 
-### Who would use it
+### Who would use it, and why they'd pay
 
-Wallets and payment apps that hold customers' money and carry the cost when those customers are scammed. They don't have to adopt our vault: any wallet can call `check` before sending, and add its own vault to the network to contribute blocks.
+**Families** use it for free. An older parent keeps their own money, and a grown-up child is their guardian.
+
+**Wallets and payment apps on Stellar are the buyers.** When their customer is scammed, they pay for it in refunds, support costs and lost trust. The UK refund rule above already splits each scam refund 50:50 between the sending and the receiving firm. That rule covers bank transfers, not crypto, but it shows where the cost is heading: onto the firms that could have seen the scam coming. A sending firm that sees a flagged account before the money leaves avoids the loss. A receiving firm that sees one of its own accounts being flagged can act before the money is cashed out.
+
+**Adopting it is cheap.** Reading a verdict is one contract call, run as a free simulation, with no fee and no signature. The [partner page](https://modemola.github.io/Stellar/partner.html) shows the ~10 lines a wallet needs, and AI agents can use `check-recipient`. A wallet that also runs vaults for its users adds their blocks to the shared signal, so each wallet that joins makes the warnings better for every other wallet.
+
+**Not proven yet:** no wallet or payment firm has integrated Pause, and no one outside the team has tested it yet.
