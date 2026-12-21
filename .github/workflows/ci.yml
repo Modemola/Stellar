@@ -37,6 +37,12 @@ jobs:
       - name: Build the family app
         working-directory: apps/family
         run: npm ci && npm run build
+      - name: Unit tests (error wording, resource margin, helpers)
+        working-directory: apps/family
+        run: npm test
+      - name: Check the e2e scripts parse
+        working-directory: apps/family
+        run: for f in e2e/*.cjs; do node --check "$f"; done
       - name: Check the scripts parse
         working-directory: scripts
         run: npm ci && node --check deploy.mjs && node --check smoke.mjs && node --check verify.mjs
