@@ -25,6 +25,9 @@ export function describe(e) {
     try { m = e && typeof e === "object" ? JSON.stringify(e) : String(e ?? ""); } catch { m = ""; }
     if (!m || m === "{}" || m === "null") return "Something went wrong on testnet. Please try again.";
   }
+  // A passkey prompt that was closed or ran out of time (WebAuthn says
+  // "NotAllowedError ... timed out or was not allowed"): not a network fault.
+  if (/NotAllowedError|not allowed|passkey request was cancelled/i.test(m)) return "The passkey request was cancelled or timed out. Nothing was sent.";
   if (/Failed to fetch|NetworkError|network|ERR_INTERNET|ECONNRESET|timed? ?out/i.test(m)) return OFFLINE;
   if (/friendbot/i.test(m)) return m;
   // A slow ledger isn't a failure: the payment may still land.
