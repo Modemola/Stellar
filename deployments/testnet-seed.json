@@ -1,0 +1,80 @@
+{
+  "ranAt": "2026-12-21T11:19:34.372Z",
+  "purpose": "Three established families with distinct guardians pay the demo pharmacy $60 each, so it is known to the network.",
+  "pharmacy": "GCYFMGO5AKSQOINP42Y3VURN6X3N764AUE3OQLGQSKIEYUKCUAVUF3QI",
+  "vouches": 3,
+  "steps": [
+    {
+      "what": "family 1: opens a vault",
+      "tx": "cc2b7b856af7f727236004e6adb385df9419aab81546f33bbaf2e45b6078b329"
+    },
+    {
+      "what": "family 1: $2,000 from the test faucet",
+      "tx": "fba1ec043f49b560947ab6983a4975c76cbc88968f242c3bdaf64132ccf01478"
+    },
+    {
+      "what": "family 1: guardian accepts",
+      "tx": "28ef2f403e8dfb95acdf7c70a722090615e055afceea37aaf042cf8f5efb0623"
+    },
+    {
+      "what": "family 1: first payment, $20",
+      "tx": "d09ba03c4e9fe510c9ec13d6fc377225dd94a8486e853776c25f09eae9889d27"
+    },
+    {
+      "what": "family 2: opens a vault",
+      "tx": "51ec30a3a848266b358f62b990c1e367f389f0bde29c92135ccdf852cb0e371f"
+    },
+    {
+      "what": "family 2: $2,000 from the test faucet",
+      "tx": "3b71a6de0039920bbe23f2246163de974064c890aaa4b62565c9a852ed6a9d8b"
+    },
+    {
+      "what": "family 2: guardian accepts",
+      "tx": "fc4c721e5a1dead794420b690f7178b696cf84280dab4121297156998f5ef84f"
+    },
+    {
+      "what": "family 2: first payment, $20",
+      "tx": "e8036d6c1f576f9c9ee7995e24aa1f96e2982f8ad83b96e45f45657904d53b17"
+    },
+    {
+      "what": "family 3: opens a vault",
+      "tx": "a595090a9b7c22e828ce26f3e2229422b6e56a2b27b82e4e6395ab0d854bd0cb"
+    },
+    {
+      "what": "family 3: $2,000 from the test faucet",
+      "tx": "5029d4f17b5895359e68ab1ba8dc1c1ca647a617577e97833ba0f1f69843ef8e"
+    },
+    {
+      "what": "family 3: guardian accepts",
+      "tx": "e115840b9ad6967f9fab0bfb1a36d13b5158cd4622d3bb29af793b22086c1ea0"
+    },
+    {
+      "what": "family 3: first payment, $20",
+      "tx": "5805499b401d1ea394a38749df3b3f3891cb314aea30240c78d841f28ee4310f"
+    },
+    {
+      "what": "family 1: established, pays the pharmacy $60 (short pause: new to the network)",
+      "tx": "003969fad14635414ac224b83e5c8bcc7782ddc5a91fd4599542d694a489f183"
+    },
+    {
+      "what": "family 2: established, pays the pharmacy $60 (short pause: new to the network)",
+      "tx": "4cf4abda3ab26fe926fc053ea8f3be8c3623f053c0153cf742f80d0c65233204"
+    },
+    {
+      "what": "family 3: established, pays the pharmacy $60 (short pause: new to the network)",
+      "tx": "3cfaa0a22611e7254db64f315bb6303e1288892d20c0d2ffa6458073ccef3ecc"
+    },
+    {
+      "what": "family 1: pause over, payment released (vouches)",
+      "tx": "00b52b17d8599e8a57fa8b9a3f0a727fa6ba19e91bb75db76fbdaf1810ca210c"
+    },
+    {
+      "what": "family 2: pause over, payment released (vouches)",
+      "tx": "2a3c69db5aaedd93b9c04d154852963303dbcc2f579767332eefe8c63a42ccc5"
+    },
+    {
+      "what": "family 3: pause over, payment released (vouches)",
+      "tx": "d08f912de5401e000cb6b21ea9b9fda2864cc8f7bf54793d7ea50be1c8ef32ab"
+    }
+  ]
+}

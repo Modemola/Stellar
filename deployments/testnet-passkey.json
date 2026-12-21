@@ -1,56 +1,56 @@
 {
-  "ranAt": "2026-12-20",
+  "ranAt": "2026-12-21",
   "how": "cd spikes/passkey && npm install && npx vite --host localhost, then node run.cjs vault.html (headless Chromium with a virtual WebAuthn authenticator)",
-  "wallet": "CAAREW2XVWXOTLHIG7POLOZTCFSBBGQD23QSJR2TSMVJOLVWIBWTR3H4",
-  "vault": "CDYPTX3D7RLBVUNHUPIQGXAUZWLE2G75ID4AXP4KMBIIGLBH5J5TS754",
+  "wallet": "CAZZPEYTA2AQQ3ZRUQRHZPQ2WORVKCZRQGSZPAH3ASSNPFMO2QFVIMIL",
+  "vault": "CAENYACXRYONL5LFFCC6R3MKPWCEX26Z7H6XGN3GVMJKAMOIVZAYWMFU",
   "steps": [
     {
       "what": "faucet: $2,000 to the passkey wallet",
-      "tx": "edf4b46c73be34bf8108d1289cbe55dd80596f129a7787d074a453179a39c3e0",
+      "tx": "2c8e8c42beab73007689839af7effc7e7992fc37dfc23c242d50e516a923131b",
       "signer": "key",
-      "ms": 5573
+      "ms": 3172
     },
     {
       "what": "open vault",
-      "tx": "9f81b1f947d7eabd14078303b605cc000526d55c6106d49d0c7b14493c9573ed",
+      "tx": "846e675981638f961b9b77eae3f22f6244f7629e9d4eea7d1aa52688ad95e95d",
       "signer": "passkey",
-      "ms": 3917
+      "ms": 5279
     },
     {
       "what": "deposit $1,240",
-      "tx": "24de6c9dd98e7b8050e9b5f5dde7d97ccf42f738d4e00735c7ae485681ded9df",
+      "tx": "8a33c5d1da3cdede5a0eeb0f82e12dcf123b666c7c073b8cf2837d48454ed8d3",
       "signer": "passkey",
-      "ms": 5059
+      "ms": 5233
     },
     {
       "what": "invite guardian",
-      "tx": "82927804c2079ab30d1c539cc9a9989e295ffad6e51176c29829f5b0cb58fd76",
+      "tx": "be62a8227f7c3c6d1490a26434e95393387516942663f3500b38feb7a2b78f6f",
       "signer": "passkey",
-      "ms": 4940
+      "ms": 3897
     },
     {
       "what": "guardian accepts",
-      "tx": "02444811a2f6aef296fd089975c2165faef578ff8c71ce8cc12e0b674d785bb2",
+      "tx": "9a7ebd265b864eec3ad9a8af090843006cfaaf5b9dc5c6c8df1410460b52d3b3",
       "signer": "key",
-      "ms": 5674
+      "ms": 5682
     },
     {
-      "what": "pay $900 to a stranger (held: danger)",
-      "tx": "f5c653e257e74b513d9cf5dfff0965f7ac0b2babd888a4b799feeca82a46091d",
+      "what": "pay $900 to a stranger",
+      "tx": "4a02a28ef1a397ef0d3125d9a1c3c1f6139fb8d75b0a58999b6552d73e09468c",
       "signer": "passkey",
-      "ms": 3813
+      "ms": 5026
     },
     {
       "what": "guardian blocks it",
-      "tx": "474d27f9b3fdd9e4deb5c103159ea8072e0e6f4949d609e88b9fe4acfd73fb7b",
+      "tx": "3e77eefbf33ffe95dc96b914f6a214f60d2a348fac77cc114ace0f521c5d7ba3",
       "signer": "key",
-      "ms": 5597
+      "ms": 5547
     },
     {
       "what": "withdraw $100 (small: instant)",
-      "tx": "38dcdd181e45bd8579b6fd748fffa84258160c0305d2523ab2d343203bf528b9",
+      "tx": "d2ad62a15db6941851857a4689bcf58e1365718da8f47524e734cb329086d222",
       "signer": "passkey",
-      "ms": 4967
+      "ms": 3817
     }
   ],
   "after": {
