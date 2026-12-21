@@ -45,6 +45,8 @@ A three-step strip at the top ("The network checks", "Risky payments pause", "On
 
 All IDs and deployment transactions are in [`deployments/testnet.json`](deployments/testnet.json).
 
+**If testnet is reset.** Stellar resets testnet 2–4 times a year, announces each reset at least two weeks ahead, and has no more resets scheduled for 2026 ([Stellar docs](https://developers.stellar.org/docs/networks)). A reset would erase these contracts. To rebuild everything with no keys from us: `stellar contract build`, then `npm run deploy && npm run seed` in `scripts/`. That writes the new contract IDs and code hashes to `deployments/testnet.json`, which the app reads, so `npm run dev` in `apps/family` works again with no other change.
+
 **Check the deployment yourself:** `stellar contract build && cd scripts && npm ci && npm run verify`. It reads the chain and confirms that:
 - each deployed contract runs exactly the wasm built from this repo;
 - the firewall admin is a **2-of-3 multisig** account;
@@ -60,6 +62,7 @@ All IDs and deployment transactions are in [`deployments/testnet.json`](deployme
   - the $900 scam payment [paused as danger](https://stellar.expert/explorer/testnet/tx/237fc69d8b1a34d47e417b9645f15f2b0bf08ebd71a65b27542487c777da2e8c);
   - Tolu's [block, which flags the scammer](https://stellar.expert/explorer/testnet/tx/8da04a7370be7146f37622acf220829723bbe94bf0aae0639c81567216077eeb);
   - a second wallet's `check` seeing the flag.
+- **The demo's pharmacy and its "Bank Security Team" scam account are testnet accounts our own deploy script created** ([pharmacy](https://stellar.expert/explorer/testnet/tx/bd617079ae85b1179a0ba9eb2377bcca8736add42ce07e4484836e0631f18ed6), [scam account](https://stellar.expert/explorer/testnet/tx/b75e05bb0706cd2658cdca217a66f411b89c9be42f5ff5cc8d2dc96cbd70e113)). They only receive money, and their keys were thrown away once they were set up, so no one can move money out of them.
 - [`scripts/seed.mjs`](scripts/seed.mjs) gives the demo pharmacy its good standing the same way any recipient earns it: three established families with their own guardians each pay it $60 through the vault (each payment first waits the short pause, because the pharmacy is still new) ([`deployments/testnet-seed.json`](deployments/testnet-seed.json)). The scam account gets no seed: every flag on it comes from a real block in the app.
 - **Passkeys, in the app itself.** Choose the passkey during set-up and Ada's vault is owned by a passkey smart account (OpenZeppelin's audited account contract, through smart-account-kit). [`e2e/passkey.cjs`](apps/family/e2e/passkey.cjs) plays it in a real Chromium with a virtual authenticator against testnet: set-up, an instant payment, the scam pause and Tolu's block, a reload (the wallet reconnects), and an undo. That is 7 passkey signatures, and the run checks the authenticator's count. The earlier standalone test, with every transaction, is in [`deployments/testnet-passkey.json`](deployments/testnet-passkey.json) ([`docs/spike.md`](docs/spike.md)).
 - **The app's end-to-end test** ([`apps/family/e2e/story.cjs`](apps/family/e2e/story.cjs)) plays the story as a first-time visitor against testnet, at phone and desktop sizes. [`e2e/paths.cjs`](apps/family/e2e/paths.cjs) covers the other paths a real user hits: undo, guardian lets it through, reload mid-pause, going offline during set-up, the pause running out on its own, and screens from 320 px to 1440 px.
@@ -201,3 +204,4 @@ The app has also been run end to end with Playwright's Pixel 7, Galaxy S9+, iPho
 - `spikes/passkey/`: passkey wallet tests on testnet
 - `prototype/`: the original clickable prototype
 - `docs/`: plan, threat model, spike notes
+- Font: [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), © The Schibsted-Grotesk Project Authors, under the SIL Open Font License 1.1 ([`apps/family/src/fonts/OFL.txt`](apps/family/src/fonts/OFL.txt)); the built site serves the licence with the font.
