@@ -87,14 +87,22 @@ impl T<'_> {
 
     /// Three established families (distinct guardians) each pay `shop` 60,
     /// over the firewall minimum: the shop is now known to the network.
+    /// While the shop is new, each payment waits the short pause first.
     fn known(&self, shop: &Address) -> std::vec::Vec<Address> {
-        (0..3)
-            .map(|_| {
-                let fam = self.family(&self.addr());
-                assert!(self.vault.pay(&fam, shop, &60).sent);
-                fam
-            })
-            .collect()
+        let fams: std::vec::Vec<Address> = (0..3).map(|_| self.family(&self.addr())).collect();
+        for fam in fams.iter() {
+            self.pay_through(fam, shop, 60);
+        }
+        fams
+    }
+
+    /// Pay and, if it is paused, let the pause run out.
+    fn pay_through(&self, o: &Address, to: &Address, amount: i128) {
+        let r = self.vault.pay(o, to, &amount);
+        if !r.sent {
+            self.skip(self.vault.hold(&r.hold_id).release_at - self.env.ledger().timestamp());
+            self.vault.release(&r.hold_id);
+        }
     }
 
     fn balance(&self, o: &Address) -> i128 {
@@ -218,10 +226,62 @@ fn guardian_can_approve_early() {
     let t = setup();
     let g = t.addr();
     let o = t.owner(2_000, Some(&g));
+    t.skip(DAY);
     let landlord = t.addr();
     let id = t.vault.pay(&o, &landlord, &1_500).hold_id;
     t.vault.approve(&g, &id);
     assert_eq!(t.token.balance(&landlord), 1_500);
+}
+
+#[test]
+fn a_scammer_made_guardian_cannot_rush_their_own_payment() {
+    // Phishing: "make me your guardian, then pay this account". The new
+    // guardian can block, but can't wave anything through until they have
+    // held the role for the settings delay; by then the pause has done its job.
+    let t = setup();
+    let o = t.owner(2_000, None);
+    let scammer = t.addr();
+    let mule = t.addr();
+    t.vault
+        .propose(&o, &Change::Guardian(Some(scammer.clone())));
+    t.vault.accept_guardian(&scammer, &o);
+    let id = t.vault.pay(&o, &mule, &1_500).hold_id;
+    assert_eq!(
+        t.vault.try_approve(&scammer, &id),
+        Err(Ok(Error::GuardianTooNew))
+    );
+    // Nor can they rush a settings change, such as trusting the mule.
+    t.vault.propose(&o, &Change::Trust(mule.clone()));
+    assert_eq!(
+        t.vault.try_approve_change(&scammer, &o),
+        Err(Ok(Error::GuardianTooNew))
+    );
+    // The owner still has the whole pause to undo it.
+    t.vault.cancel(&o, &id);
+    assert_eq!(t.token.balance(&mule), 0);
+    assert_eq!(t.balance(&o), 2_000);
+    // A new guardian can still block straight away.
+    let id = t.vault.pay(&o, &mule, &1_500).hold_id;
+    t.vault.block(&scammer, &id);
+    assert_eq!(t.balance(&o), 2_000);
+}
+
+#[test]
+fn a_replacement_guardian_also_has_to_settle_in() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, Some(&g));
+    let g2 = t.addr();
+    t.vault.propose(&o, &Change::Guardian(Some(g2.clone())));
+    t.skip(DAY);
+    t.vault.accept_guardian(&g2, &o);
+    let id = t.vault.pay(&o, &t.addr(), &1_500).hold_id;
+    assert_eq!(
+        t.vault.try_approve(&g2, &id),
+        Err(Ok(Error::GuardianTooNew))
+    );
+    t.skip(DAY);
+    t.vault.approve(&g2, &id);
 }
 
 // ------------------------------------------------------------ anti-gaming
@@ -322,16 +382,43 @@ fn blocking_a_withdrawal_never_flags_the_owner() {
 }
 
 #[test]
+fn trusting_a_payee_always_waits_even_without_a_guardian() {
+    // Phishing: "add me as a trusted payee, then pay me" must not skip the pause.
+    let t = setup();
+    let o = t.owner(2_000, None);
+    let scammer = t.addr();
+    t.vault.propose(&o, &Change::Trust(scammer.clone()));
+    assert!(!t.vault.account(&o).trusted.contains(&scammer));
+    assert_eq!(t.vault.try_apply_change(&o), Err(Ok(Error::NotYet)));
+    let r = t.vault.pay(&o, &scammer, &1_500);
+    assert!(!r.sent, "a fresh, untrusted recipient is paused");
+    t.vault.cancel(&o, &r.hold_id);
+    t.vault.cancel_change(&o);
+    assert!(t.vault.pending_change(&o).is_none());
+}
+
+#[test]
 fn trusted_payee_is_instant_unless_the_network_flags_them() {
     let t = setup();
     let o = t.owner(2_000, None);
     let son = t.addr();
     t.vault.propose(&o, &Change::Trust(son.clone()));
-    assert!(t.vault.pay(&o, &son, &1_500).sent);
+    t.skip(DAY);
+    t.vault.apply_change(&o);
+    assert!(t.vault.pay(&o, &son, &900).sent);
+    // Most of what's left at once is still a danger verdict: even a trusted
+    // payee then waits the short pause.
+    let r = t.vault.pay(&o, &son, &1_000);
+    assert!(!r.sent);
+    assert_eq!(r.verdict.level, Level::Danger);
+    let h = t.vault.hold(&r.hold_id);
+    assert_eq!(h.release_at - h.created_at, HOUR);
 
     let o = t.owner(2_000, None);
     let fake_son = t.addr();
     t.vault.propose(&o, &Change::Trust(fake_son.clone()));
+    t.skip(DAY);
+    t.vault.apply_change(&o);
     let g = t.addr();
     let fam = t.family(&g);
     let id = t.vault.pay(&fam, &fake_son, &900).hold_id;
@@ -489,6 +576,7 @@ fn owner_can_cancel_a_change_and_guardian_can_approve_early() {
     let t = setup();
     let g = t.addr();
     let o = t.owner(2_000, Some(&g));
+    t.skip(DAY);
     let p = t.addr();
     t.vault.propose(&o, &Change::Trust(p.clone()));
     t.vault.cancel_change(&o);
@@ -529,6 +617,7 @@ fn untrusting_is_instant() {
     let t = setup();
     let g = t.addr();
     let o = t.owner(2_000, Some(&g));
+    t.skip(DAY);
     let p = t.addr();
     t.vault.propose(&o, &Change::Trust(p.clone()));
     t.vault.approve_change(&g, &o);
@@ -733,7 +822,7 @@ fn a_dust_payment_does_not_make_a_scammer_look_known() {
     let r = t.vault.pay(&sock, &scammer, &60);
     t.skip(DAY);
     t.vault.release(&r.hold_id);
-    assert_eq!(t.fw.recipient(&scammer).successes, 1);
+    assert_eq!(t.fw.recipient(&scammer).vouches.len(), 1);
     let tolu = t.addr();
     let mum = t.family(&tolu);
     let r = t.vault.pay(&mum, &scammer, &900);
@@ -751,11 +840,11 @@ fn a_family_vouches_for_a_limited_number_of_new_recipients() {
     let o = t.family(&t.addr());
     let shops: std::vec::Vec<Address> = (0..12).map(|_| t.addr()).collect();
     for s in shops.iter() {
-        assert!(t.vault.pay(&o, s, &60).sent);
+        t.pay_through(&o, s, 60);
     }
     let vouched = shops
         .iter()
-        .filter(|s| t.fw.recipient(s).successes == 1)
+        .filter(|s| t.fw.recipient(s).vouches.len() == 1)
         .count();
     assert_eq!(vouched, 10);
     assert_eq!(t.vault.account(&o).vouches.len(), 10);
@@ -786,7 +875,13 @@ fn splitting_a_large_payment_into_halves_is_still_paused() {
     let t = setup();
     let mum = t.owner(10_000, Some(&t.addr()));
     let thief = t.addr();
-    assert!(t.vault.pay(&mum, &thief, &5_000).sent);
+    // Even exactly half to a new account waits the short pause now; the
+    // owner lets it go, and the next half is judged on the day's total.
+    let first = t.vault.pay(&mum, &thief, &5_000);
+    assert!(!first.sent);
+    assert_eq!(first.verdict.level, Level::Caution);
+    t.skip(HOUR);
+    t.vault.release(&first.hold_id);
     let r = t.vault.pay(&mum, &thief, &2_500);
     assert!(!r.sent);
     assert!(r.verdict.unusual);
@@ -806,4 +901,84 @@ fn refunded_payments_do_not_count_toward_the_daily_outflow() {
     }
     assert_eq!(t.vault.account(&mum).out_total, 0);
     assert!(t.vault.withdraw(&mum, &4_000).sent);
+}
+
+// ------------------------------------------------ security audit (Dec 21)
+
+/// Audit 1: "send half now to this new account" used to go out at once,
+/// unseen by the guardian. Now any real amount to a new account waits.
+#[test]
+fn half_the_balance_to_a_new_account_waits_and_the_guardian_sees_it() {
+    let t = setup();
+    let g = t.addr();
+    let mum = t.owner(10_000, Some(&g));
+    let scammer = t.addr();
+    let r = t.vault.pay(&mum, &scammer, &5_000);
+    assert!(!r.sent);
+    assert!(r.verdict.new_to_network);
+    assert_eq!(r.verdict.level, Level::Caution);
+    // Mum (or a call from her guardian) can still undo it.
+    t.vault.cancel(&mum, &r.hold_id);
+    assert_eq!(t.balance(&mum), 10_000);
+    // Dust below the firewall minimum isn't held.
+    assert!(t.vault.pay(&mum, &scammer, &(MIN_FLAG - 1)).sent);
+}
+
+/// Audit 3: the guardian can object to their own removal once, which buys
+/// one more delay to talk to the owner. Never a veto.
+#[test]
+fn the_guardian_can_object_once_but_never_veto() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, Some(&g));
+    t.vault.propose(&o, &Change::Guardian(None));
+    t.vault.object_change(&g, &o);
+    assert_eq!(t.vault.try_object_change(&g, &o), Err(Ok(Error::NoChange)));
+    t.skip(DAY);
+    assert_eq!(t.vault.try_apply_change(&o), Err(Ok(Error::NotYet)));
+    t.skip(DAY);
+    t.vault.apply_change(&o);
+    assert_eq!(t.vault.account(&o).guardian, None);
+    // Only the guardian can object.
+    let g2 = t.addr();
+    let o2 = t.owner(2_000, Some(&g2));
+    t.vault.propose(&o2, &Change::Guardian(None));
+    assert_eq!(
+        t.vault.try_object_change(&t.addr(), &o2),
+        Err(Ok(Error::NotGuardian))
+    );
+}
+
+/// A brand-new guardian can block straight away: blocking only ever returns
+/// money, and a family's first real block must be able to warn the network.
+#[test]
+fn a_brand_new_guardian_can_block_at_once() {
+    let t = setup();
+    let o = t.family(&t.addr());
+    let shop = t.addr();
+    let g2 = t.addr();
+    t.vault.propose(&o, &Change::Guardian(Some(g2.clone())));
+    t.skip(DAY);
+    t.vault.accept_guardian(&g2, &o);
+    let id = t.vault.pay(&o, &shop, &900).hold_id;
+    assert_eq!(t.vault.block(&g2, &id), 1);
+    assert_eq!(t.balance(&o), t.vault.account(&o).balance);
+}
+
+/// Audit 6: families without a guardian count as one voucher in total, so
+/// three guardianless sock families can't make a scam account "known".
+#[test]
+fn guardianless_families_vouch_only_once_together() {
+    let t = setup();
+    let scam = t.addr();
+    for _ in 0..3 {
+        let o = t.owner(2_000, None);
+        let s = t.addr();
+        t.vault.pay(&o, &s, &20);
+        t.vault.pay(&o, &s, &20);
+        t.skip(7 * DAY);
+        t.pay_through(&o, &scam, 60);
+    }
+    assert_eq!(t.fw.recipient(&scam).vouches.len(), 1);
+    assert!(t.fw.check(&scam, &1, &0, &0).new_to_network);
 }

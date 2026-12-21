@@ -44,13 +44,119 @@ fn block(t: &T, recipient: &Address) -> u32 {
 }
 
 #[test]
-fn unknown_small_payment_is_clear() {
+fn unknown_dust_payment_is_clear() {
     let t = setup();
     let r = Address::generate(&t.env);
-    let v = t.fw.check(&r, &30, &50, &1_000);
+    // Under the firewall minimum (10 here).
+    let v = t.fw.check(&r, &5, &50, &1_000);
     assert_eq!(v.level, Level::Clear);
     assert!(v.new_to_network);
     assert!(!v.unusual);
+}
+
+/// Audit: "send half now to this new account" must not skip the pause.
+#[test]
+fn a_new_recipient_gets_a_short_pause_for_real_amounts() {
+    let t = setup();
+    let r = Address::generate(&t.env);
+    let v = t.fw.check(&r, &30, &50, &1_000);
+    assert_eq!(v.level, Level::Caution);
+    assert!(!v.unusual);
+    // Exactly half the balance is not "unusual", but still paused.
+    assert_eq!(t.fw.check(&r, &500, &0, &1_000).level, Level::Caution);
+    // Once known, an ordinary payment is clear.
+    known(&t, &r);
+    assert_eq!(t.fw.check(&r, &30, &50, &1_000).level, Level::Clear);
+}
+
+#[test]
+fn a_verified_new_recipient_is_clear_for_ordinary_amounts() {
+    let t = setup();
+    let attester = Address::generate(&t.env);
+    t.fw.set_attester(&attester, &true);
+    let r = Address::generate(&t.env);
+    t.fw.set_verified(&attester, &r, &true);
+    assert_eq!(t.fw.check(&r, &30, &50, &1_000).level, Level::Clear);
+}
+
+/// Audit: even a captured admin can't silently wipe a scammer's flags in one
+/// call. A removed vault can't report any more, but its flags fade out only
+/// after the public delay, and it can't be re-added meanwhile.
+#[test]
+fn removing_a_vault_voids_its_flags_only_after_the_public_delay() {
+    let (env, fw, _) = setup_with_delay();
+    let vault = Address::generate(&env);
+    fw.set_vault(&vault, &true);
+    env.ledger().with_mut(|l| l.timestamp += DELAY);
+    let scam = Address::generate(&env);
+    for _ in 0..3 {
+        fw.record_block(&vault, &scam, &id(&env), &id(&env), &100);
+    }
+    assert_eq!(fw.check(&scam, &10, &0, &0).level, Level::Danger);
+    fw.set_vault(&vault, &false);
+    assert_eq!(
+        fw.try_record_block(&vault, &scam, &id(&env), &id(&env), &100),
+        Err(Ok(Error::NotVault))
+    );
+    assert_eq!(fw.flags(&scam), 3, "flags still count during the delay");
+    assert_eq!(
+        fw.try_set_vault(&vault, &true),
+        Err(Ok(Error::RoleRetiring))
+    );
+    env.ledger().with_mut(|l| l.timestamp += DELAY);
+    assert_eq!(fw.flags(&scam), 0);
+    // Added back later: its old flags stay void.
+    fw.set_vault(&vault, &true);
+    env.ledger().with_mut(|l| l.timestamp += DELAY);
+    assert_eq!(fw.flags(&scam), 0);
+}
+
+/// Audit: a rogue vault's vouches stop counting once it is removed, like
+/// its flags.
+#[test]
+fn vouches_from_a_removed_vault_stop_counting() {
+    let t = setup();
+    let rogue = Address::generate(&t.env);
+    t.fw.set_vault(&rogue, &true);
+    let scam = Address::generate(&t.env);
+    for _ in 0..KNOWN_VOUCHES {
+        t.fw.record_success(&rogue, &scam, &id(&t.env), &id(&t.env), &100);
+    }
+    assert!(!t.fw.check(&scam, &10, &0, &0).new_to_network);
+    t.fw.set_vault(&rogue, &false);
+    t.env.ledger().with_mut(|l| l.timestamp += 1);
+    let v = t.fw.check(&scam, &600, &0, &1_000);
+    assert!(v.new_to_network);
+    assert_eq!(v.level, Level::Danger);
+}
+
+#[test]
+fn vouches_kept_per_recipient_are_bounded() {
+    let t = setup();
+    let r = Address::generate(&t.env);
+    for _ in 0..MAX_VOUCHES {
+        assert!(vouch(&t, &r));
+    }
+    assert!(!vouch(&t, &r));
+    assert_eq!(t.fw.recipient(&r).vouches.len(), MAX_VOUCHES);
+}
+
+/// Audit: re-adding a removed attester doesn't revive its old verifications.
+#[test]
+fn re_adding_an_attester_does_not_revive_its_verifications() {
+    let t = setup();
+    let attester = Address::generate(&t.env);
+    t.fw.set_attester(&attester, &true);
+    let r = Address::generate(&t.env);
+    t.fw.set_verified(&attester, &r, &true);
+    assert!(t.fw.check(&r, &10, &0, &0).verified);
+    t.fw.set_attester(&attester, &false);
+    t.env.ledger().with_mut(|l| l.timestamp += 1);
+    t.fw.set_attester(&attester, &true);
+    assert!(!t.fw.check(&r, &10, &0, &0).verified);
+    // A fresh verification counts again.
+    t.fw.set_verified(&attester, &r, &true);
+    assert!(t.fw.check(&r, &10, &0, &0).verified);
 }
 
 #[test]
@@ -306,9 +412,9 @@ fn each_family_vouches_once() {
     for _ in 0..4 {
         assert!(!t.fw.record_success(&t.vault, &r, &fam, &id(&t.env), &100));
     }
-    assert_eq!(t.fw.recipient(&r).successes, 1);
+    assert_eq!(t.fw.recipient(&r).vouches.len(), 1);
     assert!(vouch(&t, &r));
-    assert_eq!(t.fw.recipient(&r).successes, 2);
+    assert_eq!(t.fw.recipient(&r).vouches.len(), 2);
 }
 
 #[test]
@@ -350,7 +456,7 @@ fn dust_payments_do_not_vouch() {
             .fw
             .record_success(&t.vault, &r, &id(&t.env), &id(&t.env), &9));
     }
-    assert_eq!(t.fw.recipient(&r).successes, 0);
+    assert_eq!(t.fw.recipient(&r).vouches.len(), 0);
     assert!(t
         .fw
         .record_success(&t.vault, &r, &id(&t.env), &id(&t.env), &10));
@@ -366,7 +472,7 @@ fn one_guardian_vouches_once() {
     for _ in 0..5 {
         assert!(!t.fw.record_success(&t.vault, &r, &id(&t.env), &g, &100));
     }
-    assert_eq!(t.fw.recipient(&r).successes, 1);
+    assert_eq!(t.fw.recipient(&r).vouches.len(), 1);
 }
 
 /// Review R4: an attester can't undo or take over another's verification.
@@ -438,4 +544,21 @@ fn checks_keep_the_firewall_storage_alive() {
         t.fw.check(&Address::generate(&t.env), &10, &0, &0);
         assert!(ttl() >= TTL_THRESHOLD);
     }
+}
+
+/// A removed rogue vault that filled the vouch list can't stop honest
+/// families vouching later: its dead vouches are cleared first.
+#[test]
+fn dead_vouches_make_room_for_honest_ones() {
+    let t = setup();
+    let rogue = Address::generate(&t.env);
+    t.fw.set_vault(&rogue, &true);
+    let shop = Address::generate(&t.env);
+    for _ in 0..MAX_VOUCHES {
+        t.fw.record_success(&rogue, &shop, &id(&t.env), &id(&t.env), &100);
+    }
+    t.fw.set_vault(&rogue, &false);
+    t.env.ledger().with_mut(|l| l.timestamp += 1);
+    known(&t, &shop);
+    assert!(!t.fw.check(&shop, &10, &0, &0).new_to_network);
 }

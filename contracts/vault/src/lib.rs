@@ -29,8 +29,15 @@
 //!   per family, and one family can't smear an unlimited number;
 //! * a family vouches for at most `max_vouches` new recipients per window;
 //! * while there is a guardian, weakening changes (new guardian, removing the
-//!   guardian, adding a trusted payee) wait out a delay, and the guardian sees
-//!   them. The guardian can approve them early but can't veto them forever;
+//!   guardian) wait out a delay, and the guardian sees them. A trusted payee
+//!   always waits the delay, guardian or not. The guardian can approve them
+//!   early but can't veto them forever;
+//! * a guardian can't approve anything early until they have held the role
+//!   for the same delay, so a scammer posing as a helper can't use the role
+//!   to wave money out (they can still block, which only returns money);
+//! * the guardian can object once to a pending change, which then waits one
+//!   more delay: time to talk the owner out of a scam, never a veto;
+//! * a trusted payee skips the short pause, never a danger pause entirely;
 //! * the rules are fixed at deployment: the vault has no admin and can't be
 //!   upgraded.
 #![no_std]
@@ -119,6 +126,9 @@ pub enum Error {
     BadGuardian = 14,
     /// The family's stake is locked after a block that warned the network.
     StakeLocked = 15,
+    /// A guardian can't rush anything through until they have been the
+    /// guardian for `settings_delay`.
+    GuardianTooNew = 16,
 }
 
 #[contracttype]
@@ -170,6 +180,8 @@ pub struct Account {
     pub out_since: u64,
     pub out_base: i128,
     pub out_total: i128,
+    /// When the current guardian took the role.
+    pub guardian_since: u64,
 }
 
 #[contracttype]
@@ -211,6 +223,8 @@ pub struct PendingChange {
     pub ready_at: u64,
     /// The current guardian agreed early.
     pub approved: bool,
+    /// The current guardian asked for more time (once per change).
+    pub objected: bool,
 }
 
 /// What happened to a payment.
@@ -341,6 +355,7 @@ impl VaultContract {
             out_since: 0,
             out_base: 0,
             out_total: 0,
+            guardian_since: 0,
         };
         Self::save(&env, &owner, &acct);
         Ok(())
@@ -394,10 +409,12 @@ impl VaultContract {
         // Trusted payees skip the pause, unless the network has flagged them.
         let trusted = acct.trusted.contains(&to) && verdict.flags == 0;
         let cfg = Self::config(&env);
+        // A trusted payee skips the short pause, but a danger verdict (e.g.
+        // most of the balance at once) still waits the short pause.
         let wait = match (trusted, verdict.level) {
-            (true, _) | (_, Level::Clear) => 0,
-            (_, Level::Caution) => cfg.hold_short,
-            (_, Level::Danger) => cfg.hold_long,
+            (_, Level::Clear) | (true, Level::Caution) => 0,
+            (true, Level::Danger) | (false, Level::Caution) => cfg.hold_short,
+            (false, Level::Danger) => cfg.hold_long,
         };
         acct.balance -= amount;
         if wait == 0 {
@@ -563,6 +580,7 @@ impl VaultContract {
         if hold.to == guardian {
             return Err(Error::GuardianIsRecipient);
         }
+        Self::settled_in(&env, &acct)?;
         Self::finish(&env, &hold);
         Ok(())
     }
@@ -598,7 +616,9 @@ impl VaultContract {
             }
             _ => {}
         }
-        let delay = if acct.guardian.is_some() {
+        // A trusted payee skips the pause, so it always waits, guardian or
+        // not: "add me as trusted, then pay me" can't skip the pause.
+        let delay = if acct.guardian.is_some() || matches!(change, Change::Trust(_)) {
             Self::config(&env).settings_delay
         } else {
             0
@@ -607,6 +627,7 @@ impl VaultContract {
             change: change.clone(),
             ready_at: env.ledger().timestamp() + delay,
             approved: false,
+            objected: false,
         };
         let key = Key::Pending(owner.clone());
         env.storage().persistent().set(&key, &pending);
@@ -648,6 +669,7 @@ impl VaultContract {
         if acct.guardian != Some(guardian) {
             return Err(Error::NotGuardian);
         }
+        Self::settled_in(&env, &acct)?;
         let key = Key::Pending(owner.clone());
         let mut p: PendingChange = env
             .storage()
@@ -663,6 +685,38 @@ impl VaultContract {
         }
         .publish(&env);
         let _ = Self::try_apply(&env, &owner, None);
+        Ok(())
+    }
+
+    /// The current guardian asks for more time on a pending change (for
+    /// example their own removal right after a suspicious call): it waits one
+    /// more `settings_delay`. Only once per change, so a guardian can delay
+    /// but never veto, and it cancels any early approval.
+    pub fn object_change(env: Env, guardian: Address, owner: Address) -> Result<(), Error> {
+        guardian.require_auth();
+        let acct = Self::load(&env, &owner)?;
+        if acct.guardian != Some(guardian) {
+            return Err(Error::NotGuardian);
+        }
+        let key = Key::Pending(owner.clone());
+        let mut p: PendingChange = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(Error::NoChange)?;
+        if p.objected {
+            return Err(Error::NoChange);
+        }
+        p.objected = true;
+        p.approved = false;
+        p.ready_at = p.ready_at.saturating_add(Self::config(&env).settings_delay);
+        env.storage().persistent().set(&key, &p);
+        ChangeProposed {
+            owner,
+            change: p.change,
+            ready_at: p.ready_at,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -765,6 +819,18 @@ impl VaultContract {
             }
         }
         out
+    }
+
+    /// A guardian who took the role less than `settings_delay` ago can block
+    /// but can't rush money or changes through: a scammer who talks an owner
+    /// into making them guardian can't then wave their own payment past the
+    /// pause.
+    fn settled_in(env: &Env, acct: &Account) -> Result<(), Error> {
+        let since = acct.guardian_since;
+        if env.ledger().timestamp() < since.saturating_add(Self::config(env).settings_delay) {
+            return Err(Error::GuardianTooNew);
+        }
+        Ok(())
     }
 
     /// While the stake is locked, `min_stake` can't leave the vault.
@@ -913,12 +979,17 @@ impl VaultContract {
             let now = env.ledger().timestamp();
             let vouches = Self::recent(env, &acct.vouches, now, cfg.signal_window);
             if vouches.len() < cfg.max_vouches {
-                let guardian = acct.guardian.clone().unwrap_or(owner.clone());
+                // Families without a guardian all share one "no guardian"
+                // id, so together they count as a single vouch.
+                let guardian = match &acct.guardian {
+                    Some(g) => Self::hash(env, g),
+                    None => BytesN::from_array(env, &[0; 32]),
+                };
                 if let Ok(Ok(true)) = Self::firewall(env).try_record_success(
                     &env.current_contract_address(),
                     to,
                     &Self::hash(env, owner),
-                    &Self::hash(env, &guardian),
+                    &guardian,
                     &amount,
                 ) {
                     let mut a = Self::load(env, owner).unwrap();
@@ -945,7 +1016,7 @@ impl VaultContract {
             .get(&key)
             .ok_or(Error::NoChange)?;
         let mut acct = Self::load(env, owner)?;
-        let ready = acct.guardian.is_none() || p.approved || env.ledger().timestamp() >= p.ready_at;
+        let ready = p.approved || env.ledger().timestamp() >= p.ready_at;
         if !ready {
             return Err(Error::NotYet);
         }
@@ -960,6 +1031,7 @@ impl VaultContract {
                 }
                 Self::link(env, g, owner);
                 acct.guardian = Some(g.clone());
+                acct.guardian_since = env.ledger().timestamp();
             }
             Change::Guardian(None) => {
                 if let Some(old) = acct.guardian.clone() {
