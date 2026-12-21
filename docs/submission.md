@@ -29,7 +29,7 @@ Two Soroban contracts and an app, live on testnet:
   - Her daughter Tolu blocks it on her own phone.
   - A different wallet now sees the warning.
 
-  The count of families shown is real, across everyone who has tried it.
+  The count of families shown is real: each is a block on the shared firewall. Most come from our own automated test runs, and every visitor's block adds to it.
 
 ### What's new
 
