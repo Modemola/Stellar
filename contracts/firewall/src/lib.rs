@@ -34,8 +34,9 @@
 //! * A recipient **verified** by a registered attester (e.g. a licensed payment
 //!   company) is capped at caution.
 //! * A vault can only add or refresh **its own** signals. A rogue one can't
-//!   erase what the others wrote, and once it is removed theirs count as if
-//!   it had never written any.
+//!   erase or crowd out what the others wrote, and once it is removed its own
+//!   signals are void. (Its blocks do cancel others' vouches that haven't
+//!   aged yet, as any block does; those families can vouch again later.)
 //!
 //! Limits on the admin (the intended admin is a multisig of partner wallets):
 //! * the admin can't write flags itself: only registered vaults can;
