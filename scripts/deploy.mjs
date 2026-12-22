@@ -166,7 +166,8 @@ Object.assign(out, {
     faucetUsdPerClaim: 2000,
     faucetUsdPerDay: 2_000_000,
     knownAfterFamilies: 3,
-    note: "Every rule is on; testnet clocks and amounts are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay (and a new guardian's settling-in time), a family's block counts after 2 payments + 7 days with $200 kept in the vault, 7-day delay for new vaults/attesters. Anti-smear limits are the real values: 3 counted blocks and 10 new vouches per family per 30 days, stake locked 30 days after a counted block; a recipient is 'known' after 3 established families with distinct guardians each paid it at least $50. Vault rules are fixed at deploy (no admin, no upgrade).",
+    knownCautionFamilies: 2, // a known recipient needs 2 families' blocks to be paused; a stranger 1
+    note: "Every rule is on; testnet clocks and amounts are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay (and a new guardian's settling-in time), a family's block counts after 2 payments + 7 days with $200 kept in the vault, 7-day delay for new vaults/attesters. Anti-smear limits are the real values: 3 counted blocks and 10 new vouches per family per 30 days, stake locked 30 days after a counted block; a recipient is 'known' after 3 established families with distinct guardians each paid it at least $50, and a known recipient is paused only after blocks from 2 distinct families (a stranger after 1). Vault rules are fixed at deploy (no admin, no upgrade).",
   },
 });
 mkdirSync("../deployments", { recursive: true });

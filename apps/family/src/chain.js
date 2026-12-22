@@ -18,6 +18,12 @@ export const UNIT = 1e7;
 // The firewall keeps the newest 32 blocks per account (MAX_BLOCKS in
 // contracts/firewall), so 32 means "at least 32".
 export const MAX_FLAGS = 32;
+// The firewall's flag rule (contracts/firewall, check): a recipient still new
+// to the network is put under caution by one family's block; one that is
+// known needs blocks from KNOWN_CAUTION_FLAGS families; DANGER_FLAGS is danger.
+const WRITE_TRIES = 3; // a write the ledger rejected is simulated again, up to this many tries in all
+export const KNOWN_CAUTION_FLAGS = 2, DANGER_FLAGS = 3;
+export const warnsWallets = (flags, newToNetwork) => flags >= DANGER_FLAGS || flags >= (newToNetwork ? 1 : KNOWN_CAUTION_FLAGS);
 export const families = (n) => (n >= MAX_FLAGS ? `${MAX_FLAGS}+ families` : n === 1 ? "1 family" : `${n} families`);
 // Reads are simulations and sign nothing, but need an existing account as
 // their source: use the public firewall council account.
@@ -164,7 +170,9 @@ export class Chain {
   /** Sign and submit a call; resolves when it is in a ledger. If the
    * ledger rejects it (e.g. a time-based rule flipped between simulation and
    * execution, so it touched records the simulation didn't list), simulate
-   * again and retry once. */
+   * again and retry. The usual cause is other families' paused payments
+   * landing in the same ledger: each takes the next pause number, so the one
+   * this simulation listed is gone. A short random wait spreads the retries. */
   write(contractId, kp, method, args) {
     if (this.signsWithPasskey(kp, method)) return this.queue(kp, () => this.passkeyWrite(contractId, method, args));
     return this.queue(kp, async () => {
@@ -172,8 +180,9 @@ export class Chain {
         const tx = await busyRetry(async () => (await this.client(contractId, kp))[method](args));
         refused(tx, contractId);
         try { return await this.send(tx); } catch (e) {
-          if (attempt >= 2 || !(e instanceof TxFailed)) throw e;
+          if (attempt >= WRITE_TRIES || !(e instanceof TxFailed)) throw e;
           console.warn(`${method} failed on the ledger; simulating again`);
+          await new Promise((r) => setTimeout(r, 300 + Math.random() * 1200));
         }
       }
     });

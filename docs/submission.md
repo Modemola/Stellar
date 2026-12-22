@@ -6,7 +6,7 @@ Keep this in sync with the README. Every claim here links to something a judge c
 
 ## Pause: one family's block warns every wallet on Stellar
 
-**One line:** A payment pauses only when the network says the recipient is risky. The owner can undo it, a guardian can block it, and every real block warns every wallet on Stellar.
+**One line:** A payment pauses only when the network says the recipient is risky. The owner can undo it, a guardian can block it, and every real block counts: one warns every wallet on Stellar about a new account, and two families' blocks pause even a known shop.
 
 ### The problem
 
@@ -19,7 +19,7 @@ Regulators are already moving that loss onto payment firms. Since 7 October 2024
 Two Soroban contracts and an app, live on testnet:
 
 - **`firewall`**: a shared registry that any wallet can ask about a recipient before a payment. It answers *clear*, *caution* or *danger*; the strongest signal wins. Its signals are hard to fake:
-  - how many distinct, established families blocked a real escrowed payment to that account in the last 30 days;
+  - how many distinct, established families blocked a real escrowed payment to that account in the last 30 days. One block warns about a stranger; an account families already pay needs blocks from two different families, so one person can't smear a business (shown on testnet: `npm run rule`, `deployments/testnet-rule.json`);
   - whether the account is new to the network (fewer than 3 established families, with different guardians, have paid it at least $50). A real amount to a new account always waits a short, undoable pause, so "send half now to this new account" can't go out instantly;
   - whether the amount is unusual for this payer.
 - **`vault`**: holds a family's money. Clear payments go at once. Risky ones wait (2 min / 10 min on testnet; 1 h / 24 h in the realistic settings the tests use). The owner can undo. The guardian can block or let it through. When a guardian blocks, the money comes back and the firewall is told. The vault has no admin and no upgrade path.
@@ -52,9 +52,9 @@ Any Stellar wallet can enforce the signal with about 10 lines of code. The partn
 
 ### Proof (all checkable)
 
-- **The demo's pharmacy and its "Bank Security Team" scam account are testnet accounts our own deploy script created** ([pharmacy](https://stellar.expert/explorer/testnet/tx/f4de1e5fda2c9ea10d73d54a014e365fa5ed954e44c1bee24a1b8fea05c79cc4), [scam account](https://stellar.expert/explorer/testnet/tx/b75e05bb0706cd2658cdca217a66f411b89c9be42f5ff5cc8d2dc96cbd70e113)). They only receive money, and their keys were thrown away once they were set up, so no one can move money out of them. **The pharmacy was replaced on Dec 21:** our own soak test blocked a payment to the first one, and a block flags an account for 30 days with no way to undo it (by design). [`scripts/new-pharmacy.mjs`](scripts/new-pharmacy.mjs) set up a fresh one the same way and `npm run seed` gave it good standing again; the old account is listed under `retiredPayees` in `deployments/testnet.json` and shows in the radar as "retired". The soak test now can't block anyone but the scam account.
+- **The demo's pharmacy and its "Bank Security Team" scam account are testnet accounts our own deploy script created** ([pharmacy](https://stellar.expert/explorer/testnet/tx/764b7b5b5cac645a7aad9a01d5d28e750c7c434a8335f888e95c8034d0af91a8), [scam account](https://stellar.expert/explorer/testnet/tx/b07e77e32719efca24d10ffea6299c927d2d33355a3d0bc979c0e5deb6cc1eae)). They only receive money, and their keys were thrown away once they were set up, so no one can move money out of them. On Dec 21 our own soak test blocked a payment to the first demo pharmacy, and that one block paused it for every visitor. That led to the two-family rule below and a fresh deployment on Dec 22.
 
-- Contract IDs: firewall `CAIOKK7Q7XDGW7J3LI7HJWQZ764LKBVJP3IW6XGUCEBPZQIEHHHGMNEX`, vault `CAENYACXRYONL5LFFCC6R3MKPWCEX26Z7H6XGN3GVMJKAMOIVZAYWMFU`, faucet `CBY2PVY3A273NIWCXXLFMJMA3E5L6CPSPAUCEBAJ6EADMYIIFEJPOFOZ`. Explorer links and deployment transactions are in the README and `deployments/testnet.json`.
+- Contract IDs: firewall `CC54KJDQYPTRLTI3DXWBROGSOK6N775A4ENOPT7XN3XGWHXOCKAF4XMN`, vault `CCXUJAH2AG5QIZSFHOXZQT44QQNRKOPEJRKODGENQ6OBCNQ7IN2BVM3S`, faucet `CDSEC5F2R4HQ3QMTZONP4DYMC6O2R6MK5AF4JSS6JOZX7C53IIQJ5JVZ`. Explorer links and deployment transactions are in the README and `deployments/testnet.json`.
 - `npm run verify` reads the chain and confirms:
   - the deployed wasm matches this repo;
   - the admin is a 2-of-3 multisig;

@@ -185,8 +185,10 @@ fn flags_escalate_caution_then_danger() {
     let r = Address::generate(&t.env);
     known(&t, &r);
     assert_eq!(block(&t, &r), 1);
-    assert_eq!(t.fw.check(&r, &10, &50, &1_000).level, Level::Caution);
-    block(&t, &r);
+    // Known to the network: one family's block alone doesn't pause it.
+    let v = t.fw.check(&r, &10, &50, &1_000);
+    assert_eq!((v.level, v.flags), (Level::Clear, 1));
+    assert_eq!(block(&t, &r), KNOWN_CAUTION_FLAGS);
     assert_eq!(t.fw.check(&r, &10, &50, &1_000).level, Level::Caution);
     assert_eq!(block(&t, &r), 3);
     let v = t.fw.check(&r, &10, &50, &1_000);
@@ -561,4 +563,73 @@ fn dead_vouches_make_room_for_honest_ones() {
     t.env.ledger().with_mut(|l| l.timestamp += 1);
     known(&t, &shop);
     assert!(!t.fw.check(&shop, &10, &0, &0).new_to_network);
+}
+
+// ------------------------------------- one family can't smear a known business
+
+/// A stranger (new to the network) is put under caution by one block.
+#[test]
+fn one_block_warns_about_a_stranger() {
+    let t = setup();
+    let r = Address::generate(&t.env);
+    assert_eq!(block(&t, &r), 1);
+    let v = t.fw.check(&r, &10, &0, &0); // under the minimum: only the flag speaks
+    assert_eq!(
+        (v.level, v.flags, v.new_to_network),
+        (Level::Caution, 1, true)
+    );
+}
+
+/// A business many families already pay is not paused by one family's block
+/// (a smear, or a mistake), but is by a second, independent family.
+#[test]
+fn a_known_business_needs_two_families_to_be_paused() {
+    let t = setup();
+    let shop = Address::generate(&t.env);
+    known(&t, &shop);
+    block(&t, &shop);
+    let v = t.fw.check(&shop, &30, &30, &2_000);
+    assert_eq!(
+        (v.level, v.flags, v.new_to_network),
+        (Level::Clear, 1, false)
+    );
+    // The same family (or the same guardian) blocking again still counts once.
+    let family = id(&t.env);
+    t.fw.record_block(&t.vault, &shop, &family, &id(&t.env), &100);
+    t.fw.record_block(&t.vault, &shop, &family, &id(&t.env), &100);
+    assert_eq!(t.fw.flags(&shop), 2);
+    assert_eq!(t.fw.check(&shop, &30, &30, &2_000).level, Level::Caution);
+}
+
+/// The second family's rule never makes a risky payment look safer: an
+/// unusual amount to a known business with one flag is still caution.
+#[test]
+fn one_flag_on_a_known_business_never_hides_an_unusual_amount() {
+    let t = setup();
+    let shop = Address::generate(&t.env);
+    known(&t, &shop);
+    block(&t, &shop);
+    let v = t.fw.check(&shop, &900, &30, &2_000);
+    assert!(v.unusual);
+    assert_eq!(v.level, Level::Caution);
+}
+
+/// Good standing bought through a vault that is later removed stops
+/// counting, and then one family's block is enough again.
+#[test]
+fn standing_from_a_removed_vault_no_longer_shields_from_one_block() {
+    let t = setup();
+    let rogue = Address::generate(&t.env);
+    t.fw.set_vault(&rogue, &true);
+    let scam = Address::generate(&t.env);
+    for _ in 0..KNOWN_VOUCHES {
+        assert!(t
+            .fw
+            .record_success(&rogue, &scam, &id(&t.env), &id(&t.env), &100));
+    }
+    block(&t, &scam);
+    assert_eq!(t.fw.check(&scam, &10, &0, &0).level, Level::Clear);
+    t.fw.set_vault(&rogue, &false);
+    let v = t.fw.check(&scam, &10, &0, &0);
+    assert_eq!((v.level, v.new_to_network), (Level::Caution, true));
 }
