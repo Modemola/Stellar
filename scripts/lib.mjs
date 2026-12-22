@@ -57,14 +57,28 @@ async function submit(tx) {
     // One look that fails says nothing about the transaction: look again.
     const got = await server.getTransaction(sent.hash).catch(() => ({}));
     if (got.status === "SUCCESS") return { hash: sent.hash, got };
-    if (got.status === "FAILED") throw new Error(`tx ${sent.hash} failed`);
+    if (got.status === "FAILED") throw rejected(sent.hash);
     await new Promise((r) => setTimeout(r, 1000));
   }
   throw new Error(`tx ${sent.hash} timed out`);
 }
 
-/** Call a contract method that changes state; returns { result, hash }. */
+/** The ledger refused it, so nothing changed and it can't land later. */
+const rejected = (hash) => Object.assign(new Error(`tx ${hash} failed: ${EXPLORER}/tx/${hash}`), { rejected: true });
+
+/** Call a contract method that changes state; returns { result, hash }.
+ * A transaction pays for exactly what it was about to do. When someone else's
+ * block or payment lands in between, that can be too little, and the ledger
+ * refuses it. Then ask again with what is true now, and send a new one. */
 export async function invoke(c, method, args) {
+  for (let tries = 1; ; tries++) {
+    try { return await attempt(c, method, args); } catch (e) {
+      if (!e.rejected || tries >= 3) throw e;
+      console.log(`    (${method}: something changed on the network meanwhile; trying again)`);
+    }
+  }
+}
+async function attempt(c, method, args) {
   const tx = await c[method](args);
   let hash, result;
   if (tx.simulation?.bigFee) {
@@ -74,6 +88,7 @@ export async function invoke(c, method, args) {
   } else {
     const sent = await tx.signAndSend();
     hash = sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash;
+    if (sent.getTransactionResponse?.status === "FAILED") throw rejected(hash);
     result = sent.result;
   }
   if (result && typeof result.isOk === "function") {

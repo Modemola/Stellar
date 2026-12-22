@@ -25,18 +25,18 @@ Starting point: commit `a3fa954` (live on Dec 22). Work happens on `claude/new-s
  └──────────┘                                          └────────────────┘
  ┌──────────┐  a second, separately written wallet           ▲
  │  pocket  │ ───────────────────────────────────────────────┘
- └──────────┘   faucet: test dollars, once a day per account
+ └──────────┘   faucet: test dollars, once an hour per account
 ```
 
 ### Parts
 
 | Part | Where | What it holds |
 |---|---|---|
-| `firewall` | `contracts/firewall` (708 lines) | Blocks and vouches per recipient, which wallets may write, the radar. `Admin` is a 2-of-3 council. |
-| `vault` | `contracts/vault` (1,107 lines) | Ada's money, pauses, her guardian, changes that wait. No admin, no upgrade. |
-| `pocket` | `contracts/pocket` (507 lines) | One-person wallet with its own rules; the second independent writer. |
-| `faucet` | `contracts/faucet` (158 lines) | Mints test dollars with a daily cap. |
-| App | `apps/family/src` (13 modules, 5 style sheets) | The three pages above. |
+| `firewall` | `contracts/firewall` (764 lines) | Blocks and vouches per recipient, which wallets may write, the radar. `Admin` is a 2-of-3 council. |
+| `vault` | `contracts/vault` (1,297 lines) | Ada's money, pauses, her guardian, changes that wait. No admin, no upgrade. |
+| `pocket` | `contracts/pocket` (528 lines) | One-person wallet with its own rules; the second independent writer. |
+| `faucet` | `contracts/faucet` (163 lines) | Mints test dollars to whoever signs for them, with a daily cap. |
+| App | `apps/family/src` (15 modules, 5 style sheets) | The three pages above. |
 | Scripts | `scripts/*.mjs` (12) | deploy, seed, verify, renew, health, smoke, rule, pocket, new-pharmacy, check-recipient, mainnet-cost, shared lib. |
 | CI | `.github/workflows/ci.yml`, `pages.yml` | Tests on every push; the site is published from `main`. |
 
@@ -44,8 +44,8 @@ Starting point: commit `a3fa954` (live on Dec 22). Work happens on `claude/new-s
 
 | Contract | Changes state | Reads | Events | Stored keys |
 |---|---|---|---|---|
-| firewall | `set_vault` `set_attester` `propose_admin` `accept_admin` `record_block` `record_success` `set_verified` | `check` `flags` `recipient` `radar` `is_vault` `is_attester` `vault_active_at` `admin_id` | 5 | Admin, PendingAdmin, MinAmount, RoleDelay, Vault, Attester, Recipient, Vouched, VouchedBy, Radar |
-| vault | `open` `deposit` `pay` `withdraw` `cancel` `block` `approve` `release` `propose` `cancel_change` `approve_change` `object_change` `accept_guardian` `apply_change` `untrust` | `account` `hold` `holds_of` `guarding` `pending_change` `get_config` `token_id` `firewall_id` | 6 | Firewall, Token, Config, NextId, Account, Hold, Pending, Guarding |
+| firewall | `set_vault` `set_attester` `propose_admin` `accept_admin` `record_block` `record_success` `set_verified` | `check` `flags` `recipient` `radar` `is_vault` `is_attester` `vault_active_at` `admin_id` | 5 | Admin, PendingAdmin, MinAmount, TrustDelay, Vault, Attester, Recipient, Radar |
+| vault | `open` `deposit` `pay` `withdraw` `cancel` `block` `approve` `release` `propose` `cancel_change` `approve_change` `object_change` `accept_guardian` `apply_change` `untrust` | `account` `hold` `holds_of` `guarding` `pending_change` `get_config` `token_id` `firewall_id` | 6 | Firewall, Token, Config, Account, Hold, Pending, Guarding, Pieces |
 | pocket | `open` `deposit` `withdraw` `pay` `cancel` `report` `release` | `account` `hold` `get_config` `firewall_id` `token_id` | 2 | Firewall, Token, Config, Account, Hold |
 | faucet | `claim` `fund_vault` | `minted` `minted_today` | 0 | Token, Vault, Amount, Cooldown, Cap, Minted, DayStart, MintedToday, Last |
 
@@ -84,15 +84,15 @@ New test `apps/family/e2e/screens.cjs` walks the real story and checks every sta
 
 | # | Problem | Where | Fix | Commit |
 |---|---|---|---|---|
-| S1 | On wide screens the warning page printed "SCAM WARNING" over the word "Pause". This is the page a shared link opens. Seen on the live site at 1280 and 1920 px. | `v5.css` two-column header rule also matched `warn.html` | The warning page keeps its one-column header | `warn.css` |
-| S2 | On phones the incoming call sat inside the page: the caller's name was half hidden by the tabs at 390 px and not visible at all at 320 px. | `app.js` `callState`, `v5.css` | The call takes the whole screen, as a real one does; the rest of the page is out of reach meanwhile | |
+| S1 | On wide screens the warning page printed "SCAM WARNING" over the word "Pause". This is the page a shared link opens. Seen on the live site at 1280 and 1920 px. | `screens.css` two-column header rule also matched `warn.html` | The warning page keeps its one-column header | `warn.css` |
+| S2 | On phones the incoming call sat inside the page: the caller's name was half hidden by the tabs at 390 px and not visible at all at 320 px. | `app.js` `callState`, `screens.css` | The call takes the whole screen, as a real one does; the rest of the page is out of reach meanwhile | |
 | S3 | On a 390×844 phone a message covered the red Send $900 button for about 3 seconds after hanging up. | `app.js` `hangUp` | The step card says it instead; no message there | |
 | S4 | When set-up ended on a phone, the first Send button was 220 px below the screen. | `app.js` `setup` | The page moves up until the step and Send both show, unless the visitor already scrolled | |
-| S5 | Share panel buttons were 40 px, "view on explorer" 20 px and feed arrows 16 px high. | `app.css`, `v5.css` | All 44 px to tap | |
+| S5 | Share panel buttons were 40 px, "view on explorer" 20 px and feed arrows 16 px high. | `app.css`, `screens.css` | All 44 px to tap | |
 | S6 | The radar cut "you blocked this" to "you blocked …". | `app.css` | Moved to its own line, as real text | |
 | S7 | A balance of $987,654,321 printed over the next column on Tolu's card. | `app.js` `renderSlot` | Short form ($988M) from $100,000 | |
 | S8 | "Tolu is accepting…" flipped to "No guardian yet" while her acceptance was in flight. | `app.js` `refresh` | Keeps saying she is accepting | |
-| S9 | The "Live on Stellar testnet" pill stretched across the column on desktop. | `v5.css` | Hugs its text | |
+| S9 | The "Live on Stellar testnet" pill stretched across the column on desktop. | `screens.css` | Hugs its text | |
 
 ### Speed
 
@@ -142,3 +142,69 @@ A second reviewer ran the unchanged app on a stand-in network that can do what t
 | D8 | Medium | A request that is never answered left Send stuck until a reload. | 20-second limit and a retry, like every other request. |
 | D9 | Medium | A phone clock 15 minutes off broke the countdown. | Uses the ledger's clock. |
 | D10 | Low | A pause could stay at 0:00; a node that is behind could bring a settled pause back; stale answers on the partner and warning pages; a coin flying in the corner on phones; keyboard focus lost on the radar; a link twice in shared text. | All fixed. |
+
+### Second attack round, on the rewritten contracts
+
+A fresh reviewer attacked the new contracts before they went live: a separate model of all the rules checked after each of 66,000 random steps, with ten bugs planted to prove that the model notices. **Again no way to steal, lose or lock money.** Found and fixed:
+
+| # | Severity | Problem | Now | Test |
+|---|---|---|---|---|
+| P1 | High | One shared counter numbered everybody's pauses. Anyone could move it between a payment's signing and its ledger, and make other people's risky payments fail, for a few cents. | Each family numbers its own pauses. | `others_pauses_dont_change_the_record_a_payment_needs` |
+| P2 | High | Twelve free transactions could use up the faucet's day, and with it every new visitor's set-up. Our own tests had used half of a day. | Whoever claims must sign; the cap is a million claims a day. | `nobody_can_claim_for_someone_else` |
+| P3 | Medium | A report from Pocket about an old pause could smear a shop that was well known by now. | It asks the firewall again. | `an_old_pause_cannot_smear_a_shop_that_is_known_by_now` |
+
+### The network and signing layer
+
+A reviewer read every path from a tap to the ledger, on a simulated testnet that can answer "503" to a payment that did arrive.
+
+| # | Severity | Problem | Now |
+|---|---|---|---|
+| N1 | High | **One tap could pay twice.** After a "503" for a payment that had arrived, the app took the resend's refusal for "not sent" and made a new one: 7 of 20 timings. Not seen on real testnet. | Any failed answer means "it may have arrived": the same signed transaction again, then a look at the ledger. 0 of 80. |
+| N2 | Medium | With a device clock more than 5 minutes slow, Send, Undo and Block did nothing, for ever. | Time limits follow the ledger's clock. |
+| N3 | Medium | Any dropped connection was reported as "Stellar wipes testnet a few times a year". | Said only when testnet answered that there is no such account. |
+| N4 | Medium | One request nobody answered held up every later payment that needed a big fee or the passkey. | 20-second limit and a retry. |
+| N5 | Medium | Too little test XLM read as "Can't reach Stellar testnet". | Says what is missing and where to get it. |
+| N6 | Medium | A payment sent at once although a pause was expected was shown as "Tolu let it through". | Shown as sent. |
+| N7 | Low | After "it may still go through", the same payment was one tap away. A phone that slept reported a landed payment as unconfirmed. An agent was told "pay" for an unreadable risk level. | All fixed. |
+
+### Security of the web app, keys and CI
+
+| # | Severity | Problem | Now |
+|---|---|---|---|
+| F1 | Medium | A link to a scammer's own new account opened the other-wallet page with a green "Clear", because it asked about $20. | An address from a link is asked about with $100, and nothing but a valid address reaches the page. |
+| F2 | Medium | Free test families can put "Danger" on any real person's address; the note that this is only a test network was far away. | It stands beside the verdict. |
+| F3 | Low | After a rejected passkey payment, a second approval could be asked for while the first was still good, so whoever is paid could send both. | The same approval is sent again; never a second one while the first is good. It lasts 5 minutes, not an hour. |
+| F4 | Low | The dev server handed out the folder with the deploy keys to anyone who could reach it. | It serves two named folders only. |
+| F5 | Low | When testnet said "too many requests", a page asked more often: 86 requests a minute instead of 36. | 23. |
+| F6 | Low | The share picture said DANGER when the page it links to said Caution; a server's own words could pass for the app's; nothing warned that the faucet ran low. | All fixed. |
+
+Checked and found fine: script in link parameters, framing, the content policy on the built pages, swapped contract code (refused), keys in requests or the console (none), wallet pop-up checks, secrets in the git history (none in 122 commits), dependencies (0 known holes), workflow permissions.
+
+### The tests themselves
+
+1,098 small bugs were planted in the contracts, one at a time, to see whether a test notices. Before: 188 went unnoticed, among them **removing the signature check** from `block`, `approve`, `open` and the admin handover. 49 tests were added; now 30 go unnoticed, and none of those changes what the contract does. Lines covered: firewall 99.75%, vault 99.73%, Pocket and faucet 100%. Contract tests: 106 before, 200 now. App unit tests: 85 before, 112 now.
+
+New browser tests: `e2e/screens.cjs` (every state on nine sizes) and `e2e/states.cjs` (25 situations testnet can't be told to produce, on a stand-in network with the real contracts' interfaces).
+
+### Claims and documents
+
+Every sentence in the README and the submission was checked against the code, the chain or a source. Rewritten where a judge could not confirm it, for example: how flags count, what a guardian can do, who has tested it, costs, and which numbers come from our own test runs. Every linked transaction was looked up on testnet: all succeeded. The limits measured by the attack tests are stated in the [threat model](threat-model.md#what-is-left-and-why).
+
+### Structure
+
+- 89 dead style declarations and four layered style generations became one; 0 of 71,496 computed styles changed (11 screens in 8 looks).
+- `check.sh`, the Rust version and the command-line tools are pinned, so a clone builds the same bytes that are on testnet.
+- Deploying from scratch was run twice for real. The first run found a bug in its last step (a recipient without a record yet stopped it); the second ran through.
+
+### Second review of all of it
+
+A last review went over every change on this branch at maximum effort: 12 findings, 5 important, 7 of them reproduced by running code. All 12 are fixed, each behaviour change with a test that fails without it.
+
+| # | Severity | Problem | Now |
+|---|---|---|---|
+| R1 | Important | A payment waiting for a known shop with one block went out although a second family's block had started the warning. | It waits again and the guardian is told (`the_block_that_starts_a_warning_protects_payments_already_waiting`). |
+| R2 | Important | A full list of warnings could lose one just renewed instead of its oldest. | The oldest goes (`a_full_list_loses_its_oldest_warning_never_a_renewed_one`). |
+| R3 | Important | Three slow answers right after set-up opened "no longer on testnet" over a healthy vault. | Not while set-up is on screen, and the message goes away by itself. |
+| R4 | Important | Your own deployment failed `npm test` and `npm run verify`. | Both work with any number of demo pharmacies and with records that don't exist yet. |
+| R5 | Was there before | When the connection dropped right after step 1's payment, the story offered the same $30 again after a reload. | It waits until that payment can't land any more, and goes on by itself when it does. |
+| R6 | Minor | The tabs covered the call in older browsers; old numbers in the README and in this report; seeding again dropped earlier records; an error without a name. | All fixed. |

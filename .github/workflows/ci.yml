@@ -59,8 +59,9 @@ jobs:
       - name: Check the e2e scripts parse
         working-directory: apps/family
         run: for f in e2e/*.cjs; do node --check "$f"; done
-      - name: Check the scripts parse
+      - name: Check the scripts parse, and their unit tests
         working-directory: scripts
         run: |
           npm ci
           for f in *.mjs; do node --check "$f"; done
+          npm test
