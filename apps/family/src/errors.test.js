@@ -278,7 +278,7 @@ group("a transaction the ledger rejected", () => {
 import { Chain } from "./chain.js";
 group("a payment the ledger rejects", () => {
   // A Chain with its network calls replaced: the first send is rejected by
-  // the ledger (as when another payment took the pause number first).
+  // the ledger (as when the network's answer changed meanwhile).
   const fake = (passkey) => {
     const c = Object.create(Chain.prototype);
     Object.assign(c, { s: { passkey }, queues: new Map(), calls: [] });

@@ -61,6 +61,22 @@ const url = process.argv[2] || "http://localhost:5201/", only = process.argv[3] 
       await reads(p, "reloaded while the undo was on its way: the money is back, not sent", "#holds", /Not sent.*back in Ada's vault/i, 3000);
       return net;
     },
+    async "reload while paying"() {
+      const net = new FakeNet(), p = await open(net, net.family({ stage: "medicine", balance: 2000, typical: 0, payments: 0 }), { width: 390 });
+      await p.waitForFunction(() => /now$/.test(document.getElementById("btn-send").textContent)); net.stop(); await p.click("#btn-send"); // no ledger closes for now
+      while (!net.waiting.length) await wait(20);
+      await reads(p, "while step 1 is being paid, the card says so", "#task", /Sending…/, 1000);
+      await p.reload(); await p.waitForFunction(() => window.__pause?.S.acctReady);
+      await reads(p, "… also after a reload", "#task", /Step 1 of 3.*Sending…/i, 3000); net.start();
+      await p.waitForSelector("#call-decline", { timeout: 15000 }).catch(() => {});
+      tell(await p.locator("#call-decline").isVisible() && !/Send \$30/.test(await text(p, "#btn-send")), "reloaded while step 1 was being paid: the story goes on, the $30 isn't offered twice", (await text(p, "#oslot")) + " | " + (await text(p, "#btn-send")));
+      net.stop(); const n2 = new FakeNet(), q = await open(n2, n2.family({ stage: "scam" }));
+      await q.waitForFunction(() => /waits/.test(document.getElementById("btn-send").textContent), null, { timeout: 9000 }).catch(() => pick(q, "scam", 900)); n2.stop(); await q.click("#btn-send");
+      while (!n2.waiting.length) await wait(20);
+      await q.reload(); await q.waitForFunction(() => window.__pause?.S.acctReady); await wait(1500); n2.start(); await paused(q);
+      await reads(q, "reloaded while the scam payment was on its way: it is paused, and not ready to send again", "#btn-send", /Choose who to pay/, 4000);
+      return n2;
+    },
     async "two pauses"() {
       const net = new FakeNet(), s = net.family(), p = await open(net, s);
       net.pause(s, { to: PHARM, usd: 120, level: 1, left: 110 }); await paused(p);
@@ -82,6 +98,14 @@ const url = process.argv[2] || "http://localhost:5201/", only = process.argv[3] 
       await p.waitForFunction(() => /waits/.test(document.getElementById("btn-send").textContent)); await p.click("#btn-send"); await paused(p);
       await p.click("#btn-undo"); await p.waitForSelector("#call-decline", { timeout: 20000 }); await p.click("#call-decline");
       await reads(p, "phone declined after an undone payment: “Call back” is there", "#task", /Missed call.*Call back/, 4000);
+      return net;
+    },
+    async "refused step 1"() {
+      const net = new FakeNet(), p = await open(net, net.family({ stage: "medicine", balance: 2000, typical: 0, payments: 0 }));
+      await p.waitForFunction(() => /now$/.test(document.getElementById("btn-send").textContent)); net.refuse.push("pay", "pay", "pay", "pay"); await p.click("#btn-send");
+      await p.waitForFunction(() => /nothing was sent/.test(document.getElementById("otoast").textContent), null, { timeout: 30000 }); net.refuse = [];
+      await reads(p, "step 1 refused by the ledger: the card says “Press Send” again", "#task", /Press Send below/, 3000);
+      await reads(p, "… and Send is ready", "#btn-send", /\$30\.00 now/, 6000);
       return net;
     },
     async "refused scam payment"() {
@@ -123,6 +147,19 @@ const url = process.argv[2] || "http://localhost:5201/", only = process.argv[3] 
       await pay(p, "pharm", 900); await p.waitForSelector("#ofeed .st-instant"); await wait(500); await pick(p, "pharm", 120);
       await reads(p, "$900 then $120 in a day: the button says it will wait", "#btn-send", /waits 2 minutes/, 2000);
       await p.click("#btn-send"); await paused(p); tell(true, "… and it does");
+      return net;
+    },
+    async "a second try"() {
+      const net = new FakeNet(), p = await open(net, net.family()); await pick(p, "pharm", 30);
+      net.refuse.push("pay"); let n = 0; net.hook = (what) => { if (what === "send vault.pay" && !n++) net.flag(PHARM, 2); }; // two families' blocks arrive as she pays
+      await p.click("#btn-send"); await paused(p);
+      await reads(p, "clear at first, paused on the second try: said to be paused", "#otoast", /is paused instead/, 5000);
+      tell(!/Sent instantly/.test(await text(p, "#ofeed")), "… and not listed as sent", await text(p, "#ofeed"));
+      return net;
+    },
+    async "step card returns"() {
+      const net = new FakeNet(), p = await open(net, net.family({ stage: "missed" })); await pay(p, "pharm", 120); await paused(p); await p.click("#btn-undo"); await p.waitForSelector(".hold.done");
+      await reads(p, "after another payment in step 2, “Call back” comes back", "#task", /Call back/, 12000);
       return net;
     },
     async "true reasons"() {
