@@ -1,6 +1,8 @@
 # Performance
 
-The table is the Dec 21 build. Each later build was measured against the one before it, in the notes below the table.
+**The build that is live after the Dec 22 audit** starts about three times lighter than the one before it. Side by side on the same machine, CPU throttled 4× to phone speed: longest task at start-up 286 → 87 ms, page blocked 263 → 113 ms, first live answer 1,175 → 938 ms; in the whole story on a phone, longest task 262 → 82 ms, taps paint in 19–56 ms (18–52 before), frames over 33 ms 0.49% (0.44% before), layout shift 0. What changed and how it was measured: [audit report](audit-report.md#4-before-and-after).
+
+Below is the history. The table is the Dec 21 build; each later build was measured against the one before it, in the notes under the table.
 
 Measured with Playwright through the whole story on testnet, CPU throttled 4× to phone speed. Single runs vary a lot (testnet replies land at different moments), so these are medians of several runs, alternating with the previous build to compare fairly (`PERF=1 node e2e/story.cjs`):
 

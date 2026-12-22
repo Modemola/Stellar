@@ -1,9 +1,13 @@
 // Makes the link-preview pictures (public/og.png, public/og-warning.png).
 // Chat apps show these when a link to the app or a shared warning is pasted.
 // Run from apps/family with the dev server up: node e2e/og.cjs http://localhost:5200/
+// To renew the README's picture (docs/img/block.png) first, from real screens:
+//   AS=https://modemola.github.io/Stellar/ SHOTS=/tmp/shots DSF=2 node e2e/story.cjs http://localhost:5201/ 390 844
+//   node e2e/og.cjs http://localhost:5200/ /tmp/shots
 const { chromium } = require("playwright");
 const fs = require("fs");
-const base = process.argv[2] || "http://localhost:5200/";
+const base = process.argv[2] || "http://localhost:5200/", shots = process.argv[3];
+const uri = (file) => `data:image/png;base64,${fs.readFileSync(file).toString("base64")}`;
 (async () => {
   const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "localhost,127.0.0.1" } : undefined;
   const browser = await chromium.launch({ proxy });
@@ -34,9 +38,19 @@ const base = process.argv[2] || "http://localhost:5200/";
     return c.toDataURL("image/png");
   });
   fs.writeFileSync("public/og-warning.png", Buffer.from(png.split(",")[1], "base64"));
+  // The README's picture: Tolu's card after the block, and what it shares.
+  if (shots) {
+    await page.setViewportSize({ width: 1200, height: 700 });
+    await page.setContent(`<body style="margin:0;height:700px;background:#efece6;display:flex;align-items:center;justify-content:center;gap:44px">
+      <style>img{display:block;box-shadow:0 18px 40px rgba(40,34,24,.2)}</style>
+      <img src="${uri(`${shots}/tolu.png`)}" style="width:470px;border-radius:28px">
+      <svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="#d2412f" stroke-width="4.5"><path d="M0 15h26M15 3l12 12-12 12"/></svg>
+      <img src="${uri(`${shots}/390-card.png`)}" style="width:448px;border-radius:24px">`);
+    await page.screenshot({ path: "../../docs/img/block.png" });
+  }
   // The app's own preview: the real screenshot from the README, cropped to 1200x630.
   await page.setViewportSize({ width: 1200, height: 630 });
-  await page.setContent(`<body style="margin:0;background:#efece6"><img src="data:image/png;base64,${fs.readFileSync("../../docs/img/block.png").toString("base64")}" style="display:block;width:1200px;height:630px;object-fit:cover;object-position:center"></body>`);
+  await page.setContent(`<body style="margin:0;background:#efece6"><img src="${uri("../../docs/img/block.png")}" style="display:block;width:1200px;height:630px;object-fit:cover;object-position:center"></body>`);
   await page.screenshot({ path: "public/og.png" });
   await browser.close();
   console.log("wrote public/og.png and public/og-warning.png");
