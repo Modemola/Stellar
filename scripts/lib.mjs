@@ -1,5 +1,6 @@
 // Shared helpers for the testnet scripts.
 import * as sdk from "@stellar/stellar-sdk";
+import { readFileSync } from "node:fs";
 import { bigFees, feeOf, friendbot, needsPayer } from "../apps/family/src/fees.js";
 
 const { Keypair, Networks, contract, rpc } = sdk;
@@ -44,8 +45,14 @@ async function land(kp, tx) {
   try { return await submit(paidBy(kp, tx)); } finally { paid(); }
 }
 async function submit(tx) {
-  const sent = await server.sendTransaction(tx);
-  if (sent.status === "ERROR") throw new Error(`send failed: ${JSON.stringify(sent.errorResult)}`);
+  let sent = await server.sendTransaction(tx);
+  // "Try again later" means testnet didn't take it: the same signed
+  // transaction can safely be sent again.
+  for (let i = 0; sent.status === "TRY_AGAIN_LATER" && i < 5; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    sent = await server.sendTransaction(tx);
+  }
+  if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") throw new Error(`send failed: ${sent.status} ${JSON.stringify(sent.errorResult ?? "")}`);
   for (let i = 0; i < 40; i++) {
     const got = await server.getTransaction(sent.hash);
     if (got.status === "SUCCESS") return { hash: sent.hash, got };
@@ -98,6 +105,23 @@ export async function submitOps(kp, ops, { TransactionBuilder, BASE_FEE }, { cla
     tx = bidFor({ simulation }, rpc.assembleTransaction(tx, simulation).build());
   }
   return land(kp, tx);
+}
+
+/** Trust has to age: a vouch counts only after the firewall's public delay.
+ * Wait for it, and return whether the recipient is known then. */
+export async function untilKnown(fw, recipient, delaySecs) {
+  console.log(`    (waiting up to ${delaySecs + 30}s: vouches count after a public delay)`);
+  for (const end = Date.now() + (delaySecs + 30) * 1000; Date.now() < end; await new Promise((r) => setTimeout(r, 5000))) {
+    if (!(await read(fw, "check", { recipient, amount: dollars(30), typical: 0n, balance: 0n })).new_to_network) return true;
+  }
+  return false;
+}
+
+/** A contract as built here by `stellar contract build`. */
+export function built(name) {
+  try { return readFileSync(new URL(`../target/wasm32v1-none/release/${name}.wasm`, import.meta.url)); } catch {
+    throw new Error(`${name}.wasm isn't built yet. Run \`stellar contract build\` in the repo root first.`);
+  }
 }
 
 export const dollars = (n) => BigInt(Math.round(n * 1e7));

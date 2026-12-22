@@ -1,0 +1,8 @@
+# The exact compiler the deployed contracts were built with, so that
+# `npm run verify` can compare them with this code. rustup installs it, with
+# the parts below, the first time cargo runs here.
+[toolchain]
+channel = "1.97.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32v1-none"]

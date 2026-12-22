@@ -31,9 +31,9 @@ const vt = await client(vault, tolu);
 const me = mum.publicKey();
 
 step("Mum claims $2,000 test dollars", (await invoke(await client(faucet, mum), "claim", { to: me })).hash);
-const opened = Date.now();
 step("Mum opens a Pause vault", (await invoke(vm, "open", { owner: me })).hash);
 step("Mum deposits $1,240", (await invoke(vm, "deposit", { from: me, owner: me, amount: dollars(1240) })).hash);
+const deposited = Date.now();
 step("Mum invites Tolu as guardian",
   (await invoke(vm, "propose", { owner: me, change: { tag: "Guardian", values: [tolu.publicKey()] } })).hash);
 step("Tolu accepts", (await invoke(vt, "accept_guardian", { guardian: tolu.publicKey(), owner: me })).hash);
@@ -67,10 +67,10 @@ r = await invoke(va, "block", { guardian: accomplice.publicKey(), hold_id: r.res
 if (r.result !== 0) throw new Error("a brand-new family must not create flags");
 step("A brand-new sock-puppet account tries to flag the pharmacy: ignored", r.hash, `pharmacy flags ${r.result}`);
 
-// Mum's family is established once it has history (testnet: 1 payment + 10 s, $100 kept in the vault).
-const wait = 11_000 - (Date.now() - opened);
+// Mum's family is established once it has history (testnet: 1 payment, and $100 kept in the vault for 10 s).
+const wait = 11_000 - (Date.now() - deposited);
 if (wait > 0) {
-  console.log(`    (waiting ${Math.ceil(wait / 1000)}s until Mum's account is 10 s old)`);
+  console.log(`    (waiting ${Math.ceil(wait / 1000)}s until Mum's stake has been there for 10 s)`);
   await new Promise((res) => setTimeout(res, wait));
 }
 

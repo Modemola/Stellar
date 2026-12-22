@@ -9,7 +9,7 @@
 // The scam account gets no seed: its flags only come from real blocks by
 // families using the app (and the e2e tests, which are such families).
 import { writeFileSync, readFileSync } from "node:fs";
-import { client, dollars, fundedKey, invoke, read, EXPLORER } from "./lib.mjs";
+import { client, dollars, fundedKey, invoke, read, untilKnown, EXPLORER } from "./lib.mjs";
 
 const dep = JSON.parse(readFileSync("../deployments/testnet.json", "utf8"));
 const { vault, faucet, firewall } = dep.contracts;
@@ -65,6 +65,7 @@ for (const { f, i, to, id } of held) {
 }
 
 const vouches = {};
+for (const a of todo) await untilKnown(reader, a, dep.params.firewallRoleDelaySecs);
 for (const a of todo) {
   const st = await standing(a);
   vouches[a] = st.vouches;
