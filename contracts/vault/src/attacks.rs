@@ -7,8 +7,11 @@ extern crate std;
 
 use super::*;
 use firewall::{FirewallContract, FirewallContractClient};
-use soroban_sdk::testutils::{Address as _, EnvTestConfig, Events as _, Ledger};
-use soroban_sdk::token::StellarAssetClient;
+use soroban_sdk::testutils::{
+    storage::Instance as _, storage::Persistent as _, storage::Temporary as _, Address as _,
+    EnvTestConfig, Events as _, Ledger, MockAuth, MockAuthInvoke,
+};
+use soroban_sdk::{token::StellarAssetClient, vec, Event, IntoVal, Val};
 use std::vec::Vec as V;
 
 const HOUR: u64 = 3600;
@@ -676,4 +679,558 @@ fn pause_ids_are_never_used_twice() {
         assert!(seen.insert(r.hold_id) && r.hold_id != 0);
         t.vault.cancel(&o, &r.hold_id);
     }
+}
+
+// ------------------------- rules no test noticed when they were taken out
+
+/// The other tests sign for everyone, so on their own they wouldn't notice
+/// a missing signature check.
+#[test]
+fn every_action_needs_its_own_signature() {
+    let t = setup();
+    let (crook, son, next, g) = (t.addr(), t.addr(), t.addr(), t.addr());
+    // Mum has a pause and a pending change, Ada a new guardian to come.
+    let (mum, ada, bola) = (t.owner(2_000, &g), t.owner(2_000, &g), t.owner(2_000, &g));
+    t.vault.propose(&mum, &Change::Trust(son.clone()));
+    t.vault.propose(&ada, &Change::Guardian(Some(next.clone())));
+    t.skip(DAY);
+    t.vault.apply_change(&mum);
+    let hold = t.vault.pay(&mum, &t.addr(), &900).hold_id;
+    let change = Change::Trust(t.addr());
+    t.vault.propose(&mum, &change);
+    let (v, e) = (&t.vault, &t.env);
+    let before = [v.account(&mum), v.account(&ada), v.account(&bola)];
+    // The crook signs exactly this call, but as themselves; then nobody signs.
+    let refused = |fn_name: &str, args: Vec<Val>, works: &dyn Fn() -> bool| {
+        let invoke = MockAuthInvoke {
+            contract: &v.address,
+            fn_name,
+            args,
+            sub_invokes: &[],
+        };
+        e.mock_auths(&[MockAuth {
+            address: &crook,
+            invoke: &invoke,
+        }]);
+        assert!(!works(), "{fn_name} worked with the wrong signature");
+        e.set_auths(&[]);
+        assert!(!works(), "{fn_name} worked without a signature");
+    };
+    refused("open", (&son,).into_val(e), &|| v.try_open(&son).is_ok());
+    refused("deposit", (&mum, &mum, 1i128).into_val(e), &|| {
+        v.try_deposit(&mum, &mum, &1).is_ok()
+    });
+    refused("pay", (&mum, &son, 1i128).into_val(e), &|| {
+        v.try_pay(&mum, &son, &1).is_ok()
+    });
+    refused("withdraw", (&mum, 1i128).into_val(e), &|| {
+        v.try_withdraw(&mum, &1).is_ok()
+    });
+    refused("cancel", (&mum, hold).into_val(e), &|| {
+        v.try_cancel(&mum, &hold).is_ok()
+    });
+    refused("block", (&g, hold).into_val(e), &|| {
+        v.try_block(&g, &hold).is_ok()
+    });
+    refused("approve", (&g, hold).into_val(e), &|| {
+        v.try_approve(&g, &hold).is_ok()
+    });
+    let remove = Change::Guardian(None);
+    refused("propose", (&bola, remove.clone()).into_val(e), &|| {
+        v.try_propose(&bola, &remove).is_ok()
+    });
+    refused("cancel_change", (&mum,).into_val(e), &|| {
+        v.try_cancel_change(&mum).is_ok()
+    });
+    refused(
+        "approve_change",
+        (&g, &mum, change.clone()).into_val(e),
+        &|| v.try_approve_change(&g, &mum, &change).is_ok(),
+    );
+    refused("object_change", (&g, &mum).into_val(e), &|| {
+        v.try_object_change(&g, &mum).is_ok()
+    });
+    refused("accept_guardian", (&next, &ada).into_val(e), &|| {
+        v.try_accept_guardian(&next, &ada).is_ok()
+    });
+    refused("untrust", (&mum, &son).into_val(e), &|| {
+        v.try_untrust(&mum, &son).is_ok()
+    });
+    assert_eq!(before, [v.account(&mum), v.account(&ada), v.account(&bola)]);
+    assert_eq!(v.pending_change(&mum).map(|p| p.objected), Some(false));
+}
+
+/// Somebody else's signature is no use either: only this owner's guardian
+/// can say yes to a change, or ask for more time.
+#[test]
+fn a_stranger_has_no_say_over_a_change() {
+    let t = setup();
+    let mum = t.owner(2_000, &t.addr());
+    let other = t.addr();
+    t.owner(2_000, &other); // a guardian, but not Mum's
+    t.skip(DAY);
+    let remove = Change::Guardian(None);
+    t.vault.propose(&mum, &remove);
+    let no = Err(Ok(Error::NotGuardian));
+    assert_eq!(t.vault.try_approve_change(&other, &mum, &remove), no);
+    assert_eq!(t.vault.try_object_change(&other, &mum), no);
+    assert_eq!(t.vault.pending_change(&mum).unwrap().change, remove);
+}
+
+/// Nothing is given away at the start: no payments, no trust, no lock.
+#[test]
+fn a_new_account_starts_empty() {
+    let t = setup();
+    let o = t.addr();
+    t.vault.open(&o);
+    let empty = Account {
+        guardian: None,
+        balance: 0,
+        held: 0,
+        typical: 0,
+        payments: 0,
+        opened_at: t.env.ledger().timestamp(),
+        trusted: vec![&t.env],
+        holds: vec![&t.env],
+        pauses: 0,
+        reports: Map::new(&t.env),
+        vouches: Map::new(&t.env),
+        staked_since: None,
+        stake_until: 0,
+        out: Recent { total: 0, at: 0 },
+        guardian_since: 0,
+    };
+    assert_eq!(t.vault.account(&o), empty);
+}
+
+/// The smallest amount works everywhere. The vault itself is no recipient:
+/// nobody could ever take that money out.
+#[test]
+fn the_smallest_amount_works_and_the_vault_is_no_recipient() {
+    let t = setup();
+    let o = t.addr();
+    t.vault.open(&o);
+    t.mint.mint(&o, &5);
+    t.vault.deposit(&o, &o, &1);
+    t.vault.deposit(&o, &o, &4);
+    let r = t.vault.pay(&o, &t.addr(), &1);
+    assert_eq!((r.sent, r.hold_id), (true, 0));
+    let verdict = Verdict {
+        level: Level::Clear,
+        flags: 0,
+        new_to_network: false,
+        unusual: false,
+        verified: false,
+    };
+    let sent = PayResult {
+        sent: true,
+        hold_id: 0,
+        verdict,
+    };
+    assert_eq!(t.vault.withdraw(&o, &1), sent);
+    let own = t.vault.try_pay(&o, &t.vault.address, &1);
+    assert_eq!(own, Err(Ok(Error::BadRecipient)));
+}
+
+/// One change at a time, and none that changes nothing.
+#[test]
+fn pointless_changes_are_refused() {
+    let t = setup();
+    let g = t.addr();
+    let mum = t.owner(2_000, &g);
+    let refused = |c: Change, why: Error| assert_eq!(t.vault.try_propose(&mum, &c), Err(Ok(why)));
+    refused(Change::Guardian(Some(g)), Error::NoChange);
+    refused(Change::Trust(mum.clone()), Error::BadRecipient);
+    for _ in 0..MAX_TRUSTED {
+        t.vault.propose(&mum, &Change::Trust(t.addr()));
+        t.skip(DAY);
+        t.vault.apply_change(&mum);
+    }
+    let friend = t.vault.account(&mum).trusted.get(3).unwrap();
+    refused(Change::Trust(friend), Error::NoChange);
+    refused(Change::Trust(t.addr()), Error::TooManyTrusted);
+    let nothing = Err(Ok(Error::NoChange));
+    assert_eq!(t.vault.try_cancel_change(&mum), nothing);
+    let remove = Change::Guardian(None);
+    t.vault.propose(&mum, &remove);
+    refused(Change::Guardian(Some(t.addr())), Error::ChangePending);
+    assert_eq!(t.vault.pending_change(&mum).unwrap().change, remove);
+    t.vault.cancel_change(&mum);
+    assert_eq!(t.vault.pending_change(&mum), None);
+}
+
+/// A change waits a whole day, an objection adds a whole day, and a new
+/// guardian's yes counts after a whole day.
+#[test]
+fn the_waits_are_whole_days() {
+    let t = setup();
+    let g = t.addr();
+    let mum = t.owner(2_000, &g);
+    let hold = t.vault.pay(&mum, &t.addr(), &900).hold_id;
+    t.skip(DAY - 1);
+    let early = t.vault.try_approve(&g, &hold);
+    assert_eq!(early, Err(Ok(Error::GuardianTooNew)));
+    t.skip(1);
+    t.vault.approve(&g, &hold);
+    for objected in [false, true] {
+        t.vault.propose(&mum, &Change::Trust(t.addr()));
+        if objected {
+            t.vault.object_change(&g, &mum);
+            t.skip(DAY);
+        }
+        t.skip(DAY - 1);
+        let early = t.vault.try_apply_change(&mum);
+        assert_eq!(early, Err(Ok(Error::NotYet)));
+        t.skip(1);
+        t.vault.apply_change(&mum);
+    }
+}
+
+/// The guardian said yes to their successor, who hasn't accepted yet, and
+/// then has second thoughts.
+#[test]
+fn an_objection_takes_back_an_early_yes() {
+    let t = setup();
+    let (g, next) = (t.addr(), t.addr());
+    let mum = t.owner(2_000, &g);
+    t.skip(DAY);
+    let change = Change::Guardian(Some(next.clone()));
+    t.vault.propose(&mum, &change);
+    t.vault.approve_change(&g, &mum, &change);
+    t.vault.object_change(&g, &mum);
+    let early = t.vault.try_accept_guardian(&next, &mum);
+    assert_eq!(early, Err(Ok(Error::NotYet)));
+    t.skip(2 * DAY);
+    t.vault.accept_guardian(&next, &mum);
+}
+
+/// A week-old stake isn't enough: the family must have paid twice.
+#[test]
+fn a_familys_word_counts_after_two_payments() {
+    let t = setup();
+    let g = t.addr();
+    let o = t.owner(2_000, &g);
+    t.skip(WEEK);
+    let scam = t.addr();
+    for flags in [0, 0, 1] {
+        let r = t.vault.pay(&o, &scam, &900);
+        assert_eq!(t.vault.block(&g, &r.hold_id), flags);
+        t.vault.pay(&o, &t.addr(), &20);
+    }
+}
+
+/// Three accounts a month, not a week, and the stake stays as long.
+#[test]
+fn warnings_are_limited_and_paid_for_over_a_whole_month() {
+    let t = setup();
+    let (ada, tolu) = t.family();
+    let block = || {
+        let r = t.vault.pay(&ada, &t.addr(), &900);
+        t.vault.block(&tolu, &r.hold_id)
+    };
+    (0..3).for_each(|_| assert_eq!(block(), 1));
+    t.skip(30 * DAY - 1);
+    assert_eq!(block(), 0);
+    let most = t.bal(&ada) - 199;
+    let locked = t.vault.try_withdraw(&ada, &most);
+    assert_eq!(locked, Err(Ok(Error::StakeLocked)));
+    t.skip(1);
+    let r = t.vault.withdraw(&ada, &most);
+    t.vault.cancel(&ada, &r.hold_id);
+    assert_eq!(block(), 1);
+}
+
+/// Ten new accounts a month get a family's good word.
+#[test]
+fn good_standing_is_limited_over_a_whole_month() {
+    let t = setup();
+    let (o, g) = t.family();
+    let vouches = || {
+        let shop = t.addr();
+        let r = t.vault.pay(&o, &shop, &60);
+        t.vault.approve(&g, &r.hold_id);
+        t.fw.recipient(&shop).vouches.len()
+    };
+    (0..10).for_each(|_| assert_eq!(vouches(), 1));
+    assert_eq!(vouches(), 0);
+    t.skip(30 * DAY - 1);
+    assert_eq!(vouches(), 0);
+    t.skip(1);
+    assert_eq!(vouches(), 1);
+}
+
+/// A payment that wasn't paused counts too (here: a payee the owner trusts).
+#[test]
+fn a_payment_sent_at_once_counts_as_good_standing() {
+    let t = setup();
+    let (mum, _) = t.family();
+    let shop = t.addr();
+    t.vault.propose(&mum, &Change::Trust(shop.clone()));
+    t.skip(DAY);
+    t.vault.apply_change(&mum);
+    assert!(t.vault.pay(&mum, &shop, &60).sent);
+    assert_eq!(t.fw.recipient(&shop).vouches.len(), 1);
+}
+
+/// Splitting a large payment to a known or verified shop gets the short
+/// pause, as one large payment would. Only a stranger means danger.
+#[test]
+fn halves_to_a_known_or_verified_shop_get_the_short_pause() {
+    let t = setup();
+    let (known, verified, attester) = (t.addr(), t.addr(), t.addr());
+    for (o, g) in t.families(3) {
+        let r = t.vault.pay(&o, &known, &60);
+        t.vault.approve(&g, &r.hold_id);
+    }
+    t.fw.set_attester(&attester, &true);
+    t.skip(WEEK);
+    t.fw.set_verified(&attester, &verified, &true);
+    for (to, level) in [
+        (&known, Level::Caution),
+        (&verified, Level::Caution),
+        (&t.addr(), Level::Danger),
+    ] {
+        let mum = t.owner(2_000, &t.addr());
+        assert!(t.vault.pay(&mum, &known, &900).sent);
+        let r = t.vault.pay(&mum, to, &500);
+        assert_eq!((r.verdict.level, r.verdict.unusual), (level, true));
+    }
+}
+
+/// Mum herself gets flagged, by mistake or on purpose: she still gets her
+/// own money out on time.
+#[test]
+fn a_warning_about_the_owner_never_delays_their_own_money() {
+    let t = setup();
+    let fams = t.families(4);
+    let mum = &fams[0].0;
+    let w = t.vault.withdraw(mum, &1_900);
+    for (o, g) in &fams[1..] {
+        let r = t.vault.pay(o, mum, &900);
+        t.vault.block(g, &r.hold_id);
+    }
+    assert_eq!(t.level(mum, 20), 2);
+    t.wait_out(w.hold_id);
+    assert!(t.vault.release(&w.hold_id));
+    assert_eq!(t.token.balance(mum), 1_900);
+}
+
+/// The habit starts with the first payment, and each new one moves it a
+/// quarter of the way.
+#[test]
+fn the_habit_follows_the_payments() {
+    let t = setup();
+    let o = t.owner(2_000, &t.addr());
+    for (amount, habit) in [(40, 40), (20, 35), (47, 38)] {
+        assert!(t.vault.pay(&o, &t.addr(), &amount).sent);
+        assert_eq!(t.vault.account(&o).typical, habit);
+    }
+}
+
+/// Undoing takes off what still counts of that payment, not all of it.
+#[test]
+fn undoing_a_pause_makes_no_extra_room() {
+    let t = setup();
+    let o = t.owner(10_000, &t.addr());
+    assert!(t.vault.withdraw(&o, &4_000).sent);
+    let r = t.vault.pay(&o, &t.addr(), &600);
+    t.skip(12 * HOUR);
+    t.vault.cancel(&o, &r.hold_id);
+    let at = t.env.ledger().timestamp();
+    assert_eq!(t.vault.account(&o).out, Recent { total: 2_000, at });
+    // Down to the last second of the day, a fraction counts as one.
+    assert_eq!(Recent { total: 1, at }.left(at + DAY - 1), 1);
+}
+
+/// Two pauses can't share an id: as good as impossible, but it must never
+/// cost anybody their paused money.
+#[test]
+fn a_clash_of_ids_never_replaces_a_pause() {
+    let t = setup();
+    let (ada, bola) = (t.owner(2_000, &t.addr()), t.owner(2_000, &t.addr()));
+    let adas = t.vault.hold(&t.vault.pay(&ada, &t.addr(), &900).hold_id);
+    // Ada's pause sits exactly where Bola's first one would go.
+    let first = t.env.as_contract(&t.vault.address, || {
+        let mut acct = VaultContract::load(&t.env, &bola).unwrap();
+        let id = VaultContract::next_hold_id(&t.env, &bola, &mut acct);
+        t.env.storage().persistent().set(&Key::Hold(id), &adas);
+        id
+    });
+    assert_ne!(t.vault.pay(&bola, &t.addr(), &900).hold_id, first);
+    assert_eq!(t.vault.hold(&first), adas);
+}
+
+/// What the screens show: oldest first.
+#[test]
+fn lists_keep_the_order_things_happened() {
+    let t = setup();
+    let g = t.addr();
+    let owners: V<_> = (0..3).map(|_| t.owner(2_000, &g)).collect();
+    assert!(t.vault.guarding(&g).iter().eq(owners.iter().cloned()));
+    let mum = &owners[0];
+    let ids: V<_> = (0..3)
+        .map(|_| t.vault.pay(mum, &t.addr(), &60).hold_id)
+        .collect();
+    assert!(t.vault.account(mum).holds.iter().eq(ids.iter().copied()));
+    assert!(t.vault.holds_of(mum).iter().map(|h| h.id).eq(ids));
+    assert_eq!(t.vault.account(mum).pauses, 3);
+    let friends: V<_> = (0..3).map(|_| t.addr()).collect();
+    for f in &friends {
+        t.vault.propose(mum, &Change::Trust(f.clone()));
+        t.skip(DAY);
+        t.vault.apply_change(mum);
+    }
+    assert!(t.vault.account(mum).trusted.iter().eq(friends));
+}
+
+/// Guardians' phones and other apps learn everything from these events.
+#[test]
+fn every_step_is_announced() {
+    let t = setup();
+    let (mum, g) = t.family();
+    let to = t.addr();
+    let said = |events: &[&dyn Event]| {
+        let all = t.env.events().all().filter_by_contract(&t.vault.address);
+        let expected: V<_> = events
+            .iter()
+            .map(|e| e.to_xdr(&t.env, &t.vault.address))
+            .collect();
+        assert_eq!(all.events(), &expected[..]);
+    };
+    let now = t.env.ledger().timestamp();
+    let owner = mum.clone();
+    let change = Change::Trust(t.addr());
+    let proposed = |ready_at| ChangeProposed {
+        owner: mum.clone(),
+        change: change.clone(),
+        ready_at,
+    };
+    let updated = |cancelled| ChangeUpdated {
+        owner: mum.clone(),
+        cancelled,
+        approved: !cancelled,
+    };
+    t.vault.propose(&mum, &change);
+    said(&[&proposed(now + DAY)]);
+    t.vault.object_change(&g, &mum);
+    said(&[&proposed(now + 2 * DAY)]);
+    t.vault.cancel_change(&mum);
+    said(&[&updated(true)]);
+    t.vault.propose(&mum, &change);
+    t.vault.approve_change(&g, &mum, &change);
+    let applied = ChangeApplied {
+        owner,
+        change: change.clone(),
+    };
+    said(&[&updated(false), &applied]);
+
+    let paid = |to: &Address, amount, hold_id| Paid {
+        owner: mum.clone(),
+        to: to.clone(),
+        amount,
+        hold_id,
+    };
+    t.vault.pay(&mum, &to, &20);
+    said(&[&paid(&to, 20, 0)]);
+    t.vault.withdraw(&mum, &20);
+    said(&[&paid(&mum, 20, 0)]);
+
+    let held = |to: &Address, amount, hold_id| Held {
+        owner: mum.clone(),
+        guardian: Some(g.clone()),
+        hold_id,
+        to: to.clone(),
+        amount,
+        level: Level::Danger,
+        release_at: now + DAY,
+    };
+    let stopped = |hold_id, by_guardian, flags| Stopped {
+        owner: mum.clone(),
+        hold_id,
+        by_guardian,
+        flags,
+    };
+    let id = t.vault.pay(&mum, &to, &900).hold_id;
+    said(&[&held(&to, 900, id)]);
+    t.vault.cancel(&mum, &id);
+    said(&[&stopped(id, false, 0)]);
+    let id = t.vault.pay(&mum, &to, &900).hold_id;
+    t.vault.block(&g, &id);
+    said(&[&stopped(id, true, 1)]);
+    let id = t.vault.pay(&mum, &to, &900).hold_id;
+    t.vault.approve(&g, &id);
+    said(&[&paid(&to, 900, id)]);
+    let id = t.vault.withdraw(&mum, &800).hold_id;
+    said(&[&held(&mum, 800, id)]);
+    t.vault.approve(&g, &id);
+    said(&[&paid(&mum, 800, id)]);
+}
+
+/// Storage on the network runs out unless a contract keeps extending it.
+#[test]
+fn everything_in_the_vault_is_kept_for_sixty_days() {
+    let t = setup();
+    let (mum, g) = t.family();
+    let left = |key: Key| {
+        let read = || t.env.storage().persistent().get_ttl(&key);
+        t.env.as_contract(&t.vault.address, read)
+    };
+    let own = || {
+        let read = || t.env.storage().instance().get_ttl();
+        t.env.as_contract(&t.vault.address, read)
+    };
+    let wait = |days: u32| {
+        t.env
+            .ledger()
+            .with_mut(|l| l.sequence_number += days * DAY_LEDGERS)
+    };
+    wait(2);
+    assert_eq!(own(), 58 * DAY_LEDGERS);
+    assert_eq!(left(Key::Account(mum.clone())), TTL - 2 * DAY_LEDGERS);
+    // Every action by the owner keeps their account, and the vault, alive.
+    let hold = t.vault.pay(&mum, &t.addr(), &900).hold_id;
+    assert_eq!((own(), left(Key::Account(mum.clone()))), (TTL, TTL));
+    assert_eq!(left(Key::Hold(hold)), TTL);
+    t.vault.propose(&mum, &Change::Trust(t.addr()));
+    assert_eq!(left(Key::Pending(mum.clone())), TTL);
+    // One more person to look after keeps the guardian's list alive.
+    assert_eq!(left(Key::Guarding(g.clone())), TTL - 2 * DAY_LEDGERS);
+    t.owner(100, &g);
+    assert_eq!(left(Key::Guarding(g)), TTL);
+}
+
+/// Small payments add up only to strangers, and are remembered for the day
+/// they count: two days of ledgers, to be safe.
+#[test]
+fn small_payments_are_remembered_for_strangers_only() {
+    let t = setup();
+    let fams = t.families(4);
+    let (known, friend, stranger) = (t.addr(), t.addr(), t.addr());
+    for (o, g) in &fams[1..] {
+        let r = t.vault.pay(o, &known, &60);
+        t.vault.approve(g, &r.hold_id);
+    }
+    let mum = &fams[0].0;
+    t.vault.propose(mum, &Change::Trust(friend.clone()));
+    t.skip(WEEK);
+    t.vault.apply_change(mum);
+    let left = |to: &Address| {
+        assert!(t.vault.pay(mum, to, &10).sent);
+        t.env.as_contract(&t.vault.address, || {
+            let key = Key::Pieces(mum.clone(), to.clone());
+            let s = t.env.storage().temporary();
+            s.has(&key).then(|| s.get_ttl(&key))
+        })
+    };
+    assert_eq!((left(&known), left(&friend)), (None, None));
+    assert_eq!(left(&stranger), Some(2 * DAY_LEDGERS));
+}
+
+/// Anyone can check which rules, dollars and registry the vault runs on.
+#[test]
+fn the_public_settings_are_the_real_ones() {
+    let t = setup();
+    assert_eq!(t.vault.get_config(), config());
+    assert_eq!(t.vault.token_id(), t.token.address);
+    assert_eq!(t.vault.firewall_id(), t.fw.address);
 }
