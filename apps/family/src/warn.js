@@ -4,13 +4,13 @@
 // and a stale one corrects itself.
 import "./guard.js";
 import { describe } from "./errors.js";
-import { CONTRACTS, PAYEES, RETIRED, WALLETS, acctUrl, readOnly, txUrl, usd } from "./chain.js";
+import { CONTRACTS, PAYEES, PHARMACIES, RETIRED, WALLETS, acctUrl, readOnly, txUrl, usd } from "./chain.js";
 import { blockedBy, writersOf } from "./agent.js";
 import { createNet } from "./net.js";
 import { StrKey } from "@stellar/stellar-sdk";
 
 const $ = (id) => document.getElementById(id);
-const NAMES = { ...RETIRED, [PAYEES.pharmacy.address]: PAYEES.pharmacy.label, [PAYEES.scam.address]: PAYEES.scam.label };
+const NAMES = { ...RETIRED, ...Object.fromEntries(PHARMACIES.map((p) => [p.address, p.label])), [PAYEES.scam.address]: PAYEES.scam.label };
 const LEVELS = ["Clear", "Caution", "Danger"];
 // The amount the question is asked for: a typical scam ask. Flags decide
 // "danger" whatever the amount.
@@ -40,18 +40,19 @@ function show(level, head, facts) {
   const card = $("wcard"), v = $("wverdict");
   card.className = `wcard l${level}`;
   v.className = level < 0 ? "pv none" : `pv lv${level}`;
+  v.removeAttribute("aria-hidden"); $("wfacts").classList.remove("wait");
   v.textContent = level < 0 ? "No answer" : LEVELS[level];
   $("whead").textContent = head;
   $("wfacts").replaceChildren(...facts.map((t) => Object.assign(document.createElement("li"), { textContent: t })));
   $("wdo").hidden = level < 2; // the scam advice is for a real warning, not a merely new account
 }
 
-let asking = false;
+let asking = false, shown = "", lastAt = "";
 async function ask() {
   if (asking) return;
   asking = true;
-  $("wretry").hidden = true;
-  $("wlive").textContent = "Asking the network…";
+  $("wretry").setAttribute("aria-disabled", "true");
+  if (!shown) $("wlive").textContent = "Asking the network…";
   try {
     // The verdict, and whose blocks are behind it (the record lists the
     // wallet each block came from). The names are extra: no answer, no names.
@@ -65,20 +66,33 @@ async function ask() {
     if (v.new_to_network) facts.push("New to the network: not yet paid by 3 established families.");
     if (v.verified) facts.push("Verified by a registered attester (so the most it can get is caution).");
     if (L === 0) facts.push("The link you opened may have called it dangerous; the network doesn't, right now. No warning is not the same as safe: check the address is the one you meant to pay.");
-    show(L, L === 2 ? "Don't pay this account" : L === 1 ? "Be careful paying this account" : "No warnings on the network right now", facts);
-    $("wlive").textContent = `Live · ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-    if (L > 0) net.warn($("wcard"), { stay: L === 2 });
+    if (document.activeElement === $("wretry")) $("whead").focus({ preventScroll: true });
+    $("wretry").hidden = true;
+    // Asked again every 30 s: redraw (and read out) only a changed answer.
+    const key = JSON.stringify([L, facts]);
+    if (key !== shown) show(L, L === 2 ? "Don't pay this account" : L === 1 ? "Be careful paying this account" : "No warnings on the network right now", facts);
+    lastAt = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    $("wlive").textContent = `Live · ${lastAt}`;
+    const changed = key !== shown; shown = key;
+    if (changed && L > 0) net.warn($("wcard"), { stay: L === 2 });
   } catch (e) {
     console.warn("warning check failed", e);
+    // A dropped connection must not wipe a warning off the screen.
+    if (shown) { $("wlive").textContent = `Last answer ${lastAt}`; return; }
     show(-1, "The network didn't answer just now", [describe(e), "This page never guesses: it shows a warning only when the firewall gives one."]);
     $("wlive").textContent = "No answer";
     $("wretry").hidden = false;
-  } finally { asking = false; }
+  } finally { asking = false; $("wretry").removeAttribute("aria-disabled"); }
 }
 
 const net = createNet($("net"), () => [...document.querySelectorAll(".wtop .brand,.wcard,.note")], { fill: true });
 $("wretry").addEventListener("click", ask);
-if (!valid) {
+if (!addr) {
+  // Typed from the picture, which shows the page's address but not the account's.
+  show(-1, "Which account do you want to check?", ["Open the full warning link to see the account it is about, or check any Stellar address below."]);
+  $("wverdict").textContent = "No account";
+  $("wlive").textContent = "Ready to check";
+} else if (!valid) {
   show(-1, "This warning link is broken", ["It doesn't hold a valid Stellar address (G… or C…, 56 characters, typed exactly). Ask whoever sent it to share it again."]);
   $("wverdict").textContent = "Broken";
   $("wlive").textContent = "Nothing to check";

@@ -30,34 +30,35 @@
       <button id="ex-new" data-ex="new"><i class="d"></i>New account</button>
     </div>
     <label for="addr">Recipient address</label>
-    <input id="addr" spellcheck="false" autocomplete="off" placeholder="G… or C…">
+    <input id="addr" spellcheck="false" autocomplete="off" autocapitalize="characters" maxlength="200" placeholder="G… or C…" aria-describedby="verdict">
     <label for="amt">Amount (test dollars)</label>
-    <input id="amt" type="number" inputmode="decimal" min="1" value="20">
+    <input id="amt" type="number" inputmode="decimal" min="0" step="any" value="20" aria-describedby="verdict">
     <button class="send" id="check">Check with the firewall</button>
     <div id="verdict" class="verdict" aria-live="polite"></div>
   </section>
   <section class="pcard">
     <h2>Scam radar</h2>
     <p class="calm">Every account families blocked in the last 30 days, in any registered wallet. Tap one to check it.</p>
-    <div id="rrows"></div>
+    <div id="rrows"><div class="empty">Loading from testnet…</div></div>
   </section>
   <section class="pcard wide" id="agent" aria-labelledby="agent-h">
     <h2 id="agent-h">An AI agent asks first</h2>
     <p class="calm">An agent that pays on its own can be talked into paying a scammer by a web page or a message. Before each payment, this agent asks the same firewall and follows one rule: <b>clear</b>, pay; <b>caution</b>, ask its human; <b>danger</b>, refuse. It only decides; nothing is paid here.</p>
-    <ol class="atasks" id="atasks"></ol>
+    <ol class="atasks" id="atasks" role="list" aria-live="polite"></ol>
     <button class="send" id="agent-run">Run the agent</button>
     <p class="calm small">An agent can run the same check as a tool: <code>cd scripts &amp;&amp; npm run check-recipient -- &lt;address&gt; 120</code> prints one line of JSON, and the exit code is the decision (0 pay, 2 ask a human, 3 refuse, 1 couldn't check: don't pay).</p>
   </section>
   <section class="pcard wide">
     <h2>Add it to any Stellar wallet</h2>
     <p class="calm">One read-only call, no keys and no fees. This is the code this page runs (@stellar/stellar-sdk):</p>
-    <pre><code id="code"></code></pre>
+    <pre tabindex="0" role="region" aria-label="Code to add"><code id="code"></code></pre>
     <p class="calm">To <b>write</b> warnings too, a wallet's contract is registered by the firewall's 2-of-3 council and counts after a public delay. Two wallets write today: <b>Pause</b>, and <b>Pocket</b>, a separately written one-person wallet (<a id="pocket" target="_blank" rel="noopener">contract</a>) with its own rules: it can only report an account the network already doubted, so it can't smear a clean shop. A block in either one warns users of both.</p>
   </section>
 </main>
 <div class="legend" aria-hidden="true"><i></i>Wallets that can check the Pause firewall (illustration)</div>
 </div>
-<p class="note">Firewall contract <a id="fw" target="_blank" rel="noopener"></a> on Stellar testnet.</p>
+<footer><p class="note">Firewall contract <a id="fw" target="_blank" rel="noopener"></a> on Stellar testnet.</p></footer>
+<noscript><p class="nojs">This page needs JavaScript: it asks Stellar testnet live, from your browser. Please turn it on and reload.</p></noscript>
 <script type="module" src="./src/partner.js"></script>
 </body>
 </html>

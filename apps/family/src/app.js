@@ -5,7 +5,7 @@
 import "./guard.js";
 import { describe } from "./errors.js";
 import {
-  Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, RETIRED, ContractError, acctUrl, dollars, families, loadSession, newSession, readOnly, saveSession, sleep, txUrl, usd, warnsWallets,
+  Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, PHARMACIES, RETIRED, ContractError, acctUrl, dollars, families, loadSession, newSession, pickPharmacy, readOnly, saveSession, sleep, txUrl, usd, warnsWallets,
 } from "./chain.js";
 import { createNet } from "./net.js";
 import { drawCard, shareText, toBlob, warningUrl } from "./share.js";
@@ -20,20 +20,31 @@ const txLink = (h, label = "view on explorer ↗") => (/^[0-9a-f]{64}$/.test(h) 
 // Rebuild a container's HTML; if focus was on a control inside it, put it
 // back on the control with the same id (keyboard and screen-reader users
 // would otherwise be thrown back to the top of the page).
+// If that control is gone (the payment was blocked, say), focus goes to the
+// new content's heading, marked data-f: the result is what comes next.
 function setHTML(el, html) {
-  const f = document.activeElement, id = f && f !== document.body && el.contains(f) ? f.id : "";
+  const f = document.activeElement, had = f && f !== document.body && el.contains(f), id = had ? f.id : "";
   el.innerHTML = html;
-  if (id) document.getElementById(id)?.focus({ preventScroll: true });
+  if (had) focusOn((id && document.getElementById(id)) || el.querySelector("[data-f]"));
 }
+const focusOn = (el) => el?.focus({ preventScroll: true });
+// Did the last action leave focus nowhere (its button is gone or hidden)?
+const lostFocus = () => { const f = document.activeElement; return !f || f === document.body || !!f.closest("[hidden],[inert]") || !f.isConnected; };
+// Say something to screen readers that the page already shows by other means.
+function say(msg) { const el = $("say"); el.textContent = ""; setTimeout(() => { el.textContent = msg; }, 60); }
+// A button that is waiting keeps focus (a disabled one would drop it), so it
+// is marked aria-disabled and its handler ignores the press.
+const off = (yes) => (yes ? 'aria-disabled="true"' : "");
 const mins = (s) => (s % 60 === 0 && s >= 60 ? `${s / 60} minute${s === 60 ? "" : "s"}` : `${s} seconds`);
 
 const PHARM = { id: "pharm", ...PAYEES.pharmacy, note: "Her local pharmacy", col: "#2b59ff" };
 const SCAM = { id: "scam", ...PAYEES.scam, note: "New payee: from the call", col: "#d2412f" };
-const NAMES = { ...RETIRED, [PHARM.address]: PHARM.label, [SCAM.address]: SCAM.label };
+const NAMES = { ...RETIRED, ...Object.fromEntries(PHARMACIES.map((p) => [p.address, p.label])), [SCAM.address]: SCAM.label };
 const AMTS = [30, 120, 900];
 
 let session = loadSession();
 let chain = new Chain(session);
+if (session.pharmacy) PHARM.address = session.pharmacy;
 chain.onRetry = () => toast("otoast", `Testnet was busy and didn't take that, so nothing was sent. ${session.wallet ? "Approve it in your wallet" : "Confirm with your passkey"} once more.`);
 // What to add to a message while Ada's own signature is being asked for.
 const howToSign = () => (session.wallet ? "Approve it in your wallet" : session.passkey ? "Confirm with your passkey" : "");
@@ -41,12 +52,12 @@ let S = fresh();
 
 function fresh() {
   return {
-    bal: 0, shown: 0, typical: 0n, chainBal: 0n, acctReady: false, sending: 0,
+    bal: 0, shown: 0, typical: 0n, chainBal: 0n, acctReady: false, down: false, sending: 0,
     sel: null, amt: null, verdict: null, busy: false,
     holds: new Map(),     // id -> hold (from chain, or optimistic while confirming)
     receipts: new Map(),  // id -> { status, hash, flags, to, amount }
     acting: new Set(),    // hold ids with an action in flight
-    radar: [], myBlocks: new Set(), tab: "o", gdone: null,
+    radar: null, myBlocks: new Set(), tab: "o", gdone: null,
   };
 }
 
@@ -69,14 +80,17 @@ function renderSteps(state, err) {
   $("steps").innerHTML = STEPS.map(([k, label]) => {
     const st = state[k] || "wait";
     const hash = session.log.find((e) => e.k === k)?.hash;
-    return `<li class="${st}"><span class="ic"></span><span>${esc(label)}</span><span class="dur">${st === "ok" && took[k] ? took[k].toFixed(1) + " s" : ""}</span>${hash ? txLink(hash) : ""}</li>`;
+    return `<li class="${st}"><span class="ic"></span><span>${esc(label)}<span class="sr">: ${{ ok: "done", run: "in progress", err: "failed", wait: "not started" }[st]}</span></span><span class="dur">${st === "ok" && took[k] ? took[k].toFixed(1) + " s" : ""}</span>${hash ? txLink(hash) : ""}</li>`;
   }).join("");
   const n = STEPS.filter(([k]) => state[k] === "ok").length;
   $("prog").style.transform = `scaleX(${(n + (Object.values(state).includes("run") ? 0.35 : 0)) / STEPS.length})`;
+  if (!err && lostFocusIn("setup-retry")) focusOn($("setup-h"));
   $("setup-err").hidden = !err;
   $("setup-err").textContent = err || "";
   $("setup-retry").hidden = !err;
 }
+
+const lostFocusIn = (id) => document.activeElement === $(id);
 
 // Each set-up step changes the chain once, so a second try fails. If this
 // tab was reloaded while a step was in flight, it may already have landed:
@@ -142,6 +156,8 @@ async function setup() {
     state[k] = "ok"; renderSteps(state);
   };
   renderSteps(state);
+  // Which demo pharmacy: normally the first (see pickPharmacy).
+  const picking = session.pharmacy ? null : pickPharmacy();
   try {
     await step("accounts", () => chain.fund());
     // With a passkey, each prompt waits for a tap: some browsers only show a
@@ -177,11 +193,19 @@ async function setup() {
     });
     accepting.catch(() => {}); // handled below, once the sheet is closed
     if (had.replaces) await accepting; // until then Tolu can't block anything
+    if (picking) PHARM.address = session.pharmacy = (await picking).address;
     if (session.stage === "new") { session.stage = "medicine"; saveSession(session); }
     await refresh();
+    // A testnet node can be a ledger behind and not know the new vault yet:
+    // keep the sheet up a moment longer rather than show a balance we don't have.
+    for (let i = 0; i < 4 && !S.acctReady; i++) { await sleep(700); await refresh(); }
+    missing = 0;
     stage(); // render under the sheet, then fade the sheet: the fade is compositor-only
     await choosing; // don't pull the sheet away under the wallet chooser
+    const inSetup = $("setup").contains(document.activeElement);
     await closeSetup();
+    if (inSetup || lostFocus()) focusOn($("btn-send"));
+    say("Set-up done. Step 1 of 3: Ada needs her blood-pressure pills. Her $30 to Lagos Pharmacy is ready to send.");
     if (!done.has("accept")) $("gname").textContent = "Tolu is accepting…";
     try { await accepting; } catch (e) {
       // Without Tolu, Block would fail later: bring the sheet back with the
@@ -213,10 +237,24 @@ let choosing = null, chosen = null; // set while the chooser is open
 function chooseWallet(open) {
   const el = $("wallets");
   if (open === !el.hidden) return;
-  el.hidden = !open; $("wallets-err").hidden = true;
+  el.hidden = !open; cover(); $("wallets-err").hidden = true;
   if (open) { setTab("o"); choosing = new Promise((ok) => { chosen = ok; }); $("wallets-h").focus({ preventScroll: true }); $("po").scrollIntoView({ block: "start", behavior: motion ? "smooth" : "instant" }); }
   else { chosen?.(); choosing = chosen = null; $("use-wallet").focus({ preventScroll: true }); }
 }
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wallets").hidden) chooseWallet(false); });
+
+// Set-up, the wallet chooser and the call each cover Ada's phone. What they
+// cover can't be seen or tapped, so the keyboard and screen readers must not
+// reach it either. (Call cover() before moving focus; the observer below
+// catches every other change.)
+const SHEETS = ["gone", "wallets", "call", "setup"]; // topmost first
+function cover() {
+  const top = SHEETS.map($).find((el) => !el.hidden);
+  for (const el of $("po").children) if (!el.matches(".toast,.sbar")) el.inert = !!top && el !== top;
+}
+const covers = new MutationObserver(cover);
+for (const id of SHEETS) covers.observe($(id), { attributes: true, attributeFilter: ["hidden"] });
+cover(); // set-up is on screen from the start
 async function connectWallet(kind) {
   const err = $("wallets-err"), b = $("w-" + kind);
   if (b.getAttribute("aria-busy") === "true") return;
@@ -251,7 +289,7 @@ async function closeSetup() {
     await el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: "ease-out" }).finished;
     for (const c of el.children) c.getAnimations().forEach((a) => a.cancel());
   }
-  el.hidden = true;
+  el.hidden = true; cover();
   net.rebuild();
 }
 
@@ -265,13 +303,15 @@ const stepOf = (n, label) => `<span class="kick">Step ${n} of 3 · ${label}</spa
 const TASKS = {
   medicine: `${stepOf(1, "An everyday payment")}<b>Ada needs her blood-pressure pills.</b>Her $30 to Lagos Pharmacy is ready. The network knows them, so it goes straight through.<span class="hint">Press Send below ↓</span>`,
   ringing: `${stepOf(2, "The call")}<b>Sent at once: the network knows the pharmacy.</b>Now Ada's phone is ringing. It says it's her bank.<span class="hint">Watch Ada's phone ↓</span>`,
+  // Every demo pharmacy was under a warning, so even hers had to wait.
+  ringingSlow: `${stepOf(2, "The call")}<b>Even the pharmacy waited: other visitors to this demo blocked it.</b>Now Ada's phone is ringing. It says it's her bank.<span class="hint">Watch Ada's phone ↓</span>`,
   missed: `${stepOf(2, "The call")}<b>Missed call: Bank Security Team</b>Scammers call back until someone answers.<button id="call-back">Call back</button>`,
   scam: `${stepOf(3, "The scam")}<b>The caller is pushing Ada to send $900 to a "safe account".</b>Press Send and see what the network says.<span class="hint">Send is ready below ↓</span>`,
 };
 function stage() {
   // Step 1 is an ordinary payment: have it ready, so it is one tap, not three.
   if (session.stage === "medicine" && !S.prefilled && !S.busy) { S.prefilled = true; S.sel = "pharm"; S.amt = 30; setTimeout(preview); }
-  const t = $("task"), html = TASKS[session.stage] || "";
+  const t = $("task"), html = TASKS[session.stage === "ringing" && session.slow ? "ringingSlow" : session.stage] || "";
   if (t._h !== html) { setHTML(t, html); t._h = html; }
   renderPayees(); renderHolds();
 }
@@ -296,22 +336,27 @@ function callState(st) {
   const c = $("call"), acts = $("cacts"), caps = $("caps");
   c.classList.toggle("ringing", st === "ring"); c.classList.toggle("talking", st === "talk");
   $("po").classList.toggle("oncall", st !== "off");
-  if (st === "off") { c.hidden = true; return; }
-  c.hidden = false;
+  if (st === "off") { c.hidden = true; cover(); return; }
+  c.hidden = false; cover();
+  // A call takes over the phone: start the keyboard and screen reader there.
+  const take = (el) => { if (S.tab === "o" || !narrowMQ.matches) focusOn(el); };
   if (st === "ring") {
     caps.innerHTML = `<p class="chint">Step 2 of 3 · Answer it: many scams start with a call like this.</p>`; $("cnum").textContent = "Incoming call · +1 555 0199";
     acts.innerHTML = `<button class="c-no" id="call-decline" aria-label="Decline">${PHONE}<span>Decline</span></button><button class="c-ok" id="call-answer" aria-label="Answer">${PHONE}<span>Answer</span></button>`;
     // Phones: keep Answer on screen (it is the next thing to tap).
     if (S.tab === "o" && matchMedia("(max-width:760px)").matches && acts.getBoundingClientRect().bottom > innerHeight) acts.scrollIntoView({ block: "end", behavior: motion ? "smooth" : "instant" });
+    take($("call-answer"));
   } else if (st === "talk") {
     const t0 = Date.now();
     const clock = () => { const s = Math.floor((Date.now() - t0) / 1000); $("cnum").textContent = `On call · ${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
     clock(); callTick = setInterval(clock, 1000);
     acts.innerHTML = `<button class="c-no" id="call-end" aria-label="Hang up" style="visibility:hidden">${PHONE}<span>Hang up</span></button>`;
-    caps.innerHTML = LINES.map((l) => `<p>${esc(l)}</p>`).join("");
+    caps.innerHTML = "";
+    take($("cname"));
     LINES.forEach((l, i) => callT.push(setTimeout(() => {
-      caps.children[i].classList.add("on");
-      if (i === LINES.length - 1) $("call-end").style.visibility = "visible";
+      // Added one by one, so a screen reader reads each as it is said.
+      caps.append(Object.assign(document.createElement("p"), { className: "on", textContent: l }));
+      if (i === LINES.length - 1) { $("call-end").style.visibility = "visible"; if (document.activeElement === $("cname") || lostFocus()) take($("call-end")); }
     }, 300 + i * CALLGAP)));
   }
 }
@@ -320,6 +365,7 @@ function hangUp(listened) {
   session.stage = listened ? "scam" : "missed"; saveSession(session);
   if (listened) { S.sel = "scam"; S.amt = 900; toast("otoast", 'The caller read out his "safe account". Ada typed it in.'); }
   stage(); preview();
+  focusOn($(listened ? "btn-send" : "call-back"));
 }
 
 // ----------------------------------------------------------------- render
@@ -337,6 +383,7 @@ function renderPayees() {
   renderWarn();
 }
 
+const canSend = (p) => !!(p && S.amt) && !S.busy && S.acctReady && S.amt <= S.bal;
 function renderWarn() {
   const w = $("warn"), b = $("btn-send"), v = S.verdict;
   const p = payees().find((x) => x.id === S.sel);
@@ -348,9 +395,9 @@ function renderWarn() {
     w.innerHTML = `${p.id === "scam" ? `<b>Did someone call and tell you to move money to a "safe account"? Banks never do that.</b> ` : ""}The network says <b>${v.level === 2 ? "danger" : "be careful"}</b>:<ul class="reasons">${r.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
     w.classList.add("on");
   } else w.classList.remove("on");
-  b.disabled = !(p && S.amt) || S.busy || !S.acctReady || S.amt > S.bal;
+  b.setAttribute("aria-disabled", String(!canSend(p)));
   const risky = !S.busy && p && S.amt && v && v.level > 0 && S.amt <= S.bal;
-  const html = S.busy ? "Checking with the network…" : !p ? "Choose who to pay" : !S.amt ? "Choose an amount" :
+  const html = !S.acctReady ? (S.down ? "Waiting for testnet…" : "Loading Ada's vault…") : S.busy ? "Checking with the network…" : !p ? "Choose who to pay" : !S.amt ? "Choose an amount" :
     S.amt > S.bal ? "Not enough in the vault" : !v ? `Send ${money(S.amt)}` :
     v.level === 0 ? `Send ${money(S.amt)} now` : v.level === 1 ? `Send ${money(S.amt)}<small>It waits ${mins(PARAMS.hold_short)} first</small>` :
     `Send ${money(S.amt)}<small>It waits ${mins(PARAMS.hold_long)} · Tolu is told</small>`;
@@ -394,10 +441,14 @@ function renderHolds() {
   const live = all.slice(0, 1); // one card at a time keeps the area a fixed size
   const recs = live.length ? [] : [...S.receipts.entries()].filter(([, r]) => r.show).slice(-1);
   const task = $("task");
-  task.hidden = !!(live.length || recs.length) || !task._h;
-  const calm = !live.length && !recs.length && !task._h;
+  // Nothing read from testnet yet: say that, never "$0" and "all is well".
+  const blank = !S.acctReady && session.stage !== "new" && !live.length && !recs.length;
+  task.hidden = !!(live.length || recs.length) || !task._h || blank;
+  const calm = !blank && !live.length && !recs.length && !task._h;
   const el = $("holds");
-  const html = (calm ? (session.stage === "free"
+  const html = (blank ? (S.down
+    ? `<div class="calmcard"><b>Can't reach Stellar testnet</b>Ada's money is on the network, not on this phone, so it isn't lost. This page can't see it right now, and keeps trying by itself.<button id="try-now">Try now</button></div>`
+    : `<div class="calmcard"><b>Loading Ada's vault…</b>Reading her balance and any paused payments from Stellar testnet.</div>`) : "") + (calm ? (session.stage === "free"
     ? `<div class="calmcard end"><span class="kick">You've seen the whole story</span><b>Ada is still protected</b>Try another payment below, or check the scam account from a wallet that never met Ada.<a class="btn" href="./partner.html?addr=${encodeURIComponent(SCAM.address)}" target="_blank" rel="noopener">What another wallet sees ↗</a></div>`
     : `<div class="calmcard"><b>Ada is protected by Pause</b>Everyday payments go straight through. A payment the network says is risky waits, and Tolu is told.</div>`) : "") + live.map((h) => {
     const total = Number(h.release_at - h.created_at) || 1;
@@ -409,14 +460,14 @@ function renderHolds() {
       <span class="t" id="left-${h.id}" role="timer" aria-label="Time left"></span></div>
       <div class="hd"><span class="kick">${h.level === 2 ? "Paused · danger" : "Paused · caution"}</span><h3>${money(dollars(h.amount))} to ${esc(nameOf(h.to))}</h3><p>${h.level === 2 ? "Tolu has been told." : "Sends when the timer ends."}</p></div>
       ${why.length ? `<div class="chips">${why.map(([t, bad]) => `<span class="${bad ? "bad" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}
-      <div class="acts"><button id="btn-undo" data-h="${h.id}" ${acting || h.pending ? "disabled" : ""}>${acting ? "Undoing…" : "Undo, give it back"}</button>${h.level === 2 ? `<button id="see-tolu" class="to-tolu" ${h.pending ? "disabled" : ""}>${h.pending ? "Telling Tolu…" : "Go to Tolu\u2019s phone \u2191"}</button>` : ""}</div>
+      <div class="acts"><button id="btn-undo" data-h="${h.id}" ${off(acting || h.pending)}>${acting ? "Undoing…" : "Undo, give it back"}</button>${h.level === 2 ? `<button id="see-tolu" class="to-tolu" ${off(h.pending)}>${h.pending ? "Telling Tolu…" : "Go to Tolu\u2019s phone \u2191"}</button>` : ""}</div>
       ${h.pending ? `<span class="pending">Confirming on Stellar…</span>` : txLink(h.hash)}${all.length > 1 ? `<span class="more">+${all.length - 1} more paused</span>` : ""}</div>`;
   }).join("") + recs.map(([id, r]) => {
     const back = !["approved", "released"].includes(r.status);
     const cls = r.status === "blocked" ? "stopped" : back ? "back" : "sent";
     return `<div class="hold done ${cls}" id="hold-${id}">${r.status === "blocked" ? `<span class="stamp on">${SHIELD}Stopped</span>` : ""}
       <div class="dial"><svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="28"/></svg>${back ? BACK : CHECK}</div>
-      <div class="hd"><span class="kick">${back ? "Not sent" : "Sent"}</span><h3>${money(r.amount)} to ${esc(nameOf(r.to))}</h3></div>
+      <div class="hd"><span class="kick">${back ? "Not sent" : "Sent"}</span><h3 data-f tabindex="-1">${money(r.amount)} to ${esc(nameOf(r.to))}</h3></div>
       <div class="msg">${esc(RECEIPT[r.status])}</div>${txLink(r.hash)}</div>`;
   }).join("");
   if (el._h !== html) { setHTML(el, html); el._h = html; tickHolds(); }
@@ -444,7 +495,7 @@ function addFeed(which, t, s, k, hash, key) {
   const list = feed[which], old = key && list.find((e) => e.key === key);
   if (old) { list.splice(list.indexOf(old), 1); list.push({ ...old, t, s, k, hash: hash || old.hash, changed: true }); }
   else list.push({ t, s, k, hash, key, n: ++feedSeq, fresh: true });
-  const row = (e) => `<div class="${e.fresh ? "row-new" : ""}"><span>${esc(e.t)}</span><span class="status st-${e.k}${e.changed ? " bump" : ""}">${esc(e.s)}${e.hash ? txLink(e.hash, "↗") : ""}</span></div>`;
+  const row = (e) => `<div class="${e.fresh ? "row-new" : ""}"><span>${esc(e.t)}</span><span class="status st-${e.k}${e.changed ? " bump" : ""}">${esc(e.s)}${e.hash ? txLink(e.hash, `<span aria-hidden="true">↗</span><span class="sr">Explorer: ${esc(e.t)}</span>`) : ""}</span></div>`;
   $(which === "o" ? "ofeed" : "gfeed").innerHTML = list.slice(-4).reverse().map(row).join("");
   for (const e of list) { e.fresh = false; e.changed = false; }
 }
@@ -452,7 +503,7 @@ function addFeed(which, t, s, k, hash, key) {
 function renderSlot() {
   const a = $("galert");
   const h = [...S.holds.values()].find((x) => !x.pending);
-  const key = h ? "h" + h.id + S.acting.has(String(h.id)) : S.gdone ? "d" + S.gdone.id : "q" + S.bal + session.stage;
+  const key = h ? "h" + h.id + S.acting.has(String(h.id)) : S.gdone ? "d" + S.gdone.id : "q" + S.bal + S.acctReady + session.stage;
   if (a._k === key) return;
   a._k = key;
   // Keep the card at least as tall as the alert it replaces, so nothing below it jumps.
@@ -461,10 +512,10 @@ function renderSlot() {
     const acting = S.acting.has(String(h.id));
     const why = reasons(h);
     a.className = "slot alert";
-    setHTML(a, `<div class="enter"><div class="ah"><i></i>Alert from Pause</div><h3>Mum is paying someone the network doesn't trust</h3><div>${money(dollars(h.amount))} to <b>${esc(nameOf(h.to))}</b>. Paused for <span id="gleft" data-h="${h.id}">${fmt(left(h))}</span>.</div>
+    setHTML(a, `<div class="enter"><div class="ah"><i></i>Alert from Pause</div><h3 data-f tabindex="-1">Mum is paying someone the network doesn't trust</h3><div>${money(dollars(h.amount))} to <b>${esc(nameOf(h.to))}</b>. Paused for <span id="gleft" data-h="${h.id}">${fmt(left(h))}</span>.</div>
       ${why.length ? `<div class="chips">${why.map(([t, bad]) => `<span class="${bad ? "bad" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}
       <p class="next">Blocking returns the money to Mum and can warn every Stellar wallet. If you do nothing, it goes through when the pause ends.</p>
-      <div class="acts"><button class="block" id="g-block" data-h="${h.id}" ${acting ? "disabled" : ""}>${acting ? "Blocking…" : SHIELD + "Block it"}</button><button id="g-approve" data-h="${h.id}" ${acting || settling() > 0 ? "disabled" : ""}>${approveLabel()}</button></div></div>`);
+      <div class="acts"><button class="block" id="g-block" data-h="${h.id}" ${off(acting)}>${acting ? "Blocking…" : SHIELD + "Block it"}</button><button id="g-approve" data-h="${h.id}" ${off(acting)} ${settling() > 0 ? "disabled" : ""}>${approveLabel()}</button></div></div>`);
     // Buzz once per new alert, not again when a failed action re-renders it.
     if (a._buzzed !== h.id && navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate([60, 40, 60]);
     a._buzzed = h.id;
@@ -474,7 +525,7 @@ function renderSlot() {
     const flagged = d.status === "blocked" && d.flags > 0 && d.warned !== false;
     const recorded = d.status === "blocked" && d.flags > 0 && d.warned === false;
     const scam = d.to === SCAM.address;
-    a.innerHTML = `<div class="enter"><h3>${flagged && scam ? `You stopped a ${money(d.amount).replace(".00", "")} scam` : { blocked: "You stopped it", approved: "You let it through", undone: "Mum undid it herself", released: "Sent after the pause", returned: "Returned to Mum" }[d.status]}</h3>
+    setHTML(a, `<div class="enter"><h3 data-f tabindex="-1">${flagged && scam ? `You stopped a ${money(d.amount).replace(".00", "")} scam` : { blocked: "You stopped it", approved: "You let it through", undone: "Mum undid it herself", released: "Sent after the pause", returned: "Returned to Mum" }[d.status]}</h3>
       <div>${money(d.amount)} to <b>${esc(nameOf(d.to))}</b>${d.status !== "approved" && d.status !== "released" ? " is back in Mum's vault." : " was sent."}</div>
       ${flagged ? `<span class="chip">${d.flags >= MAX_FLAGS ? `Your block joins ${families(d.flags)} on Stellar` : `Now flagged by ${families(d.flags)} on Stellar`}</span>
         <div class="mininet" id="mininet" aria-hidden="true"></div><div class="spreadtxt">Every wallet that checks is now warned.</div>
@@ -483,17 +534,23 @@ function renderSlot() {
         <div class="links"><a class="also" href="./partner.html?addr=${encodeURIComponent(d.to)}" target="_blank" rel="noopener">What another wallet sees ↗</a>${txLink(d.hash, "explorer ↗")}</div>` : ""}
       ${recorded ? `<div class="why">Your block is on the shared record (${esc(families(d.flags))} so far). ${esc(nameOf(d.to))} is paid by many families, so wallets pause it only once a second family blocks it too: one family can't smear a business on its own.</div>` : ""}
       ${d.status === "blocked" && !flagged && !recorded ? `<div class="why">This block protected Mum but didn't add a network warning: her account is too new. A family's block counts after ${PARAMS.min_payments} completed payment and ${PARAMS.min_age} seconds of history on testnet (2 payments and 7 days for real), so fake accounts can't smear anyone.</div>` : ""}
-      ${flagged ? "" : txLink(d.hash)}</div>`;
+      ${flagged ? "" : txLink(d.hash)}</div>`);
     miniPending = flagged;
     playMini();
     if (flagged) { prepShare(d); requestAnimationFrame(() => keepShareInView(a)); }
   } else {
     a.className = "slot";
     a.innerHTML = `<div class="enter"><h3>Mum is protected</h3>
-      <div class="stats"><div><b>${money(S.bal).replace(".00", "")}</b><span>in her vault</span></div><div><b>Instant</b><span>for everyday payments</span></div><div><b>Paused</b><span>when the network says risky</span></div></div>
+      <div class="stats"><div><b>${S.acctReady ? money(S.bal).replace(".00", "") : "…"}</b><span>in her vault</span></div><div><b>Instant</b><span>for everyday payments</span></div><div><b>Paused</b><span>when the network says risky</span></div></div>
       <div class="calm">You'll hear from Pause only if the network warns about someone she's paying.</div></div>`;
   }
-  $("gdot").classList.toggle("on", !!h && S.tab === "o");
+  dot();
+}
+/** Tolu has something to decide: a red dot on her tab, said out loud too. */
+function dot() {
+  const on = S.tab === "o" && [...S.holds.values()].some((h) => !h.pending);
+  $("gdot").classList.toggle("on", on);
+  if (on !== !!$("gdot-sr").textContent) $("gdot-sr").textContent = on ? ", 1 new alert" : "";
 }
 
 // Phones: the tabs stick to the top of the screen. If `el` starts above
@@ -611,6 +668,7 @@ function playMini() {
 
 function renderRadar() {
   const el = $("rrows");
+  if (!S.radar) { el.innerHTML = `<div class="empty">Couldn't load this from testnet. Trying again…</div>`; return; }
   const rows = [...S.radar].sort((x, y) => y.flags - x.flags).slice(0, 5);
   if (!rows.length) { el.innerHTML = `<div class="empty">No account is flagged right now. Block the scam and it will appear here for everyone.</div>`; return; }
   const max = Math.max(...rows.map((r) => r.flags));
@@ -630,6 +688,7 @@ function ago(t) {
 
 function renderBal(animate) {
   const el = $("bal");
+  if (!S.acctReady && session.stage !== "new") { el.innerHTML = `<span class="load">${S.down ? "Can't load it now" : "Loading…"}</span>`; return; }
   const paint = (n) => { const [w, c] = money(n).split("."); el.innerHTML = `${w}<span class="c">.${c}</span>`; };
   if (!animate || !motion) { S.shown = S.bal; paint(S.bal); return; }
   const from = S.shown, to = S.bal, t0 = performance.now(), D = 650;
@@ -654,12 +713,16 @@ function placeToasts() {
   }
 }
 placeToasts(); narrowMQ.addEventListener("change", placeToasts);
-function toast(which, msg) {
+// A message stays long enough to read: 3 s, more for long ones, and twice that
+// when something went wrong. A problem shows whichever phone is on screen.
+function toast(which, msg, bad = false) {
   const t = $(which);
-  if (t.classList.contains("snack") && $(which === "otoast" ? "po" : "pg").hidden) return;
+  if (!bad && t.classList.contains("snack") && $(which === "otoast" ? "po" : "pg").hidden) return;
   t.textContent = msg; t.classList.add("on");
-  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 3000);
+  const ms = Math.max(3000, 1200 + msg.length * 55) * (bad ? 2 : 1);
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), ms);
 }
+const problem = (which, e) => toast(which, friendly(e), true);
 function fly(fromRect, toEl, done = () => {}) {
   if (!motion || !fromRect || !toEl) { done(); return; }
   const b = toEl.getBoundingClientRect(), c = $("coin");
@@ -688,6 +751,24 @@ function sparkle(x, y) {
 }
 
 // -------------------------------------------------------------- chain sync
+// Can testnet be reached? Two failed reads in a row (one, if nothing has
+// loaded yet) or the browser saying it's offline: say so, and keep trying.
+let fails = 0, missing = 0;
+const LIVE = $("live-txt").innerHTML;
+let footer = "";
+function setDown(down) {
+  if (S.down === down) return;
+  S.down = down;
+  document.body.classList.toggle("offline", down);
+  $("live-txt").innerHTML = down ? `No connection to testnet<span class="long">: trying again</span>` : LIVE;
+  if (down) { footer = $("vfoot-txt").textContent; $("vfoot-txt").textContent = S.acctReady ? "Last known balance · trying to reconnect" : "Trying to reconnect"; }
+  else $("vfoot-txt").textContent = footer;
+  if (session.stage !== "new") say(down ? "Can't reach Stellar testnet. Trying again." : "Connected to Stellar testnet again.");
+  if (!S.acctReady) { renderAll(); renderBal(false); }
+}
+addEventListener("offline", () => setDown(true));
+addEventListener("online", () => { if (session.stage !== "new") refresh(); else setDown(false); });
+
 let refreshing = null;
 async function refresh() {
   if (refreshing) return refreshing;
@@ -695,7 +776,9 @@ async function refresh() {
     try {
       const started = Date.now();
       const [acct, holds] = await Promise.all([chain.account(), chain.holds()]);
-      S.acctReady = true;
+      const first = !S.acctReady;
+      S.acctReady = true; fails = missing = 0; setDown(false);
+      if (first) S.bal = dollars(acct.balance);
       S.typical = acct.typical;
       $("gname").textContent = acct.guardian ? "Guardian: Tolu" : "No guardian yet";
       S.gSince = acct.guardian ? Number(acct.guardian_since) : 0;
@@ -722,8 +805,16 @@ async function refresh() {
       }
       if (!S.busy && !pendingCount()) { S.bal = dollars(acct.balance); }
       renderAll();
+      if (first) preview(); // a payment may have been picked while loading
     } catch (e) {
-      if (!(e instanceof ContractError)) console.warn("refresh", e);
+      if (e instanceof ContractError) {
+        // This browser remembers a vault that testnet doesn't have: it was
+        // wiped. Ask three times, in case one node is just behind.
+        if (e.kind === "NoAccount" && !S.acctReady && ++missing >= 3) { $("gone").hidden = false; cover(); focusOn($("gone-h")); }
+      } else {
+        console.warn("refresh", e);
+        if (++fails >= (S.acctReady ? 2 : 1)) setDown(true);
+      }
     } finally { refreshing = null; }
   })();
   return refreshing;
@@ -733,7 +824,7 @@ async function refresh() {
 const pendingCount = () => [...S.holds.values()].filter((h) => h.pending).length + S.acting.size + S.sending;
 
 async function refreshRadar() {
-  try { S.radar = await chain.radar(); renderRadar(); } catch (e) { console.warn("radar", e); }
+  try { S.radar = await chain.radar(); renderRadar(); } catch (e) { console.warn("radar", e); if (!S.radar) renderRadar(); }
 }
 
 function renderAll() { renderPayees(); renderHolds(); renderSlot(); renderBal(S.shown !== S.bal); }
@@ -753,12 +844,12 @@ async function preview() {
 
 async function send() {
   const p = payees().find((x) => x.id === S.sel), amt = S.amt;
-  if (!p || !amt || S.busy) return;
+  if (!canSend(p)) return;
   chain.wallet?.arm(); // straight from the tap; the payment is prepared meanwhile
   S.busy = true; renderWarn();
   const fromRect = $("btn-send").getBoundingClientRect();
   let pre;
-  try { pre = await chain.preview(p.address, amt); } catch (e) { chain.wallet?.disarm(); S.busy = false; renderWarn(); toast("otoast", friendly(e)); return; }
+  try { pre = await chain.preview(p.address, amt); } catch (e) { chain.wallet?.disarm(); S.busy = false; renderWarn(); problem("otoast", e); return; }
   const r = pre.result;
   S.busy = false; S.sel = S.amt = null; S.verdict = null;
   S.bal -= amt;
@@ -775,7 +866,7 @@ async function send() {
       addFeed("o", `${money(amt)} to ${p.label}`, "Sent instantly", "instant", hash);
       toast("otoast", `Sent ${money(amt)} to ${p.label}. The network said: clear.`);
       if (session.stage === "medicine" && p.id === "pharm") afterMedicine();
-    } catch (e) { S.bal += amt; renderBal(true); toast("otoast", friendly(e)); if (step1) { $("task")._h = null; stage(); } }
+    } catch (e) { S.bal += amt; renderBal(true); problem("otoast", e); if (step1) { $("task")._h = null; stage(); } }
     finally { S.sending--; }
     refresh();
     return;
@@ -790,6 +881,8 @@ async function send() {
   S.gdone = null;
   S.holds.set(id, h);
   how(2);
+  say(`Paused: ${money(amt)} to ${p.label} waits ${mins(Number(wait))}.${r.verdict.level === 2 ? " Tolu is told." : ""} You can undo it.`);
+  if (session.stage === "medicine" && p.id === "pharm") toast("otoast", "Other visitors to this demo blocked this pharmacy, so even it waits. Undo it, or wait 2 minutes, and the story goes on.");
   renderPayees(); renderHolds();
   // On a phone the new pause card can sit under the sticky tabs: bring it
   // into view first, then fly the coin from where the Send button is now.
@@ -823,13 +916,13 @@ async function send() {
     toast("gtoast", `Mum's ${money(amt)} to ${p.label} is paused.`);
     renderHolds(); renderSlot();
   } catch (e) {
-    S.holds.delete(id); S.bal += amt; renderAll(); toast("otoast", friendly(e));
+    S.holds.delete(id); S.bal += amt; renderAll(); problem("otoast", e);
   }
 }
 
 async function act(kind, id) {
   const h = S.holds.get(String(id));
-  if (!h || S.acting.has(String(id))) return;
+  if (!h || h.pending || S.acting.has(String(id))) return;
   S.acting.add(String(id)); renderHolds(); renderSlot();
   if (kind === "undone") { chain.wallet?.arm(); if (howToSign()) toast("otoast", `${howToSign()} to undo it.`); }
   try {
@@ -868,7 +961,7 @@ async function act(kind, id) {
     }
     console.error("action failed:", kind, e?.stack || e);
     renderHolds(); renderSlot();
-    toast(kind === "undone" ? "otoast" : "gtoast", friendly(e));
+    problem(kind === "undone" ? "otoast" : "gtoast", e);
   }
   refresh();
 }
@@ -899,6 +992,8 @@ function settled(id, h, status, hash, flags = 0) {
   const from = ring?.getBoundingClientRect();
   if (back) S.bal += amount;
   renderHolds(); renderSlot();
+  // Step 1's payment had to wait (see pickPharmacy): now the story goes on.
+  if (session.stage === "medicine" && h.to === PHARM.address) { session.slow = true; afterMedicine(); }
   if (back && from) requestAnimationFrame(() => fly(from, $("bal"), () => renderBal(true)));
   else renderBal(back);
   toast("otoast", back ? `${money(amount)} is back in Ada's vault.` : `${money(amount)} sent to ${nameOf(h.to)}.`);
@@ -931,7 +1026,7 @@ function setTab(t) {
   if (narrow && motion && was !== t) {
     $(t === "o" ? "po" : "pg").animate([{ transform: `translateX(${t === "g" ? 28 : -28}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 280, easing: "cubic-bezier(.2,.9,.25,1)" });
   }
-  $("gdot").classList.toggle("on", t === "o" && [...S.holds.values()].some((h) => !h.pending));
+  dot();
 }
 
 document.addEventListener("click", (e) => {
@@ -951,7 +1046,10 @@ document.addEventListener("click", (e) => {
   else if (id === "call-end") hangUp(true);
   else if (id === "call-back") callState("ring");
   else if (id === "tab-o") setTab("o");
-  else if (id === "tab-g" || id === "see-tolu") setTab("g");
+  else if (id === "tab-g") setTab("g");
+  else if (id === "see-tolu") { if (b.getAttribute("aria-disabled") !== "true") { setTab("g"); focusOn($("galert").querySelector("[data-f]")); } }
+  else if (id === "try-now") { b.textContent = "Trying…"; refresh().then(() => { if ($("try-now")) $("try-now").textContent = "Try now"; else if (lostFocus()) focusOn($("btn-send")); }); }
+  else if (id === "gone-start") { session = newSession({ passkey: !!session.passkey, wallet: session.wallet }); location.reload(); }
   else if (id === "g-share") share();
   else if (id === "share-copy") copyLink();
   else if (id === "setup-retry") setup();
@@ -988,8 +1086,8 @@ if (session.wallet) {
   const who = `${KINDS[session.wallet.kind].name} ${short(session.wallet.address)}`;
   $("vfoot-txt").textContent = `Protected · signed by ${who}`;
   $("setup-why").textContent = `Signing with ${who}. Everything here is on Stellar's test network, so no real money can move.`;
-  document.querySelector("#setup h2").textContent = "Setting up your vault";
-  document.querySelector("#setup h2 + p").textContent = "Your wallet plays Ada. It opens her Pause vault on Stellar testnet and invites her daughter Tolu.";
+  $("setup-h").textContent = "Setting up your vault";
+  document.querySelector("#setup-h + p").textContent = "Your wallet plays Ada. It opens her Pause vault on Stellar testnet and invites her daughter Tolu.";
 }
 $("use-passkey").hidden = !!session.wallet || !!session.passkey || !passkeysPossible();
 if (session.passkey) { $("vfoot-txt").textContent = "Protected · Ada signs with her passkey"; $("setup-why").textContent = "Ada's money answers only to her passkey. Her browser's test key just pays the fees."; }
@@ -1000,5 +1098,7 @@ if (session.stage === "ringing") { session.stage = "missed"; saveSession(session
 if (session.stage === "new" || !(session.done || []).includes("accept")) { showProof(); setup(); }
 else {
   $("setup").hidden = true;
+  if (navigator.onLine === false) setDown(true);
+  renderAll();
   refresh().then(stage);
 }

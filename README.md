@@ -63,7 +63,7 @@ Every claim links to a transaction. The highlights (all runs, with every transac
 Requirements: Rust (stable) with the `wasm32v1-none` target, [Stellar CLI](https://github.com/stellar/stellar-cli) 30+, Node 22+.
 
 ```sh
-./check.sh                  # every CI check, no testnet needed: contract format, lint, 106 tests, wasm build; app install, 62 unit tests, build
+./check.sh                  # every CI check, no testnet needed: contract format, lint, 106 tests, wasm build; app install, 76 unit tests, build
 ./check.sh --chain          # the same, plus: the deployed contracts run exactly this code
 
 cd scripts && npm ci
@@ -105,7 +105,9 @@ It is read-only (no keys, no fees), checks the firewall's code against the hash 
 - **The web app assumes the network could lie:** it pins each contract's code hash, checks every transaction before signing, and with a passkey checks exactly what the passkey authorises.
 - Separate AI review agents, which hadn't written the code, attacked the contracts and the app; every finding is fixed and tested. There has been no outside human or professional audit yet: [`docs/review.md`](docs/review.md), [`SECURITY.md`](SECURITY.md). Details: [`docs/how-it-works.md`](docs/how-it-works.md#who-controls-what).
 
-**Speed:** measured through the whole story at phone CPU speed; taps paint in 17–39 ms, with no layout shift. The main animations (network ping, warning wave, pause card, coin) were each measured on their own and drop no frames. [`docs/performance.md`](docs/performance.md).
+**Accessibility and bad networks:** the whole story works with the keyboard alone, and an automatic accessibility scan of 16 states finds nothing. Offline, silent and broken networks each get a plain explanation, never a false "all is well". Tests: `e2e/a11y.cjs`, `e2e/errors.cjs`. No one has tried it with a real screen reader yet.
+
+**Speed:** measured through the whole story at phone CPU speed; a typical tap paints in under 50 ms and the slowest in under 100 ms. The main animations (network ping, warning wave, pause card, coin) were each measured on their own and drop no frames. [`docs/performance.md`](docs/performance.md).
 
 ## Repository
 

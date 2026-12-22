@@ -62,7 +62,7 @@ pre{margin:0;overflow:auto;background:#0f1115;color:#e6e6e6;border-radius:16px;p
 .atasks li.busy .ad{color:var(--ink)}
 .atasks li.l0{box-shadow:0 0 0 1.5px var(--good) inset}.atasks li.l0 .ad{color:var(--good)}
 .atasks li.l1{box-shadow:0 0 0 1.5px #d99a00 inset}.atasks li.l1 .ad{color:light-dark(#835a00,#e8b340)}
-.atasks li.l2{box-shadow:0 0 0 1.5px var(--bad) inset}.atasks li.l2 .ad{color:var(--bad)}
+.atasks li.l2{box-shadow:0 0 0 1.5px var(--bad) inset}.atasks li.l2 .ad{color:var(--badtxt)}
 .calm.small{font-size:13.5px}
 .calm code{font-size:12.5px;background:light-dark(#f2f0ec,#2a2926);padding:1px 6px;border-radius:6px;word-break:break-word}
 @media(prefers-reduced-motion:reduce){.atasks li{transition:none}}

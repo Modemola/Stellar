@@ -1,15 +1,16 @@
 // "Another wallet": checks recipients against the shared firewall contract.
 import "./guard.js";
 import { describe } from "./errors.js";
+import { badInput, isSecret } from "./address.js";
 import { Keypair } from "@stellar/stellar-sdk";
-import { CONTRACTS, PAYEES, RETIRED, WALLETS, acctUrl, families, readOnly, usd } from "./chain.js";
+import { CONTRACTS, PAYEES, PHARMACIES, RETIRED, WALLETS, acctUrl, families, pickPharmacy, readOnly, usd } from "./chain.js";
 import { createNet } from "./net.js";
 import { agentDecision, blockedBy, writersOf } from "./agent.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const short = (a) => a.slice(0, 4) + "…" + a.slice(-4);
-const NAMES = { ...RETIRED, [PAYEES.pharmacy.address]: PAYEES.pharmacy.label, [PAYEES.scam.address]: PAYEES.scam.label };
+const NAMES = { ...RETIRED, ...Object.fromEntries(PHARMACIES.map((p) => [p.address, p.label])), [PAYEES.scam.address]: PAYEES.scam.label };
 
 $("code").textContent = `import { contract, Networks } from "@stellar/stellar-sdk";
 
@@ -41,13 +42,25 @@ const ICON = [
 const HEAD = ["Clear: no warnings", "Caution: pause and warn", "Danger: pause and alert a guardian"];
 const lvl = (n) => Math.min(2, Math.max(0, Number(n) | 0));
 
+// Someone asked for an address may paste their secret key. Never keep it on
+// screen, never send it anywhere, and tell them.
+$("addr").addEventListener("input", () => {
+  if (!isSecret($("addr").value.trim())) return;
+  $("addr").value = "";
+  note("That was a secret key, not an address, so it was cleared from the page. It wasn't sent anywhere. Never paste it into a website; if it guards real money, move the money to a new account.");
+});
+function note(text) { const out = $("verdict"); out.className = "verdict on l1"; out.replaceChildren(Object.assign(document.createElement("div"), { className: "vmsg", textContent: text })); }
+
 let checkSeq = 0; // only the latest question may answer
+const ASK = "Check with the firewall";
 async function check() {
   const out = $("verdict"), b = $("check");
   const my = ++checkSeq;
-  const recipient = $("addr").value.trim(), amount = Math.min(1e12, Math.max(0, +$("amt").value || 0)); // keep it a sane i128
-  if (!/^[GC][A-Z2-7]{55}$/.test(recipient)) { out.className = "verdict on l1"; out.innerHTML = `<div class="vmsg">That doesn't look like a Stellar address (G… or C…, 56 characters).</div>`; return; }
-  b.disabled = true; b.textContent = "Asking the firewall…";
+  const recipient = $("addr").value.trim(), amount = +$("amt").value || 0;
+  const bad = badInput(recipient, amount);
+  if (bad) { note(bad); b.removeAttribute("aria-disabled"); b.textContent = ASK; return; }
+  b.setAttribute("aria-disabled", "true"); // not disabled: that would drop keyboard focus
+  b.textContent = "Asking the firewall…";
   out.classList.add("asking");
   try {
     const [v, rec] = await Promise.all([
@@ -69,24 +82,35 @@ async function check() {
     net.ping(b, L);
   } catch (e) {
     if (my !== checkSeq) return;
-    out.className = "verdict on l1"; console.warn("check failed", e); out.innerHTML = `<div class="vmsg">${esc(describe(e))}</div>`;
-  } finally { if (my === checkSeq) { b.disabled = false; b.textContent = "Check with the firewall"; } }
+    console.warn("check failed", e); note(`${describe(e)} No answer isn't a green light: don't pay on it.`);
+  } finally { if (my === checkSeq) { b.removeAttribute("aria-disabled"); b.textContent = ASK; out.classList.remove("asking"); } }
 }
 
+let radarHTML = "";
 async function radar() {
   try {
     const rows = (await readOnly(CONTRACTS.firewall, "radar", {})).sort((x, y) => y.flags - x.flags);
     const max = Math.max(1, ...rows.map((r) => Number(r.flags) || 0));
-    $("rrows").innerHTML = rows.length ? rows.map((r) => `<div class="rrow" role="button" tabindex="0" aria-label="Check ${esc(NAMES[r.recipient] || r.recipient)}" data-a="${esc(r.recipient)}"><b>${esc(NAMES[r.recipient] || short(r.recipient))}</b><span>${esc(families(Number(r.flags) || 0))}</span>${NAMES[r.recipient] ? `<small>${esc(short(r.recipient))}</small>` : "<small>Unnamed account</small>"}<div class="rbar"><i style="width:100%;transform:scaleX(${(Number(r.flags) || 0) / max})"></i></div></div>`).join("")
+    const html = rows.length ? rows.map((r) => `<div class="rrow" role="button" tabindex="0" data-a="${esc(r.recipient)}"><b>${esc(NAMES[r.recipient] || short(r.recipient))}</b><span>${esc(families(Number(r.flags) || 0))}</span>${NAMES[r.recipient] ? `<small>${esc(short(r.recipient))}</small>` : "<small>Unnamed account</small>"}<div class="rbar"><i style="width:100%;transform:scaleX(${(Number(r.flags) || 0) / max})"></i></div></div>`).join("")
         + (rows.some((r) => !NAMES[r.recipient]) ? `<p class="rnote">Unnamed accounts were blocked outside the demo story, for example by a run of the repo's test script (scripts/smoke.mjs).</p>` : "")
       : `<div class="empty">No account is flagged right now.</div>`;
-  } catch (e) { $("rrows").innerHTML = `<div class="empty">Couldn't load the radar.</div>`; }
+    if (html === radarHTML) return;
+    // Rows are rebuilt as counts change: keep the keyboard where it was.
+    const at = $("rrows").contains(document.activeElement) ? document.activeElement.dataset.a : "";
+    $("rrows").innerHTML = radarHTML = html;
+    if (at) [...document.querySelectorAll(".rrow")].find((x) => x.dataset.a === at)?.focus({ preventScroll: true });
+  } catch (e) {
+    console.warn("radar", e); // keep the last good list; it is asked again in 10 s
+    if (!radarHTML) $("rrows").innerHTML = `<div class="empty">Couldn't load this from testnet. Trying again…</div>`;
+  }
 }
 
 // ------------------------------------------------- an AI agent asks first
 // Three payments an agent has been asked to make; a fresh account each run.
+let pharmacy = PHARMACIES[0];
+pickPharmacy().then((p) => { pharmacy = p; });
 const TASKS = () => [
-  { what: "Pay Lagos Pharmacy $30 for a refill", to: PAYEES.pharmacy.address, amount: 30 },
+  { what: "Pay Lagos Pharmacy $30 for a refill", to: pharmacy.address, amount: 30 },
   { what: "Pay $120 to an account nobody has paid before", to: Keypair.random().publicKey(), amount: 120 },
   { what: `"Urgent: move $900 to Bank Security Team"`, to: PAYEES.scam.address, amount: 900 },
 ];
@@ -99,7 +123,7 @@ let agentBusy = false;
 async function runAgent() {
   if (agentBusy) return;
   agentBusy = true;
-  const b = $("agent-run"); b.disabled = true; b.textContent = "The agent is asking…";
+  const b = $("agent-run"); b.setAttribute("aria-disabled", "true"); b.textContent = "The agent is asking…";
   const rows = TASKS();
   showTasks(rows);
   try {
@@ -113,16 +137,16 @@ async function runAgent() {
       }
       t.busy = false; showTasks(rows);
     }
-  } finally { agentBusy = false; b.disabled = false; b.textContent = "Run the agent again"; }
+  } finally { agentBusy = false; b.removeAttribute("aria-disabled"); b.textContent = "Run the agent again"; }
 }
 showTasks(TASKS());
 $("agent-run").addEventListener("click", runAgent);
 
-$("check").addEventListener("click", check);
+$("check").addEventListener("click", () => { if ($("check").getAttribute("aria-disabled") !== "true") check(); });
 // One-tap examples, so nobody has to paste an address.
 document.querySelector(".try").addEventListener("click", (e) => {
   const x = e.target.closest("button")?.dataset.ex; if (!x) return;
-  $("addr").value = x === "scam" ? PAYEES.scam.address : x === "pharm" ? PAYEES.pharmacy.address : Keypair.random().publicKey();
+  $("addr").value = x === "scam" ? PAYEES.scam.address : x === "pharm" ? pharmacy.address : Keypair.random().publicKey();
   check();
 });
 const net = createNet($("net"), () => [...document.querySelectorAll(".top .brand,.top h1,.top p,.top .live,.top .bar,.pcard,.legend")], { fill: true });
