@@ -29,7 +29,7 @@ jobs:
         # If either fails nothing is published, and the site stays as it was.
         working-directory: apps/family
         run: npm ci && npm test && npm run build
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: apps/family/dist
   deploy:
