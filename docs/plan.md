@@ -9,7 +9,7 @@
 ## The product in one line
 **Every family's block protects every wallet on Stellar.**
 
-A payment pauses only when the **network** says the recipient is risky. Your guardian can stop it, you can undo it, and every real block warns everyone else. Any Stellar wallet or payment company can plug in with one contract call.
+A payment pauses only when the **network** says the recipient is risky. Your guardian can stop it, you can undo it, and every real block counts: one warns everyone about a new account, and two families' blocks pause even a known shop. Any Stellar wallet or payment company can plug in with one contract call.
 
 ## What we claim and prove
 - **Risk-based pausing from network signals**: the pause triggers on what the network knows about the *recipient*, not on blanket rules for every new payee.

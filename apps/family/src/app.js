@@ -5,7 +5,7 @@
 import "./guard.js";
 import { describe } from "./errors.js";
 import {
-  Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, RETIRED, ContractError, acctUrl, dollars, families, loadSession, newSession, readOnly, saveSession, sleep, txUrl, usd,
+  Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, RETIRED, ContractError, acctUrl, dollars, families, loadSession, newSession, readOnly, saveSession, sleep, txUrl, usd, warnsWallets,
 } from "./chain.js";
 import { createNet } from "./net.js";
 import { drawCard, shareText, toBlob, warningUrl } from "./share.js";
@@ -409,7 +409,8 @@ function renderSlot() {
   } else if (S.gdone) {
     const d = S.gdone;
     a.className = "slot alert done";
-    const flagged = d.status === "blocked" && d.flags > 0;
+    const flagged = d.status === "blocked" && d.flags > 0 && d.warned !== false;
+    const recorded = d.status === "blocked" && d.flags > 0 && d.warned === false;
     const scam = d.to === SCAM.address;
     a.innerHTML = `<div class="enter"><h3>${flagged && scam ? `You stopped a ${money(d.amount).replace(".00", "")} scam` : { blocked: "You stopped it", approved: "You let it through", undone: "Mum undid it herself", released: "Sent after the pause", returned: "Returned to Mum" }[d.status]}</h3>
       <div>${money(d.amount)} to <b>${esc(nameOf(d.to))}</b>${d.status !== "approved" && d.status !== "released" ? " is back in Mum's vault." : " was sent."}</div>
@@ -418,7 +419,8 @@ function renderSlot() {
         <div class="shr"><button class="share" id="g-share">${SHARE}Share the warning</button></div>
         <div class="sharebox" id="sharebox" hidden></div>
         <div class="links"><a class="also" href="./partner.html?addr=${encodeURIComponent(d.to)}" target="_blank" rel="noopener">What another wallet sees ↗</a>${txLink(d.hash, "explorer ↗")}</div>` : ""}
-      ${d.status === "blocked" && !flagged ? `<div class="why">This block protected Mum but didn't add a network warning: her account is too new. A family's block counts after ${PARAMS.min_payments} completed payment and ${PARAMS.min_age} seconds of history on testnet (2 payments and 7 days for real), so fake accounts can't smear anyone.</div>` : ""}
+      ${recorded ? `<div class="why">Your block is on the shared record (${esc(families(d.flags))} so far). ${esc(nameOf(d.to))} is paid by many families, so wallets pause it only once a second family blocks it too: one family can't smear a business on its own.</div>` : ""}
+      ${d.status === "blocked" && !flagged && !recorded ? `<div class="why">This block protected Mum but didn't add a network warning: her account is too new. A family's block counts after ${PARAMS.min_payments} completed payment and ${PARAMS.min_age} seconds of history on testnet (2 payments and 7 days for real), so fake accounts can't smear anyone.</div>` : ""}
       ${flagged ? "" : txLink(d.hash)}</div>`;
     miniPending = flagged;
     playMini();
@@ -782,7 +784,7 @@ async function act(kind, id) {
       }
     }
     settled(String(id), h, kind, r.hash, flags);
-    if (kind === "blocked") { S.myBlocks.add(h.to); refreshRadar(); if (flags > 0) { net.warn($("galert")); how(3); } }
+    if (kind === "blocked") { S.myBlocks.add(h.to); refreshRadar(); if (S.gdone?.warned) { net.warn($("galert")); how(3); } }
   } catch (e) {
     S.acting.delete(String(id));
     if (e?.kind === "NoHold" || /Error\(Contract, #6\)/.test(String(e?.message))) {
@@ -820,7 +822,10 @@ function settledElsewhere(id, h, acct) {
 
 function settled(id, h, status, hash, flags = 0) {
   const amount = dollars(h.amount), back = status === "undone" || status === "blocked" || status === "returned";
-  const rec = { status, hash, flags, to: h.to, amount, show: true, id };
+  // Did this block put a warning in front of every wallet? (A business many
+  // families already pay needs a second family's block; see warnsWallets.)
+  const warned = status === "blocked" && flags > 0 && warnsWallets(flags, h.new_to_network ?? true);
+  const rec = { status, hash, flags, warned, to: h.to, amount, show: true, id };
   for (const rc of S.receipts.values()) rc.show = false;
   S.receipts.set(id, rec);
   S.gdone = rec;
@@ -834,7 +839,7 @@ function settled(id, h, status, hash, flags = 0) {
   if (back && from) requestAnimationFrame(() => fly(from, $("bal"), () => renderBal(true)));
   else renderBal(back);
   toast("otoast", back ? `${money(amount)} is back in Ada's vault.` : `${money(amount)} sent to ${nameOf(h.to)}.`);
-  if (status === "blocked") toast("gtoast", flags > 0 ? `Blocked. ${nameOf(h.to)} is now flagged by ${families(flags)} on Stellar.` : "Blocked. The money is back with Mum.");
+  if (status === "blocked") toast("gtoast", warned ? `Blocked. ${nameOf(h.to)} is now flagged by ${families(flags)} on Stellar.` : "Blocked. The money is back with Mum.");
 }
 
 // Auto-release: when a pause ends, anyone may release it; Ada's browser does.

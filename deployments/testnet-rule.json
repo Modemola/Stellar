@@ -1,0 +1,90 @@
+{
+  "ranAt": "2026-12-22T04:24:12.871Z",
+  "purpose": "One family's block can't pause a recipient that is known to the network; a second, independent family's block does. Uses a fresh shop, not the demo pharmacy.",
+  "shop": "GCVGSG7TGPMSTCXGUQHZRSJBCLK3IGKQEO4FD5KLC6BT5XR6YD2NJH6F",
+  "steps": [
+    {
+      "what": "a new shop account adds the test-dollar trustline",
+      "tx": "897dd9af1ea5a9d8b6df1459a7de355e71c946cfac331cfc56e437cfe8c82cf1"
+    },
+    {
+      "what": "family 1: vault opened, guardian set, first payment ($20)",
+      "tx": "698f7df0144bbb48d6035b4ce72c8e205a3b7a5c37ac1334541e55d7eea736f8"
+    },
+    {
+      "what": "family 2: vault opened, guardian set, first payment ($20)",
+      "tx": "eb8fe13a70caf74007641b51d01751a91cd91b8c451cfc26db06e4eac0d8c25b"
+    },
+    {
+      "what": "family 3: vault opened, guardian set, first payment ($20)",
+      "tx": "536ce2112789aa86f45cef00b6b7cb54919ab0b2b5bd3f4952bb299eed0443f1"
+    },
+    {
+      "what": "family 4: vault opened, guardian set, first payment ($20)",
+      "tx": "21f3838266c5a902b8ff7519b9b7551303f05a30aba67c6ed462f53faf6f619c"
+    },
+    {
+      "what": "family 5: vault opened, guardian set, first payment ($20)",
+      "tx": "4d58568cdf9460047f013e6f72d5bb2bab4638ed829acdef6f94ce9817a32925"
+    },
+    {
+      "what": "family 1 pays the shop $60",
+      "tx": "af2798c7f95567392e4664ba7aec05d86715ec8b40113908edad98c07df92be3",
+      "note": "short pause: shop still new"
+    },
+    {
+      "what": "family 2 pays the shop $60",
+      "tx": "156935f4dc8f6080c6e72f99516b58c543e38be8f8419501659c09f92368371e",
+      "note": "short pause: shop still new"
+    },
+    {
+      "what": "family 3 pays the shop $60",
+      "tx": "b60f26b89b4b1bfdec8c84d7eceeda3caf5e1da002e64bb03ca40aa4c250e993",
+      "note": "short pause: shop still new"
+    },
+    {
+      "what": "family 1: pause over, payment released (vouches for the shop)",
+      "tx": "0c18ec462ad1d717501d3d948f1c5df7156d41bce07bd6c49f30c51221a1a9b3"
+    },
+    {
+      "what": "family 2: pause over, payment released (vouches for the shop)",
+      "tx": "e00d7c27fd22cbb2e4f2b29b1b3161e8ae34a44bafd505fefefd39afebd56d51"
+    },
+    {
+      "what": "family 3: pause over, payment released (vouches for the shop)",
+      "tx": "3568ae6ea614c9e00212e73542dc4c7ef9f915f7f1253813969d4cafd6c1b3f6"
+    },
+    {
+      "what": "family 4 sends the shop an unusual $900",
+      "tx": "4099ef9af2fa46fba86a1bad7f8f84ec5591ad6794f270f0d0fce21754a0a16c",
+      "note": "paused, level 1"
+    },
+    {
+      "what": "family 4's guardian blocks it",
+      "tx": "4563c03d53151cd5f2fb561cc1178b71dc50b6ed3431c45c10cdeb9ec1d2a4bf",
+      "note": "shop flags now 1"
+    },
+    {
+      "what": "family 1 pays the shop $30: sent at once (1 flag, known shop, clear)",
+      "tx": "ba5a98b6da4d455fb9185f234a59f4720d0a51d57465fd2230cc8d47cf92b36c"
+    },
+    {
+      "what": "family 5 sends the shop an unusual $900",
+      "tx": "b94ddef375a1efc498a9a18016957816c0fd80e55189e7b1c2c0cb04ebc60993",
+      "note": "paused, level 1"
+    },
+    {
+      "what": "family 5's guardian blocks it",
+      "tx": "96aae27cc6adc323b643cbbdffb6772dee1f53a19ba5557586d6c1d53d9b1155",
+      "note": "shop flags now 2"
+    },
+    {
+      "what": "family 1 pays the shop $30 again: paused as caution (2 families blocked it)",
+      "tx": "e43a8b336aafe8becf1e7589c140ccd90cca73f114081ef146be988a7d3a3632"
+    },
+    {
+      "what": "family 1 undoes it",
+      "tx": "72baf88ce1b0965b84fdb1707db19883a8aa34ab1f409c7b57c7906ef5691b43"
+    }
+  ]
+}
