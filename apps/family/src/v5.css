@@ -7,7 +7,7 @@
 :root{--page:light-dark(#efece6,#141311);--amber:light-dark(#855a00,#f2c14e);--ease:cubic-bezier(.2,.9,.25,1)}
 .g5 body{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
 .g5 .dur{font-variant-numeric:tabular-nums}
-.g5 .bal .c{font-size:.5em;font-weight:700;color:var(--mute);letter-spacing:0;margin-left:1px}
+.g5 .bal .c{display:inline-block;font-size:.5em;font-weight:700;color:var(--mute);letter-spacing:0;margin-left:1px}
 
 /* ---------- brand + header ---------- */
 .mark{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:34px;height:34px;border-radius:11px;background:var(--ink);flex:none}
@@ -319,8 +319,11 @@
 @media(max-width:760px){
   .g5 .home .ph-hide{display:none}
   .g5 .home .ph-only{display:inline}
-  .g5 .home{position:relative}
-  .g5 .home .live{position:absolute;right:max(16px,4vw);top:15px;margin:0;font-size:13px;padding:5px 10px}
+  /* The badge shares the logo's row, and drops below it when text is large. */
+  .g5 .home{display:flex;flex-wrap:wrap;align-items:flex-start}
+  .g5 .home>*{flex:0 0 100%}
+  .g5 .home .brand{flex:none;order:-2}
+  .g5 .home .live{flex:none;order:-1;margin:3px 0 6px auto;font-size:13px;padding:5px 10px}
   .g5 .home h1{margin-bottom:4px}
   .g5 .home p{font-size:14.5px}
   .g5 .home .bar{margin-top:10px}
