@@ -44,6 +44,8 @@ function check(st, { recipient, amount, typical, balance }, now) {
   return { level: Math.max(byFlags, byPay), flags, new_to_network, unusual, verified: false };
 }
 const vaultOf = (st, owner) => { if (!st.vaults[owner]) throw new Refused("NoAccount"); return st.vaults[owner]; };
+/** As in the vault: 64 bits of a hash of the family and its own count. */
+const pauseId = (a, owner) => { a.pauses++; return Buffer.from(sha(owner + a.pauses)).readBigUInt64BE(); };
 const holdOf = (st, id) => { if (!st.holds[id]) throw new Refused("NoHold"); return st.holds[id]; };
 function close(st, h) { delete st.holds[h.id]; const a = st.vaults[h.owner]; a.holds = a.holds.filter((x) => x !== h.id); a.held -= h.amount; return a; }
 function refund(st, h) { const a = close(st, h); a.balance += h.amount; a.out.total = max(a.out.total - h.amount, 0n); return a; }
@@ -69,7 +71,7 @@ function run(st, name, fn, args, now) {
       if ((a.out.total + amount) * 2n > a.balance + a.out.total && !verdict.unusual) { verdict.unusual = true; verdict.level = Math.max(verdict.level, verdict.new_to_network ? 2 : 1); }
       a.out.total += amount; a.balance -= amount;
       if (!verdict.level) { complete(a, amount); return { sent: true, hold_id: 0n, verdict }; }
-      const id = st.nextId++; a.held += amount; a.holds.push(id);
+      const id = pauseId(a, args.owner); a.held += amount; a.holds.push(id);
       st.holds[id] = { id, owner: args.owner, to, amount, kind: 0, level: verdict.level, flags: verdict.flags, new_to_network: verdict.new_to_network, unusual: verdict.unusual, created_at: BigInt(now), release_at: BigInt(now + (verdict.level === 1 ? P.hold_short : P.hold_long)) };
       return { sent: false, hold_id: id, verdict };
     }
@@ -110,7 +112,7 @@ class FakeNet {
   constructor({ ledgerMs = 700, scamFlags = 32, ahead = 0 } = {}) {
     Object.assign(this, { ahead, lag: 0, refuse: [], hook: null, done: [], sent: {}, waiting: [], ledger: 100 });
     const at = this.now() - 3600;
-    this.st = { accounts: {}, vaults: {}, holds: {}, payees: { [SCAM]: { blocks: Array.from({ length: scamFlags }, (_, i) => ({ family: sha("f" + i), guardian: sha("g" + i), at })) } }, radar: scamFlags ? [SCAM] : [], nextId: 400n };
+    this.st = { accounts: {}, vaults: {}, holds: {}, payees: { [SCAM]: { blocks: Array.from({ length: scamFlags }, (_, i) => ({ family: sha("f" + i), guardian: sha("g" + i), at })) } }, radar: scamFlags ? [SCAM] : [] };
     for (const a of SHOPS) this.st.payees[a] = { vouches: 3 };
     this.past = { 100: structuredClone(this.st) };
     this.ledgerMs = ledgerMs; this.start();
@@ -119,17 +121,18 @@ class FakeNet {
   now() { return Math.floor(Date.now() / 1000) + this.ahead; }
   stop() { clearInterval(this.timer); }
   /** Another family's block, as seen on the shared record. */
-  flag(address, n = 1) { const r = (this.st.payees[address] ||= {}); r.blocks = [...(r.blocks || []), ...Array.from({ length: n }, (_, i) => ({ family: sha(address + i), guardian: sha(i + address), at: this.now() - 60 }))]; this.st.radar = [address, ...this.st.radar.filter((x) => x !== address)]; }
+  flag(address, n = 1) { const r = (this.st.payees[address] ||= {}); const more = Array.from({ length: n }, (_, i) => ({ family: sha(address + i), guardian: sha(i + address), at: this.now() - 60 })); r.blocks = [...(r.blocks || []).filter((b) => !more.some((m) => m.family === b.family)), ...more]; // a family counts once
+    this.st.radar = [address, ...this.st.radar.filter((x) => x !== address)]; }
   /** A family that finished set-up an hour ago; returns its browser session. */
   family({ stage = "free", balance = 1970, typical = 30, payments = 1 } = {}) {
     const mum = S.Keypair.random(), tolu = S.Keypair.random(), t = BigInt(this.now() - 3600);
     for (const k of [mum, tolu]) this.st.accounts[k.publicKey()] = 1000n;
-    this.st.vaults[mum.publicKey()] = { guardian: tolu.publicKey(), balance: unit(balance), held: 0n, typical: unit(typical), payments, opened_at: t, trusted: [], holds: [], reports: [], vouches: [], staked_since: t, stake_until: 0n, out: { total: 0n, at: 0n }, guardian_since: t };
+    this.st.vaults[mum.publicKey()] = { guardian: tolu.publicKey(), balance: unit(balance), held: 0n, typical: unit(typical), payments, opened_at: t, trusted: [], holds: [], reports: [], vouches: [], staked_since: t, pauses: 0, stake_until: 0n, out: { total: 0n, at: 0n }, guardian_since: t };
     return { vault: dep.contracts.vault, mum: mum.secret(), tolu: tolu.secret(), stage, log: [], pharmacy: PHARM, done: ["accounts", "open", "faucet", "invite", "accept"] };
   }
   /** A payment that is already paused, with `left` seconds to go. */
   pause(session, { to = SCAM, usd = 900, level = 2, left = 600 } = {}) {
-    const owner = S.Keypair.fromSecret(session.mum).publicKey(), a = this.st.vaults[owner], id = this.st.nextId++, amount = unit(usd), now = this.now();
+    const owner = S.Keypair.fromSecret(session.mum).publicKey(), a = this.st.vaults[owner], id = pauseId(a, owner), amount = unit(usd), now = this.now();
     a.balance -= amount; a.held += amount; a.holds.push(id);
     this.st.holds[id] = { id, owner, to, amount, kind: 0, level, flags: level === 2 ? 32 : 0, new_to_network: level === 2, unusual: true, created_at: BigInt(now + left - (level === 2 ? P.hold_long : P.hold_short)), release_at: BigInt(now + left) };
     this.past[this.ledger] = structuredClone(this.st);

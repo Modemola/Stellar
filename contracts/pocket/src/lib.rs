@@ -35,6 +35,10 @@
 //! than what owners have plus what is paused. Pauses are numbered per owner, so
 //! two people's payments landing in the same ledger never compete for a
 //! number. No admin, no upgrade: the rules are fixed at deployment.
+//!
+//! Kept simpler than the Pause vault on purpose: a payment that is already
+//! waiting isn't checked again when it is released, small payments aren't
+//! added up, and only a new pause and a report are announced by event.
 #![no_std]
 
 use soroban_sdk::{

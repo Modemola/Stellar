@@ -1,6 +1,5 @@
 // Passkey wallet x Pause vault, end to end on testnet.
-// Every owner action (open, deposit, invite guardian, pay, withdraw) is
-// signed by a passkey smart-account wallet. The guardian is a plain key.
+// Every owner action (open, invite guardian, pay, withdraw) is signed by a passkey smart-account wallet. The guardian is a plain key.
 import { SmartAccountKit, MemoryStorage } from "smart-account-kit";
 import { Keypair, contract, Networks } from "@stellar/stellar-sdk";
 import dep from "../../deployments/testnet.json";
@@ -76,10 +75,8 @@ const unwrap = (v) => (v && typeof v.isOk === "function" ? v.unwrap() : v);
     }
     const read = async (c, m, a) => unwrap((await c[m](a)).result);
 
-    // A smart account is a contract address: it can hold the token without a trustline.
-    await plain("faucet: $2,000 to the passkey wallet", await clientFor(faucet, fee), "claim", { to: me });
     await passkey("open vault", "open", { owner: me });
-    await passkey("deposit $1,240", "deposit", { from: me, owner: me, amount: $(1240) });
+    await plain("faucet: $2,000 into the vault", await clientFor(faucet, fee), "fund_vault", { owner: me });
     await passkey("invite guardian", "propose", {
       owner: me,
       change: { tag: "Guardian", values: [guardian.publicKey()] },
@@ -102,7 +99,7 @@ const unwrap = (v) => (v && typeof v.isOk === "function" ? v.unwrap() : v);
     const fw = await clientFor(firewall, fee);
     out.scammerFlags = await read(fw, "flags", { recipient: scammer.publicKey() });
     log("vault balance", out.balance, "held", out.held, "scammer flags", out.scammerFlags);
-    if (out.balance !== 1140 || out.held !== 0) throw new Error("unexpected balance");
+    if (out.balance !== 1900 || out.held !== 0) throw new Error("unexpected balance");
     out.stage = "done";
   } catch (e) {
     log("ERROR", e?.message || e);
