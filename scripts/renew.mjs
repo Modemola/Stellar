@@ -40,7 +40,8 @@ export function sharedEntries(dep) {
   for (const [name, id] of Object.entries({ vault, pocket })) {
     if (id) out.push([`${name} role`, data(firewall, record("Vault", id))]);
   }
-  for (const [name, { address: who }] of Object.entries(dep.payees ?? {})) {
+  const spares = Object.fromEntries((dep.sparePharmacies ?? []).map((p, i) => [`spare ${i + 1}`, p]));
+  for (const [name, { address: who }] of Object.entries({ ...dep.payees, ...spares })) {
     out.push([`${name} record`, data(firewall, record("Recipient", who))]);
   }
   return out;
