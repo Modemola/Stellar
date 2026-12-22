@@ -14,6 +14,8 @@ import { KINDS, makeWallet, short } from "./wallet.js";
 const $ = (id) => document.getElementById(id);
 const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 const money = (n) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// For a narrow column: whole dollars, and $1.2M once the full number wouldn't fit.
+const brief = (n) => (n < 1e5 ? money(n).replace(".00", "") : "$" + n.toLocaleString("en-US", { notation: "compact", maximumSignificantDigits: 3 }));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Only a real transaction hash (64 hex characters) ever becomes a link.
 const txLink = (h, label = "view on explorer ↗") => (/^[0-9a-f]{64}$/.test(h) ? `<a class="tx" href="${txUrl(h)}" target="_blank" rel="noopener">${label}</a>` : "");
@@ -191,7 +193,8 @@ async function setup() {
       if (had.replaces) await handOver();
       return chain.accept();
     });
-    accepting.catch(() => {}); // handled below, once the sheet is closed
+    S.accepting = true;
+    accepting.catch(() => {}).then(() => { S.accepting = false; }); // a failure is handled below, once the sheet is closed
     if (had.replaces) await accepting; // until then Tolu can't block anything
     if (picking) PHARM.address = session.pharmacy = (await picking).address;
     if (session.stage === "new") { session.stage = "medicine"; saveSession(session); }
@@ -204,9 +207,9 @@ async function setup() {
     await choosing; // don't pull the sheet away under the wallet chooser
     const inSetup = $("setup").contains(document.activeElement);
     await closeSetup();
+    if (scrollY < 40) showStep(); // not if they have scrolled it themselves
     if (inSetup || lostFocus()) focusOn($("btn-send"));
     say("Set-up done. Step 1 of 3: Ada needs her blood-pressure pills. Her $30 to Lagos Pharmacy is ready to send.");
-    if (!done.has("accept")) $("gname").textContent = "Tolu is accepting…";
     try { await accepting; } catch (e) {
       // Without Tolu, Block would fail later: bring the sheet back with the
       // reason and a "Try again", instead of a header stuck on "accepting".
@@ -219,6 +222,15 @@ async function setup() {
     for (const k in state) if (state[k] === "run") state[k] = "err";
     renderSteps(state, friendly(e));
   }
+}
+
+/** Phones: move the page up until the step's card and the Send button show
+ * (the card wins on a screen too short for both). */
+function showStep() {
+  if (!narrowMQ.matches || S.tab !== "o") return;
+  const y = (el, side) => el.getBoundingClientRect()[side], tabs = document.querySelector(".tabs");
+  const dy = Math.min(Math.max(y(tabs, "top"), y($("btn-send"), "bottom") + 16 - innerHeight), y($("oslot"), "top") - tabs.offsetHeight);
+  if (dy > 0) scrollBy({ top: dy, behavior: motion ? "smooth" : "instant" });
 }
 
 /** This wallet's vault is guarded by a Tolu made in another browser. The
@@ -251,7 +263,11 @@ const SHEETS = ["gone", "wallets", "call", "setup"]; // topmost first
 function cover() {
   const top = SHEETS.map($).find((el) => !el.hidden);
   for (const el of $("po").children) if (!el.matches(".toast,.sbar")) el.inert = !!top && el !== top;
+  // On a phone the call takes the whole screen: the rest of the page, too.
+  const full = top?.id === "call" && !$("po").hidden && fullCall.matches;
+  for (const el of document.querySelectorAll(".top,.tabs,footer")) el.inert = full;
 }
+const fullCall = matchMedia("(max-width:760px) and (min-height:500px)");
 const covers = new MutationObserver(cover);
 for (const id of SHEETS) covers.observe($(id), { attributes: true, attributeFilter: ["hidden"] });
 cover(); // set-up is on screen from the start
@@ -306,7 +322,7 @@ const TASKS = {
   // Every demo pharmacy was under a warning, so even hers had to wait.
   ringingSlow: `${stepOf(2, "The call")}<b>Even the pharmacy waited: other visitors to this demo blocked it.</b>Now Ada's phone is ringing. It says it's her bank.<span class="hint">Watch Ada's phone ↓</span>`,
   missed: `${stepOf(2, "The call")}<b>Missed call: Bank Security Team</b>Scammers call back until someone answers.<button id="call-back">Call back</button>`,
-  scam: `${stepOf(3, "The scam")}<b>The caller is pushing Ada to send $900 to a "safe account".</b>Press Send and see what the network says.<span class="hint">Send is ready below ↓</span>`,
+  scam: `${stepOf(3, "The scam")}<b>The caller is pushing Ada to send $900 to a "safe account".</b>He read it out and she typed it in. Press Send and see what the network says.<span class="hint">Send is ready below ↓</span>`,
 };
 function stage() {
   // Step 1 is an ordinary payment: have it ready, so it is one tap, not three.
@@ -318,7 +334,7 @@ function stage() {
 
 function afterMedicine() {
   session.stage = "ringing"; saveSession(session); stage();
-  setTimeout(() => callState("ring"), 1200);
+  setTimeout(() => callState("ring"), 2000); // time to read that it was sent
 }
 
 // --------------------------------------------------------------- the call
@@ -338,13 +354,14 @@ function callState(st) {
   $("po").classList.toggle("oncall", st !== "off");
   if (st === "off") { c.hidden = true; cover(); return; }
   c.hidden = false; cover();
+  if (fullCall.matches) $("otoast").classList.remove("on"); // it would sit on Decline and Answer
   // A call takes over the phone: start the keyboard and screen reader there.
   const take = (el) => { if (S.tab === "o" || !narrowMQ.matches) focusOn(el); };
   if (st === "ring") {
     caps.innerHTML = `<p class="chint">Step 2 of 3 · Answer it: many scams start with a call like this.</p>`; $("cnum").textContent = "Incoming call · +1 555 0199";
     acts.innerHTML = `<button class="c-no" id="call-decline" aria-label="Decline">${PHONE}<span>Decline</span></button><button class="c-ok" id="call-answer" aria-label="Answer">${PHONE}<span>Answer</span></button>`;
     // Phones: keep Answer on screen (it is the next thing to tap).
-    if (S.tab === "o" && matchMedia("(max-width:760px)").matches && acts.getBoundingClientRect().bottom > innerHeight) acts.scrollIntoView({ block: "end", behavior: motion ? "smooth" : "instant" });
+    if (S.tab === "o" && narrowMQ.matches && acts.getBoundingClientRect().bottom > innerHeight) acts.scrollIntoView({ block: "end", behavior: motion ? "smooth" : "instant" });
     take($("call-answer"));
   } else if (st === "talk") {
     const t0 = Date.now();
@@ -356,6 +373,7 @@ function callState(st) {
     LINES.forEach((l, i) => callT.push(setTimeout(() => {
       // Added one by one, so a screen reader reads each as it is said.
       caps.append(Object.assign(document.createElement("p"), { className: "on", textContent: l }));
+      caps.scrollTop = caps.scrollHeight; // a short screen shows the newest
       if (i === LINES.length - 1) { $("call-end").style.visibility = "visible"; if (document.activeElement === $("cname") || lostFocus()) take($("call-end")); }
     }, 300 + i * CALLGAP)));
   }
@@ -363,8 +381,8 @@ function callState(st) {
 function hangUp(listened) {
   callState("off");
   session.stage = listened ? "scam" : "missed"; saveSession(session);
-  if (listened) { S.sel = "scam"; S.amt = 900; toast("otoast", 'The caller read out his "safe account". Ada typed it in.'); }
-  stage(); preview();
+  if (listened) { S.sel = "scam"; S.amt = 900; }
+  stage(); preview().then(() => listened && showStep());
   focusOn($(listened ? "btn-send" : "call-back"));
 }
 
@@ -541,7 +559,7 @@ function renderSlot() {
   } else {
     a.className = "slot";
     a.innerHTML = `<div class="enter"><h3>Mum is protected</h3>
-      <div class="stats"><div><b>${S.acctReady ? money(S.bal).replace(".00", "") : "…"}</b><span>in her vault</span></div><div><b>Instant</b><span>for everyday payments</span></div><div><b>Paused</b><span>when the network says risky</span></div></div>
+      <div class="stats"><div><b>${S.acctReady ? brief(S.bal) : "…"}</b><span>in her vault</span></div><div><b>Instant</b><span>for everyday payments</span></div><div><b>Paused</b><span>when the network says risky</span></div></div>
       <div class="calm">You'll hear from Pause only if the network warns about someone she's paying.</div></div>`;
   }
   dot();
@@ -640,9 +658,9 @@ async function openShareBox(info) {
   // A blob URL of the PNG made ahead: no second encode on the tap.
   const src = (info.src ||= URL.createObjectURL(info.file));
   box.innerHTML = `<img src="${src}" decoding="async" alt="The warning card: don't pay ${esc(nameOf(info.d.to))}, blocked by ${esc(families(info.d.flags))} on Stellar." width="1080" height="1350">
-    <div class="sbx"><input id="share-url" readonly aria-label="Warning link" value="${esc(info.url)}">
-    <div class="sbtn"><button id="share-copy">Copy link</button><a class="btn" href="${src}" download="pause-scam-warning.png">Save picture</a><a class="btn" href="${esc(info.url)}" target="_blank" rel="noopener">Open it ↗</a></div>
-    <small>Whoever opens the link sees the network's live answer, not your word for it.</small></div>`;
+    <div class="sbx"><input id="share-url" readonly aria-label="Warning link" value="${esc(info.url)}"><button id="share-copy">Copy link</button></div>
+    <div class="sbtn"><a class="btn" href="${src}" download="pause-scam-warning.png">Save picture</a><a class="btn" href="${esc(info.url)}" target="_blank" rel="noopener">Open it ↗</a></div>
+    <small>Whoever opens the link sees the network's live answer, not your word for it.</small>`;
   box.hidden = false;
   box.scrollIntoView({ block: "nearest", behavior: motion ? "smooth" : "instant" });
   if (!box.matches(":focus-within")) $("share-copy").focus({ preventScroll: true });
@@ -672,7 +690,7 @@ function renderRadar() {
   const rows = [...S.radar].sort((x, y) => y.flags - x.flags).slice(0, 5);
   if (!rows.length) { el.innerHTML = `<div class="empty">No account is flagged right now. Block the scam and it will appear here for everyone.</div>`; return; }
   const max = Math.max(...rows.map((r) => r.flags));
-  const html = rows.map((r) => `<div class="rrow ${S.myBlocks.has(r.recipient) ? "me" : ""}" data-a="${esc(r.recipient)}"><b>${esc(nameOf(r.recipient))}</b><span class="rn">${esc(families(Number(r.flags) || 0))}</span><small><a class="tx" href="${esc(acctUrl(r.recipient))}" target="_blank" rel="noopener">${esc(short(r.recipient))} ↗</a> · last blocked ${esc(ago(Number(r.last_at)))}</small><div class="rbar"><i style="width:100%;transform:scaleX(${(Number(r.flags) || 0) / max})"></i></div></div>`).join("") + (rows.some((r) => !NAMES[r.recipient]) ? `<p class="rnote">${OUTSIDE}</p>` : "");
+  const html = rows.map((r) => `<div class="rrow" data-a="${esc(r.recipient)}"><b>${esc(nameOf(r.recipient))}</b><span class="rn">${esc(families(Number(r.flags) || 0))}</span><small><a class="tx" href="${esc(acctUrl(r.recipient))}" target="_blank" rel="noopener">${esc(short(r.recipient))} ↗</a> · ${S.myBlocks.has(r.recipient) ? `<span class="me">you blocked this</span>` : `last blocked ${esc(ago(Number(r.last_at)))}`}</small><div class="rbar"><i style="width:100%;transform:scaleX(${(Number(r.flags) || 0) / max})"></i></div></div>`).join("") + (rows.some((r) => !NAMES[r.recipient]) ? `<p class="rnote">${OUTSIDE}</p>` : "");
   if (el._h === html) return;
   const before = Object.fromEntries([...el.querySelectorAll(".rrow")].map((x) => [x.dataset.a, x.querySelector(".rn").textContent]));
   el.innerHTML = html; el._h = html;
@@ -780,7 +798,7 @@ async function refresh() {
       S.acctReady = true; fails = missing = 0; setDown(false);
       if (first) S.bal = dollars(acct.balance);
       S.typical = acct.typical;
-      $("gname").textContent = acct.guardian ? "Guardian: Tolu" : "No guardian yet";
+      $("gname").textContent = acct.guardian ? "Guardian: Tolu" : S.accepting ? "Tolu is accepting…" : "No guardian yet";
       S.gSince = acct.guardian ? Number(acct.guardian_since) : 0;
       // Holds on chain; keep optimistic ones until their tx confirms.
       const seen = new Set();
@@ -1026,7 +1044,7 @@ function setTab(t) {
   if (narrow && motion && was !== t) {
     $(t === "o" ? "po" : "pg").animate([{ transform: `translateX(${t === "g" ? 28 : -28}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 280, easing: "cubic-bezier(.2,.9,.25,1)" });
   }
-  dot();
+  dot(); cover();
 }
 
 document.addEventListener("click", (e) => {

@@ -67,3 +67,5 @@ pre{margin:0;overflow:auto;background:#0f1115;color:#e6e6e6;border-radius:16px;p
 .calm code{font-size:12.5px;background:light-dark(#f2f0ec,#2a2926);padding:1px 6px;border-radius:6px;word-break:break-word}
 @media(prefers-reduced-motion:reduce){.atasks li{transition:none}}
 @media(min-width:761px){#agent-run{align-self:flex-start;min-width:260px;padding:0 28px}}
+/* A link inside a sentence: a finger-sized tap area that moves no text. */
+.pcard p a,footer .note a{padding:14px 4px;margin:0 -4px}
