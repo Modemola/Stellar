@@ -1,6 +1,6 @@
 import { describe as group, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { Account, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { CONTRACTS, Chain, PHARMACIES, RPC, Server, TimedOut, TooLate, TxFailed, busyRetry, hex, pickPharmacy } from "./chain.js";
+import { CONTRACTS, Chain, PHARMACIES, RPC, Server, TimedOut, TooLate, TxFailed, busyRetry, hex, pickPharmacy, testnetBusy } from "./chain.js";
 import { OFFLINE, describe } from "./errors.js";
 
 beforeEach(() => vi.useFakeTimers());
@@ -9,6 +9,15 @@ afterEach(() => vi.useRealTimers());
 const run = async (p, ms) => { const r = p.catch((e) => e); await vi.advanceTimersByTimeAsync(ms); return r; };
 
 group("a request that is never answered", () => {
+  it("stops asking in the background for a while when testnet says it is asked too often", async () => {
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(testnetBusy()).toBe(false);
+    expect(await run(busyRetry(async () => { throw new Error("Request failed with status code 429"); }), 10_000)).toBeInstanceOf(Error);
+    await run(busyRetry(async () => "ok"), 0); // one answer doesn't mean the limit is gone
+    expect(testnetBusy()).toBe(true);
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(testnetBusy()).toBe(false);
+  });
   it("gives up and says so", async () => {
     const e = await run(busyRetry(() => new Promise(() => {})), 21_000);
     expect(e).toBeInstanceOf(TimedOut);

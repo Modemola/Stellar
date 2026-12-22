@@ -92,11 +92,17 @@ const BUSY = /queue full|retry later|too many requests|\b(429|503)\b/i;
 export async function busyRetry(fn, tries = 4) {
   for (let i = 1; ; i++) {
     try { return await within(fn()); } catch (e) {
-      if (i >= tries || !BUSY.test(String(e?.message ?? e))) throw e;
+      const busy = BUSY.test(String(e?.message ?? e));
+      if (busy) busySince = Date.now();
+      if (i >= tries || !busy) throw e;
       await sleep(700 * i);
     }
   }
 }
+let busySince = -Infinity;
+/** Testnet said "too many requests" a moment ago. Then background refreshes
+ * wait: retrying them would ask more often, and keep the limit going. */
+export const testnetBusy = () => Date.now() - busySince < 12_000;
 
 /** A request with no answer must not leave the page waiting forever. */
 export class TimedOut extends Error {}
