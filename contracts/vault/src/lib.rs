@@ -197,6 +197,8 @@ pub struct Account {
     pub opened_at: u64,
     pub trusted: Vec<Address>,
     pub holds: Vec<u64>,
+    /// Pauses so far; numbers the next one (see `next_hold_id`).
+    pub pauses: u32,
     /// Whom this family warned the network about, and when (inside the window).
     pub reports: Map<Address, u64>,
     /// Whom this family vouched for, and when (inside the window).
@@ -298,7 +300,6 @@ enum Key {
     Firewall,
     Token,
     Config,
-    NextId,
     Account(Address),
     Hold(u64),
     Pending(Address),
@@ -387,7 +388,6 @@ impl VaultContract {
         s.set(&Key::Firewall, &firewall);
         s.set(&Key::Token, &token);
         s.set(&Key::Config, &config);
-        s.set(&Key::NextId, &1u64);
     }
 
     // ------------------------------------------------------------ accounts
@@ -406,6 +406,7 @@ impl VaultContract {
             opened_at: env.ledger().timestamp(),
             trusted: Vec::new(&env),
             holds: Vec::new(&env),
+            pauses: 0,
             reports: Map::new(&env),
             vouches: Map::new(&env),
             staked_since: None,
@@ -1006,8 +1007,7 @@ impl VaultContract {
         if acct.holds.len() >= MAX_HOLDS {
             return Err(Error::TooManyHolds);
         }
-        let id: u64 = env.storage().instance().get(&Key::NextId).unwrap();
-        env.storage().instance().set(&Key::NextId, &(id + 1));
+        let id = Self::next_hold_id(env, owner, acct);
         let now = env.ledger().timestamp();
         let hold = Hold {
             id,
@@ -1027,6 +1027,25 @@ impl VaultContract {
         Self::save(env, owner, acct);
         Self::hold_back(env, &hold, acct.guardian.clone());
         Ok(id)
+    }
+
+    /// The id of an owner's next pause: a hash of the owner and their own
+    /// count. With one shared counter, every pause anywhere would change the
+    /// id (and so the storage record) the next one needs: payments already
+    /// signed would fail, and anyone could cause that on purpose, cheaply.
+    fn next_hold_id(env: &Env, owner: &Address, acct: &mut Account) -> u64 {
+        loop {
+            acct.pauses += 1;
+            let mut from = owner.clone().to_xdr(env);
+            from.extend_from_array(&acct.pauses.to_be_bytes());
+            let hash = env.crypto().sha256(&from).to_array();
+            let id = u64::from_be_bytes(*hash.first_chunk().unwrap());
+            // 0 means "no hold"; a clash is as good as impossible, but must
+            // never replace somebody's paused money.
+            if id != 0 && !env.storage().persistent().has(&Key::Hold(id)) {
+                return id;
+            }
+        }
     }
 
     /// Store a held payment and tell the owner and the guardian about it.
