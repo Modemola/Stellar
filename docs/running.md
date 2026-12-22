@@ -10,10 +10,10 @@ The commands are written for a Unix shell: on Windows, use WSL or Git Bash.
 
 **Only Node?** The app, its tests and the scripts below all work without Rust, except `deploy` and `mainnet-cost`, which read the built contracts. `verify` then skips only the comparison with your own build.
 
-**One command:** `./check.sh` runs every check CI runs, without touching testnet: the contracts' format, lint, 106 tests and wasm build, then the app's install, 85 unit tests and build. The first run compiles everything: allow 10 to 15 minutes. `./check.sh --chain` also confirms the deployed contracts run exactly this code. Step by step:
+**One command:** `./check.sh` runs every check CI runs, without touching testnet: the contracts' format, lint, 198 tests and wasm build, then the app's install, 90 unit tests and build. The first run compiles everything: allow 10 to 15 minutes. `./check.sh --chain` also confirms the deployed contracts run exactly this code. Step by step:
 
 ```sh
-cargo test                        # 106 contract tests, including the property-based ones
+cargo test                        # 198 contract tests, including the property-based ones
 stellar contract build            # the four .wasm files
 
 cd scripts && npm ci
@@ -30,7 +30,7 @@ npm run mainnet-cost              # read-only: what mainnet would charge for the
 npm run -s check-recipient -- <G… or C…> 120   # what an AI agent runs before paying (JSON; exit 0 pay, 2 ask, 3 refuse, 1 couldn't check)
 
 cd ../apps/family && npm ci
-npm test                          # 85 unit tests: error messages, signing checks (key, passkey and your own wallet), pause numbers, pinned code, saved sessions, the agent rule, share links, the flag rule, dropped connections, address typing, big fees
+npm test                          # 90 unit tests: error messages, signing checks (key, passkey and your own wallet), the reasons shown, pinned code, saved sessions, the agent rule, share links, the flag rule, dropped connections, address typing, big fees
 npm run dev                       # the app, at http://localhost:5200
 npm run build && npm run preview  # production build, at http://localhost:5201
 npm i --no-save playwright && npx playwright install chromium   # once, for the e2e scripts below (npm ci removes it again)
@@ -51,4 +51,4 @@ node e2e/soak.cjs http://localhost:5201/ 8          # 3 bots use every screen at
 
 After `stellar contract build`, run `npm run deploy && npm run seed && npm run pocket` in `scripts/`. That puts your own contracts on testnet and writes their addresses to `deployments/testnet.json`, which the app and every script read. If it stops half-way, `testnet.json` still points at the old deployment: just run it again.
 
-**Use Stellar CLI 30.0.1 for this.** Your build is then exactly the code that is already on testnet, so uploading it costs next to nothing. Any other build counts as new code. Uploading that cost about 13,500 test XLM on Dec 22, and more every day while testnet stores more than its target (`npm run health` shows how far over it is); the script can gather about 80,000 for one call, and stops with a message when that isn't enough.
+**Use Stellar CLI 30.0.1 for this.** Your build is then exactly the code that is already on testnet, so uploading it costs next to nothing. Any other build counts as new code. What uploading that costs swings with how full testnet is: about 13,500 test XLM on the afternoon of Dec 22, and about 25 that evening, after testnet raised its storage target. `npm run health` shows where it stands. The script can gather about 80,000 for one call, and stops with a message when that isn't enough.

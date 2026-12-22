@@ -33,7 +33,7 @@ The full walkthrough, step by step: [`docs/how-it-works.md`](docs/how-it-works.m
 - **Families** use it for free. An older parent keeps their own money, and a grown-up child is their guardian.
 - **Wallets and payment apps on Stellar are the buyers.** When a customer is scammed, the firm pays in refunds, support and lost trust, and regulators are moving that cost onto firms: since 7 October 2024, UK firms must refund bank-transfer scam victims up to £85,000, **split 50:50 between the sending and receiving firm** ([Payment Systems Regulator](https://www.psr.org.uk/news-and-updates/latest-news/news/psr-confirms-its-decision-on-app-scams-reimbursement/)). That rule covers bank transfers, not crypto, but it shows where the cost is heading.
 - **Adopting it is cheap.** Reading a verdict is one free, read-only contract call: the [partner page](https://modemola.github.io/Stellar/partner.html) shows the ~10 lines a wallet needs. A wallet that also writes its users' blocks makes the warnings better for every other wallet.
-- **On testnet by choice, until a grant pays for a safe launch.** Uploading to mainnet is cheap (about 61 XLM; once the contracts are built, `npm run mainnet-cost` asks it live). The outside audit a vault for family savings needs is not. The plan, the costs, the funding route and the risks: [`docs/mainnet.md`](docs/mainnet.md).
+- **On testnet by choice, until a grant pays for a safe launch.** Uploading to mainnet is cheap (about 68 XLM; once the contracts are built, `npm run mainnet-cost` asks it live). The outside audit a vault for family savings needs is not. The plan, the costs, the funding route and the risks: [`docs/mainnet.md`](docs/mainnet.md).
 - **Not proven yet:** no wallet or payment firm has integrated Pause, and no one outside the team has tested it yet.
 
 ## What's on testnet
@@ -63,7 +63,7 @@ The highlights, each with its transactions (all of them are in [`docs/proof.md`]
 Requirements: Rust through [rustup](https://rustup.rs) (it installs the exact version in `rust-toolchain.toml` by itself), the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30+ and Node 22+. On Windows, use WSL or Git Bash. With only Node, the app, its tests and almost every script still run ([which ones](docs/running.md)).
 
 ```sh
-./check.sh                  # every CI check (10 to 15 minutes the first time), no testnet needed: contract format, lint, 106 tests, wasm build; app install, 85 unit tests, build
+./check.sh                  # every CI check (10 to 15 minutes the first time), no testnet needed: contract format, lint, 198 tests, wasm build; app install, 90 unit tests, build
 ./check.sh --chain          # the same, plus: the deployed contracts run exactly this code
 
 cd scripts && npm ci
@@ -84,7 +84,7 @@ The end-to-end browser tests (the story at phone and desktop sizes, passkeys, yo
 - **Good standing is as hard to fake as a flag:** 3 established families with different guardians must each pay a recipient at least $50.
 - **Splitting doesn't help.** Small payments to a stranger add up over a day, and so do large ones.
 - **Guardians can't take money.** Only the owner's signature moves funds; a guardian can only send money back to the owner, or let a payment through to the recipient the owner chose.
-- **Tested hard:** property-based tests play 256 random action sequences per run (more with `PROPTEST_CASES`) and check the token ledger after every step. While building we also broke safety rules on purpose, one at a time, to see a test fail; that was done by hand, so there is no script here that repeats it.
+- **Tested hard:** property-based tests play 160 random action sequences per run (more with `PROPTEST_CASES`) and check the token ledger after every step. While building we also broke safety rules on purpose, one at a time, to see a test fail; that was done by hand, so there is no script here that repeats it.
 
 Every rule and its test: [`docs/how-it-works.md`](docs/how-it-works.md#why-it-is-hard-to-game). What isn't solved yet: [`docs/threat-model.md`](docs/threat-model.md).
 

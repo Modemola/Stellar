@@ -152,7 +152,7 @@ class FakeNet {
     const outer = S.TransactionBuilder.fromXDR(envelope, S.Networks.TESTNET), tx = outer.innerTransaction || outer, { func } = tx.operations[0];
     const to = JSON.parse(JSON.stringify(func, (_, v) => (typeof v === "bigint" ? String(v) : v))).invoke_contract, name = NAME[to.contract_address], fn = to.function_name;
     const args = Object.fromEntries(specs[name].getFunc(fn).inputs.map((x, i) => [x.name.toString(), S.scValToNative(func.value.args[i])]));
-    return { name, fn, args, source: tx.source, sequence: BigInt(tx.sequence), hash: Buffer.from(outer.hash()).toString("hex") };
+    return { name, fn, args, source: tx.source, sequence: BigInt(tx.sequence), until: Number(tx.timeBounds.maxTime), hash: Buffer.from(outer.hash()).toString("hex") };
   }
   encode(name, fn, value) {
     const out = specs[name].getFunc(fn).outputs[0], type = out?.type === "scSpecTypeResult" ? out.value.okType : out;
@@ -179,6 +179,7 @@ class FakeNet {
     }
     if (method === "sendTransaction") {
       const t = this.call(params.transaction), known = this.sent[t.hash] || this.waiting.some((w) => w.hash === t.hash);
+      if (t.until < this.now()) return { ...head, hash: t.hash, status: "ERROR", errorResultXdr: "AAAAAAAAAGT////9AAAAAA==" }; // too late, by the ledger's clock
       const ok = known || (t.sequence === this.st.accounts[t.source] + 1n && !this.waiting.some((w) => w.source === t.source));
       if (ok && !known) this.waiting.push({ ...t, envelope: params.transaction });
       return { ...head, hash: t.hash, status: known ? "DUPLICATE" : ok ? "PENDING" : "ERROR", ...(ok ? {} : { errorResultXdr: "AAAAAAAAAGT////7AAAAAA==" }) };

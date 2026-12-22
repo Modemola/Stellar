@@ -178,8 +178,26 @@ const url = process.argv[2] || "http://localhost:5201/", only = process.argv[3] 
     async "wrong clock"() {
       for (const [ahead, name] of [[-900, "15 minutes fast"], [7200, "2 hours slow"]]) {
         const net = new FakeNet({ ahead }), s = net.family(), p = await open(net, s); net.pause(s); await paused(p);
-        await reads(p, `phone clock ${name}: the pause still shows its 10 minutes`, "[id^=left-]", /^9:[2-5]\d$|^10:00$/, 6000); net.stop();
+        await reads(p, `phone clock ${name}: the pause still shows its 10 minutes`, "[id^=left-]", /^9:[2-5]\d$|^10:00$/, 6000);
+        await p.click("#btn-undo"); await reads(p, `phone clock ${name}: … and Undo still reaches the ledger`, "#holds", /Not sent.*back in Ada's vault/i, 15000); net.stop();
       }
+    },
+    async "a warning that ran out on the way"() {
+      const net = new FakeNet(), p = await open(net, net.family()); net.flag(PHARM, 2); await wait(900); await pick(p, "pharm", 30);
+      net.hook = (what) => { if (what === "send vault.pay") { net.st.payees[PHARM].blocks = []; net.st.radar.shift(); } }; // 30 days old by the time it lands
+      await reads(p, "a shop two families blocked: the button says it will wait", "#btn-send", /waits/, 2000); await p.click("#btn-send");
+      await reads(p, "a pause was expected, but the ledger sent it: the page says sent", "#ofeed", /Sent instantly/, 8000);
+      await wait(13000); const all = await text(p, "#ofeed") + await text(p, "#holds");
+      tell(!/Paused|Tolu/.test(all), "… and doesn't say that Tolu let it through", all);
+      return net;
+    },
+    async "not confirmed yet"() {
+      const net = new FakeNet(), p = await open(net, net.family({ stage: "medicine", balance: 2000, typical: 0, payments: 0 }), { init: () => { const real = Date.now; window.__later = 0; Date.now = () => real() + window.__later; } });
+      await p.waitForFunction(() => /now$/.test(document.getElementById("btn-send").textContent)); net.stop(); await p.click("#btn-send"); // no ledger closes for now
+      while (!net.waiting.length) await wait(20);
+      await wait(500); await p.evaluate(() => { window.__later = 100_000; }); await reads(p, "no answer for a minute and a half: it may still go through", "#otoast", /may still go through/, 12000);
+      await wait(1500); const b = await text(p, "#btn-send"); tell(!/\$30/.test(b), "… and the same payment isn't one tap away again", b);
+      return net;
     },
     async "a node behind"() {
       const net = new FakeNet({ ledgerMs: 2500 }), s = net.family(), p = await open(net, s); net.pause(s); await paused(p); await wait(6000);

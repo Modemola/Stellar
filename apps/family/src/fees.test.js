@@ -36,6 +36,12 @@ group("the account that pays big fees", () => {
     for (let i = 0; i < 2; i++) { const paid = await p.reserve(7_000n * XLM); net.balance -= 7_000n * XLM; paid(); }
     expect(net.merges.map((tx) => tx.operations.length)).toEqual([2]);
   });
+  it("gives the top-up time enough when this device's clock is slow", async () => {
+    const { p, net } = purse(0n);
+    p.behind = () => 3600;
+    (await p.reserve(50n * XLM))();
+    expect(net.merges[0].timeBounds.maxTime - Date.now() / 1000).toBeGreaterThan(3600 + 110);
+  });
   it("never counts the same money for two payments at once", async () => {
     const { p, net } = purse(10_000n);
     const [a, b] = await Promise.all([p.reserve(6_000n * XLM), p.reserve(6_000n * XLM)]);
