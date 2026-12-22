@@ -73,7 +73,7 @@ The tests check each of these (`contracts/*/src/test.rs` and `attacks.rs`):
   - an attester can only change **its own** verifications, and a removed attester's verifications stay void even if it is added back;
   - handing over the admin role takes two steps, both announced by event;
   - the code can't be upgraded.
-- **Token:** the classic issuer account is locked, so only the faucet contract can mint, up to a daily cap (draining it with fresh addresses stops it until the next day, never for good).
+- **Token:** the classic issuer account is locked, so only the faucet contract can mint, up to a daily cap set far above what one person can use up.
 - **Privacy:** the shared firewall stores **hashes** of families and guardians, not their addresses.
 
 ## Security in the contracts and the app

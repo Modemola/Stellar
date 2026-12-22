@@ -235,3 +235,18 @@ fn the_cooldown_is_never_forgotten_early() {
     t.f.claim(&a);
     assert_eq!(own(), 30 * DAY_LEDGERS);
 }
+
+/// Nobody can use up another person's turn: with the web app a passkey
+/// wallet's first deposit comes from here, and a stranger's `claim` for it
+/// would have stopped its owner for an hour.
+#[test]
+fn nobody_can_claim_for_someone_else() {
+    let t = setup_now(1_000_000);
+    let ada = t.addr();
+    t.vault.open(&ada);
+    t.env.set_auths(&[]); // Ada signs nothing
+    assert!(t.f.try_claim(&ada).is_err());
+    assert_eq!(t.f.minted_today(), 0);
+    // The faucet still fills a vault without a signature: that only helps.
+    assert_eq!(t.f.fund_vault(&ada), 2_000);
+}
