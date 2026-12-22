@@ -208,3 +208,83 @@ A last review went over every change on this branch at maximum effort: 12 findin
 | R4 | Important | Your own deployment failed `npm test` and `npm run verify`. | Both work with any number of demo pharmacies and with records that don't exist yet. |
 | R5 | Was there before | When the connection dropped right after step 1's payment, the story offered the same $30 again after a reload. | It waits until that payment can't land any more, and goes on by itself when it does. |
 | R6 | Minor | The tabs covered the call in older browsers; old numbers in the README and in this report; seeding again dropped earlier records; an error without a name. | All fixed. |
+
+### While deploying and rerunning
+
+| # | Severity | Problem | Now |
+|---|---|---|---|
+| L1 | Medium | `npm run pocket` crashed once on real testnet. Another family's block had landed between preparing Bola's report and sending it, so the ledger refused it (it needed to write 2,592 bytes and had paid for 2,388). The app already copes with that; the scripts didn't, so `npm run smoke` could fail while someone else plays. | The scripts ask again and send a new transaction, at most three times and only when the ledger said no (`scripts/lib.test.mjs`: fails without the fix; runs in CI). |
+| L2 | Low | A second-wallet run that stopped half-way could only be started over, with one more registered wallet left behind. | `npm run pocket` picks it up where it stopped, and records all of it. |
+
+## 4. Before and after
+
+| | Before (`a3fa954`) | After |
+|---|---|---|
+| Contract tests | 106 | 200 |
+| App unit tests | 85 | 112 |
+| Script unit tests | none | 3 |
+| Situations tested on a stand-in network | none | 25 (60 checks) |
+| Screens checked for overflow, cut-off text, small or covered buttons | by hand | 217, on nine sizes, by a script |
+| Planted contract bugs that no test noticed | 188 of 1,098 | 30, none of which changes what a contract does |
+
+Speed, both builds side by side on the same quiet machine, CPU slowed 4×:
+
+| | Before | After |
+|---|---|---|
+| Longest single task at start-up (median of 5) | 286 ms | 87 ms |
+| Time the page was blocked at start-up | 263 ms | 113 ms |
+| First live answer from the network | 1,175 ms | 938 ms |
+| Longest task in the whole story, phone | 262 ms | 82 ms |
+| Longest task in the whole story, desktop | 255 ms | 119 ms |
+| Tap to first paint | 18–52 ms | 19–56 ms |
+| Frames over 33 ms in the whole story, phone | 0.44% | 0.49% |
+| Layout shift | 0 | 0 |
+| Requests a minute when testnet says "too many" | 86 | 23 |
+| Download of the first page with its font, compressed | 218 KB | 229 KB |
+
+**Against the targets:** taps answer in under 60 ms (target 100) and memory doesn't grow. "Nothing blocks for more than 50 ms" holds on a normal computer; on a processor slowed four times, six to eight tasks, nearly all at start-up, still take 52 to 119 ms. Most of that is reading the Stellar library itself. On a slow connection (400 kbit/s, 400 ms delay) the first words show after 2.1 s, the live verdict after 7.5 s, and Ada can pay after 26 s.
+
+**Load tests.** There is no server of ours to load: the site is static files, and everything else is public testnet, which isn't ours to flood. Tested instead: how the app behaves when testnet is slow, silent, wrong, full or says "too many requests".
+
+**Soak.** Three bots at a time (a slowed phone, a desktop that also goes offline and starts over, and the other-wallet page fed with hostile input) used every screen at random on real testnet: twice 12 minutes side by side, then 10 minutes on the final build, about 5,100 actions in all. No page error, no stuck button; over the 6 to 7 minutes compared, memory after a forced clean-up grew by 0.25 to 0.67 MB, and no listeners piled up.
+
+## 5. Checked and fine
+
+- **Money:** 66,000 random steps against a separate model of the rules, plus the tests that compare the books with the token's own ledger after every step. No way found to take, lose or lock money, in any contract.
+- **Every journey, on the final build and the final contracts, on real testnet:** the story on a phone and a desktop; passkey (7 prompts, the authenticator's own count agrees); extension wallet; the real web wallet; undo, let through, pause runs out, reload while paused, while ringing and during set-up, going offline.
+- **Every error and empty state:** 56 checks (no network, silent network, a login page instead of testnet, server errors, wiped testnet, wrong, mistyped and secret keys pasted, no JavaScript).
+- **Accessibility:** 16 states each on a 390 px phone (light), a 1280 px desktop (dark) and a 320 px phone (dark): no violations, focus never lost. No sideways scrolling at 200% and 400% zoom; readable in forced colours; nothing moves with reduced motion on.
+- **A visitor who comes back from the previous deployment** gets a fresh start without an error.
+- **A fresh clone from GitHub** installs, tests, builds and matches testnet byte for byte with one command, `./check.sh --chain`, in under 4 minutes on a machine that already had the tools.
+- **Deployed code:** all four contracts equal this repo's build; the admin needs 2 of 3 keys; the token issuer is locked; storage is paid for at least 179 days.
+- **Dependencies:** none unused, none with a known hole. No secret in the repo or its history.
+
+## 6. Not verified, and why
+
+| What | Why | How to check |
+|---|---|---|
+| A real iPhone, Safari, a real passkey sensor | Only Chromium with a simulated authenticator is available here. | Open the live site on an iPhone and choose the passkey (5 minutes). |
+| The real browser-extension wallet | It can't be installed here. A stand-in speaks its protocol. | Connect it on Test Net and play the story once. |
+| A real screen reader | None here. Structure, names, focus and announcements are checked by script. | VoiceOver or TalkBack through one story. |
+| A real "503" from testnet for a payment that did arrive | Testnet can't be told to do that. Shown on a stand-in, in 80 timings. | |
+| People who aren't us | Nobody outside the team has used it yet. | [`user-tests.md`](user-tests.md) |
+
+## 7. Decisions for the owner
+
+| Decision | Recommendation |
+|---|---|
+| Merge | Yes. Until then the live site uses the old contracts, whose faucet one person can empty for a day. |
+| Dependabot's seven open updates | After the deadline. They bring big version jumps and nothing we need. |
+| Private vulnerability reporting on GitHub | Turn it on (Settings, Security): `SECURITY.md` points to it. |
+| Repository description and website link | Fill them in: it is the first thing a judge sees on GitHub. |
+| Working notes that are public in `docs/` (plan, reviews) | Keep them: they show how the work was done, and nothing in them is secret. |
+| `min_age` on mainnet | 30 days instead of 7: smearing gets four times slower and honest families hardly notice. |
+| `CLAUDE.md` says a payment pauses "only when the network says the recipient is risky" | Unusual amounts pause too. The README and submission say it correctly; change that line when convenient. |
+
+## 8. What would make it much better, by impact per day
+
+1. **Five real people, one of them on an iPhone** (half a day). It is the only claim we can't make at all, and it covers what couldn't be verified here. Market fit and working product.
+2. **One wallet or payment firm that says "we would read this"**, even as one quotable sentence (half a day of messages). "No one has integrated it" is the weakest line in the submission.
+3. **A 90-second video of the story** (half a day). It is optional, but a judge who can't try it right now still feels the call, the pause and the block.
+4. **A real alert on Tolu's own phone** (1 to 2 days). Today both phones share one screen. A link that makes any second phone "Tolu's" turns a demo into something a family does together.
+5. **The grant application and a booked audit** (2 days, after the hackathon). It is what stands between this and real savings.
