@@ -427,6 +427,41 @@ fn trusted_payee_is_instant_unless_the_network_flags_them() {
     assert!(!r.sent, "a flagged payee is paused even when trusted");
 }
 
+/// What happened to the demo pharmacy on Dec 21: one family sent the known
+/// pharmacy an unusual amount and its guardian blocked it. That one block
+/// must not pause everyone else's ordinary payments; a second, independent
+/// family's block does.
+#[test]
+fn one_familys_block_cannot_pause_a_known_pharmacy() {
+    let t = setup();
+    let pharmacy = t.addr();
+    let mut everyone = t.known(&pharmacy);
+
+    let g1 = t.addr();
+    let f1 = t.family(&g1);
+    let r = t.vault.pay(&f1, &pharmacy, &900);
+    assert!(!r.sent, "an unusual amount still waits");
+    assert_eq!(t.vault.block(&g1, &r.hold_id), 1);
+
+    let visitor = t.family(&t.addr());
+    let r = t.vault.pay(&visitor, &pharmacy, &30);
+    assert!(
+        r.sent,
+        "one block doesn't pause a business families already pay"
+    );
+    assert_eq!((r.verdict.level, r.verdict.flags), (Level::Clear, 1));
+
+    let g2 = t.addr();
+    let f2 = t.family(&g2);
+    let id = t.vault.pay(&f2, &pharmacy, &900).hold_id;
+    assert_eq!(t.vault.block(&g2, &id), 2);
+    let r = t.vault.pay(&visitor, &pharmacy, &30);
+    assert!(!r.sent, "two independent families do pause it");
+    assert_eq!(r.verdict.level, Level::Caution);
+    everyone.extend([f1, f2, visitor]);
+    t.assert_solvent(&everyone);
+}
+
 #[test]
 fn verified_business_is_only_ever_paused_briefly() {
     let t = setup();

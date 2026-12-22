@@ -19,6 +19,11 @@
 //!   distinct established families, with distinct guardians, who each paid
 //!   the recipient at least the minimum amount: a dust payment from one sock
 //!   family can't launder a fresh scam account.
+//! * One family's block is enough to warn about a **stranger** (a recipient
+//!   still new to the network), but a recipient that is known to the network
+//!   needs blocks from [`KNOWN_CAUTION_FLAGS`] distinct families before it is
+//!   paused: one person, or one mistaken block, can't smear a business that
+//!   many families already pay. [`DANGER_FLAGS`] still means danger for all.
 //! * Flags only ever cause a **pause**, never a block: the worst a flag storm
 //!   can do to an honest recipient is delay payments, with the reason shown.
 //! * A recipient **verified** by a registered attester (e.g. a licensed payment
@@ -52,6 +57,9 @@ mod test;
 pub const WINDOW_SECS: u64 = 30 * 24 * 3600;
 /// Distinct families needed for a danger verdict.
 pub const DANGER_FLAGS: u32 = 3;
+/// Distinct families whose blocks put a recipient that is known to the
+/// network (see [`KNOWN_VOUCHES`]) under caution. A stranger needs only one.
+pub const KNOWN_CAUTION_FLAGS: u32 = 2;
 /// Blocks kept per recipient (oldest dropped first).
 pub const MAX_BLOCKS: u32 = 32;
 /// Recipients kept in the public "recently flagged" radar list.
@@ -464,9 +472,16 @@ impl FirewallContract {
             || (balance > 0 && amount.saturating_mul(2) > balance);
         // The strongest signal wins: a flag must never make a risky
         // payment look safer than its amount and recipient already do.
+        // One block warns about a stranger; a recipient many established
+        // families already pay needs a second, independent family.
+        let caution_flags = if new_to_network {
+            1
+        } else {
+            KNOWN_CAUTION_FLAGS
+        };
         let by_flags = if flags >= DANGER_FLAGS {
             Level::Danger
-        } else if flags >= 1 {
+        } else if flags >= caution_flags {
             Level::Caution
         } else {
             Level::Clear
