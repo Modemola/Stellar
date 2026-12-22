@@ -6,9 +6,10 @@ extern crate std;
 
 use super::*;
 use soroban_sdk::testutils::{
-    Address as _, BytesN as _, EnvTestConfig, Events as _, Ledger, MockAuth, MockAuthInvoke,
+    storage::Instance as _, storage::Persistent as _, Address as _, BytesN as _, EnvTestConfig,
+    Events as _, Ledger, MockAuth, MockAuthInvoke,
 };
-use soroban_sdk::{IntoVal, Val};
+use soroban_sdk::{Event, IntoVal, Val};
 use std::vec::Vec as V;
 
 const DAY: u64 = 24 * 3600;
@@ -483,4 +484,283 @@ fn the_fullest_registry_stays_inside_the_limits() {
     assert!(used("check") < 40_000_000);
     assert_eq!(t.fw.radar().len(), 2);
     assert!(used("radar of 2") * 10 < 300_000_000);
+}
+
+// ------------------------- rules no test noticed when they were taken out
+
+/// Step two of a handover is the new admin's own signature, and works once.
+#[test]
+fn a_handover_needs_the_new_admins_signature_and_works_once() {
+    let t = setup();
+    let (next, later) = (t.addr(), t.addr());
+    t.fw.propose_admin(&next);
+    t.env.set_auths(&[]);
+    assert!(t.fw.try_accept_admin(&next).is_err(), "nobody signed");
+    t.env.mock_all_auths();
+    t.fw.accept_admin(&next);
+    assert_eq!(t.fw.admin_id(), next);
+    let again = |who| t.fw.try_accept_admin(who);
+    assert_eq!(again(&next), Err(Ok(Error::NotPendingAdmin)));
+    // A later choice replaces an earlier one that nobody accepted.
+    t.fw.propose_admin(&later);
+    t.fw.propose_admin(&next);
+    assert_eq!(again(&later), Err(Ok(Error::NotPendingAdmin)));
+}
+
+/// Followers of the registry (apps, other wallets) see every change.
+#[test]
+fn every_change_is_announced() {
+    let t = setup();
+    let (a, b, to) = (t.addr(), t.addr(), t.addr());
+    let said = |event: &dyn Event| {
+        let all = t.env.events().all().filter_by_contract(&t.fw.address);
+        assert_eq!(all.events(), &[event.to_xdr(&t.env, &t.fw.address)]);
+    };
+    let now = t.env.ledger().timestamp();
+    let role = |who: &Address, role, added, active_at| RoleChanged {
+        who: who.clone(),
+        role,
+        added,
+        active_at,
+    };
+    t.fw.set_attester(&a, &true);
+    said(&role(&a, Role::Attester, true, now + DELAY));
+    t.fw.set_vault(&b, &true);
+    said(&role(&b, Role::Vault, true, now + DELAY));
+    t.fw.set_vault(&b, &false);
+    said(&role(&b, Role::Vault, false, now + DELAY));
+    t.skip(DELAY);
+    t.fw.set_verified(&a, &to, &true);
+    said(&Verified {
+        recipient: to.clone(),
+        attester: a,
+        verified: true,
+    });
+    t.block(&to);
+    let flags = t.block(&to);
+    said(&Flagged {
+        recipient: to,
+        vault: t.vault.clone(),
+        flags,
+    });
+    t.fw.propose_admin(&b);
+    said(&AdminProposed { admin: b.clone() });
+    t.fw.accept_admin(&b);
+    said(&AdminChanged { admin: b });
+}
+
+/// The limits are "from this amount up" and "more than", to the dollar.
+#[test]
+fn the_limits_are_exact() {
+    let t = setup();
+    let to = t.addr();
+    let write = |amount: i128| {
+        let (f, g) = (t.person(), t.person());
+        let vouched = t.fw.record_success(&t.vault, &t.addr(), &f, &g, &amount);
+        let blocked = t.fw.try_record_block(&t.vault, &to, &f, &g, &amount);
+        (vouched, blocked.is_ok())
+    };
+    assert_eq!(write(49), (false, false));
+    assert_eq!(write(50), (true, true), "the minimum itself counts");
+    // Exactly half the money, or three times the habit, isn't unusual yet.
+    let odd = |amount, typical, balance| t.fw.check(&to, &amount, &typical, &balance).unusual;
+    assert!(!odd(500, 0, 1_000) && odd(501, 0, 1_000));
+    assert!(!odd(300, 100, 0) && odd(301, 100, 0));
+    assert!(!odd(50, 0, 0), "nothing is known about the payer");
+    assert!(odd(1, 0, 1), "the very last cent");
+}
+
+/// Old blocks, and those of a removed wallet, don't inflate the next count.
+#[test]
+fn a_new_block_counts_only_what_still_counts() {
+    let t = setup();
+    let (scam, rogue) = (t.addr(), t.wallet());
+    t.fw.record_block(&rogue, &scam, &t.person(), &t.person(), &900);
+    t.fw.set_vault(&rogue, &false);
+    t.block(&scam);
+    t.skip(DELAY);
+    assert_eq!(t.block(&scam), 2, "without the removed wallet's");
+    t.skip(WINDOW_SECS - DELAY);
+    assert_eq!(t.block(&scam), 2, "without the one from 30 days ago");
+    assert_eq!(t.fw.recipient(&scam).blocks.len(), 2);
+}
+
+/// The public list: the 20 accounts blocked last, newest first, each once.
+#[test]
+fn the_radar_keeps_the_twenty_newest() {
+    let t = setup();
+    let scams: V<_> = (0..RADAR_MAX + 2).map(|_| t.addr()).collect();
+    for s in &scams {
+        t.block(s);
+        t.skip(1);
+    }
+    t.block(&scams[5]);
+    let now = t.env.ledger().timestamp();
+    let list: V<_> = t.fw.radar().iter().collect();
+    let mut expected: V<_> = scams[2..].iter().rev().cloned().collect();
+    expected.retain(|a| *a != scams[5]);
+    expected.insert(0, scams[5].clone());
+    let shown: V<_> = list.iter().map(|e| e.recipient.clone()).collect();
+    assert_eq!(shown, expected);
+    assert_eq!((list[0].flags, list[0].last_at), (2, now));
+    assert_eq!((list[1].flags, list[1].last_at), (1, now - 1));
+    // An account whose warnings have faded isn't shown.
+    t.skip(WINDOW_SECS - 1);
+    assert_eq!(t.fw.radar().len(), 1);
+}
+
+/// Adding, removing and adding back: when each one starts to count.
+#[test]
+fn a_role_starts_stops_and_comes_back_on_time() {
+    let t = setup();
+    let v = t.addr();
+    let now = || t.env.ledger().timestamp();
+    assert_eq!(t.fw.vault_active_at(&v), None);
+    // Removing somebody unknown changes nothing.
+    t.fw.set_vault(&v, &false);
+    assert_eq!(t.fw.vault_active_at(&v), None);
+    let start = now() + DELAY;
+    t.fw.set_vault(&v, &true);
+    t.skip(DELAY - 1);
+    t.fw.set_vault(&v, &true); // asking twice doesn't start the wait again
+    assert!(!t.fw.is_vault(&v));
+    t.skip(1);
+    assert!(t.fw.is_vault(&v));
+    assert_eq!(t.fw.vault_active_at(&v), Some(start));
+    let scam = t.addr();
+    t.fw.record_block(&v, &scam, &t.person(), &t.person(), &900);
+    // Out at once; what it wrote fades after the delay, however often the
+    // council says so.
+    t.fw.set_vault(&v, &false);
+    assert!(!t.fw.is_vault(&v));
+    assert_eq!(t.fw.vault_active_at(&v), None);
+    t.skip(DELAY - 1);
+    t.fw.set_vault(&v, &false);
+    assert_eq!(t.fw.flags(&scam), 1);
+    let back = t.fw.try_set_vault(&v, &true);
+    assert_eq!(back, Err(Ok(Error::RoleRetiring)));
+    t.skip(1);
+    assert_eq!(t.fw.flags(&scam), 0);
+    t.fw.set_vault(&v, &true);
+    assert_eq!(t.fw.vault_active_at(&v), Some(now() + DELAY));
+    t.skip(DELAY);
+    assert_eq!(t.fw.flags(&scam), 0, "old signals don't come back");
+}
+
+/// Storage on the network runs out unless a contract keeps extending it.
+#[test]
+fn everything_the_network_knows_is_kept_for_sixty_days() {
+    let t = setup();
+    let (attester, scam, shop, firm) = (t.addr(), t.addr(), t.addr(), t.addr());
+    let left = |key: &Key| {
+        let read = || t.env.storage().persistent().get_ttl(key);
+        t.env.as_contract(&t.fw.address, read)
+    };
+    let own = || {
+        let read = || t.env.storage().instance().get_ttl();
+        t.env.as_contract(&t.fw.address, read)
+    };
+    let wait = |ledgers: u32| t.env.ledger().with_mut(|l| l.sequence_number += ledgers);
+    // From the first day, before the council has done anything.
+    let new = t.env.register(FirewallContract, (t.addr(), 50i128, DELAY));
+    let read = || t.env.storage().instance().get_ttl();
+    assert_eq!(t.env.as_contract(&new, read), 60 * DAY_LEDGERS);
+    t.fw.set_attester(&attester, &true);
+    t.skip(DELAY);
+    t.block(&scam);
+    t.vouch(&shop);
+    t.fw.set_verified(&attester, &firm, &true);
+    let keys = [
+        Key::Vault(t.vault.clone()),
+        Key::Attester(attester.clone()),
+        Key::Recipient(scam.clone()),
+        Key::Recipient(shop.clone()),
+        Key::Recipient(firm.clone()),
+    ];
+    assert!(keys.iter().all(|k| left(k) == TTL));
+    // Every use of the firewall keeps its own settings alive.
+    let uses: [&dyn Fn(); 5] = [
+        &|| t.fw.set_attester(&attester, &true),
+        &|| {
+            t.fw.check(&shop, &1, &0, &0);
+        },
+        &|| {
+            t.block(&scam);
+        },
+        &|| {
+            t.vouch(&shop);
+        },
+        &|| {
+            t.fw.record_success(&t.vault, &shop, &t.person(), &t.person(), &1);
+        },
+    ];
+    for u in uses {
+        wait(2 * DAY_LEDGERS);
+        assert!(own() < TTL);
+        u();
+        assert_eq!(own(), TTL);
+    }
+    assert_eq!(left(&Key::Attester(attester)), TTL - 8 * DAY_LEDGERS);
+    assert_eq!(left(&Key::Recipient(scam)), TTL - 4 * DAY_LEDGERS);
+    assert_eq!(left(&Key::Recipient(shop)), TTL - 2 * DAY_LEDGERS);
+}
+
+/// The same family blocking the same account again renews its warning. It
+/// takes no more room, so it can't push out what other families said.
+#[test]
+fn blocking_again_renews_the_warning_and_takes_no_more_room() {
+    let t = setup();
+    let scam = t.addr();
+    let (family, guardian) = (t.person(), t.person());
+    let again = || t.fw.record_block(&t.vault, &scam, &family, &guardian, &900);
+    t.block(&scam);
+    t.block(&scam);
+    for _ in 0..=MAX_BLOCKS {
+        assert_eq!(again(), 3);
+    }
+    assert_eq!(t.fw.recipient(&scam).blocks.len(), 3);
+    t.skip(WINDOW_SECS - 1);
+    assert_eq!(again(), 3);
+    t.skip(1);
+    assert_eq!(t.fw.flags(&scam), 1, "the renewed one stays");
+}
+
+/// A wallet that was removed and added back starts from nothing: its old
+/// vouches are void, and they don't stop its families from vouching again.
+#[test]
+fn a_wallet_that_comes_back_can_vouch_again() {
+    let t = setup();
+    let shop = t.addr();
+    let fams: V<_> = (0..3).map(|_| (t.person(), t.person())).collect();
+    let all_vouch = || {
+        fams.iter()
+            .all(|(f, g)| t.fw.record_success(&t.vault, &shop, f, g, &60))
+    };
+    assert!(all_vouch() && !all_vouch());
+    t.fw.set_vault(&t.vault, &false);
+    t.skip(DELAY);
+    t.fw.set_vault(&t.vault, &true);
+    t.skip(DELAY);
+    assert!(t.is_new(&shop));
+    assert!(all_vouch());
+    t.skip(DELAY);
+    assert!(!t.is_new(&shop));
+}
+
+/// Three households vouched for a shop. More vouches that link those people
+/// to each other add nothing, and never take any standing away.
+#[test]
+fn one_more_vouch_never_lowers_a_shops_standing() {
+    let t = setup();
+    let other = t.wallet();
+    let shop = t.addr();
+    let p: V<_> = (0..6).map(|_| t.person()).collect();
+    let vouch = |w: &Address, f: usize, g: usize| t.fw.record_success(w, &shop, &p[f], &p[g], &60);
+    assert!(vouch(&t.vault, 0, 1) && vouch(&t.vault, 2, 3) && vouch(&t.vault, 4, 5));
+    for (f, g) in [(1, 2), (3, 4)] {
+        assert!(!vouch(&t.vault, f, g), "they vouched before");
+        vouch(&other, f, g);
+    }
+    t.skip(DELAY);
+    assert!(!t.is_new(&shop));
 }

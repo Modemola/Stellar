@@ -3,8 +3,10 @@ extern crate std;
 
 use super::*;
 use firewall::{FirewallContract, FirewallContractClient};
-use soroban_sdk::testutils::{Address as _, Ledger};
-use soroban_sdk::token::StellarAssetClient;
+use soroban_sdk::testutils::{
+    storage::Instance as _, storage::Persistent as _, Address as _, Events as _, Ledger,
+};
+use soroban_sdk::{token::StellarAssetClient, vec, Event};
 use vault::{VaultContract, VaultContractClient};
 
 const HOUR: u64 = 3600;
@@ -626,4 +628,172 @@ fn money_always_adds_up_under_random_actions() {
             }
         }
     }
+}
+
+// ------------------------- rules no test noticed when they were taken out
+
+#[test]
+fn nobody_can_open_a_pocket_in_someone_elses_name() {
+    let t = setup();
+    t.env.set_auths(&[]);
+    assert!(t.pocket.try_open(&t.addr()).is_err());
+}
+
+#[test]
+fn the_smallest_amount_works() {
+    let t = setup();
+    let o = t.owner(1);
+    t.mint.mint(&o, &4);
+    t.pocket.deposit(&o, &4);
+    let r = t.pocket.pay(&o, &t.addr(), &1);
+    assert_eq!((r.sent, r.hold), (true, 0));
+    t.pocket.withdraw(&o, &1);
+    assert_eq!(t.pocket.account(&o).balance, 3);
+    t.assert_solvent();
+}
+
+#[test]
+fn danger_waits_a_day_and_caution_an_hour() {
+    let t = setup();
+    let o = t.owner(2_000);
+    let waits = |amount: i128| {
+        let r = t.pocket.pay(&o, &t.addr(), &amount);
+        let h = t.pocket.hold(&o, &r.hold);
+        (r.verdict.level, h.release_at - h.created_at)
+    };
+    assert_eq!(waits(300), (Level::Caution, HOUR));
+    assert_eq!(waits(1_500), (Level::Danger, DAY));
+    assert_eq!(t.pocket.account(&o).holds, vec![&t.env, 1, 2]);
+}
+
+#[test]
+fn open_pauses_are_bounded() {
+    let t = setup();
+    let o = t.owner(10_000);
+    let pay = || t.pocket.try_pay(&o, &t.addr(), &60);
+    (0..MAX_HOLDS).for_each(|_| assert!(pay().is_ok()));
+    assert_eq!(pay(), Err(Ok(Error::TooManyHolds)));
+    t.pocket.cancel(&o, &7);
+    assert!(pay().is_ok());
+    assert_eq!(pay(), Err(Ok(Error::TooManyHolds)));
+    t.assert_solvent();
+}
+
+/// Three accounts a month, not a week.
+#[test]
+fn reports_are_limited_over_a_whole_month() {
+    let t = setup();
+    let o = t.established();
+    let report = |to: &Address| t.pocket.report(&o, &t.pocket.pay(&o, to, &500).hold);
+    let scams = [t.addr(), t.addr(), t.addr()];
+    scams.iter().for_each(|s| assert_eq!(report(s), 1));
+    t.skip(30 * DAY - 1);
+    assert_eq!(report(&t.addr()), 0);
+    assert_eq!(report(&scams[1]), 1, "one of the three can be renewed");
+}
+
+/// A shop everyone knows that one family has blocked: the network is in
+/// doubt, so a second person's report counts, and now every wallet is warned.
+#[test]
+fn a_known_shop_with_a_warning_can_be_reported() {
+    let t = setup();
+    let (shop, mum, tolu) = (t.addr(), t.addr(), t.addr());
+    t.known(&shop);
+    t.pause_family(&mum, &tolu);
+    let r = t.vault.pay(&mum, &shop, &1_500);
+    assert_eq!(t.vault.block(&tolu, &r.hold_id), 1);
+    let o = t.established();
+    let r = t.pocket.pay(&o, &shop, &1_500);
+    assert_eq!((r.verdict.new_to_network, r.verdict.flags), (false, 1));
+    assert_eq!(t.pocket.report(&o, &r.hold), 2);
+}
+
+/// A week-old stake isn't enough: the owner must have paid twice.
+#[test]
+fn an_owners_word_counts_after_two_payments() {
+    let t = setup();
+    let o = t.owner(2_000);
+    t.skip(7 * DAY);
+    let scam = t.addr();
+    for flags in [0, 0, 1] {
+        let r = t.pocket.pay(&o, &scam, &500);
+        assert_eq!(t.pocket.report(&o, &r.hold), flags);
+        t.pocket.pay(&o, &t.addr(), &20);
+    }
+}
+
+/// Exactly the stake is enough, but it can't be locked twice: money in
+/// another pause may still leave.
+#[test]
+fn the_stake_must_be_there_after_the_refund() {
+    let t = setup();
+    let o = t.owner(240);
+    t.pocket.pay(&o, &t.addr(), &20);
+    t.pocket.pay(&o, &t.addr(), &20);
+    t.skip(7 * DAY);
+    let scam = t.addr();
+    let other = t.pocket.pay(&o, &t.addr(), &60).hold; // stays paused
+    let report = || t.pocket.report(&o, &t.pocket.pay(&o, &scam, &60).hold);
+    assert_eq!(report(), 0, "only 140 would be locked");
+    t.pocket.cancel(&o, &other);
+    assert_eq!(report(), 1);
+}
+
+/// Apps learn about a pause and about a warning from these events.
+#[test]
+fn pauses_and_reports_are_announced() {
+    let t = setup();
+    let o = t.established();
+    let to = t.addr();
+    let said = |event: &dyn Event| {
+        let all = t.env.events().all().filter_by_contract(&t.pocket.address);
+        assert_eq!(all.events(), &[event.to_xdr(&t.env, &t.pocket.address)]);
+    };
+    let hold = t.pocket.pay(&o, &to, &500).hold;
+    said(&Held {
+        owner: o.clone(),
+        hold,
+        to: to.clone(),
+        amount: 500,
+        level: Level::Caution,
+        release_at: t.now() + HOUR,
+    });
+    let flags = t.pocket.report(&o, &hold);
+    said(&Reported {
+        owner: o,
+        to,
+        hold,
+        flags,
+    });
+    assert_eq!(flags, 1);
+}
+
+/// Storage on the network runs out unless a contract keeps extending it.
+#[test]
+fn everything_in_pocket_is_kept_for_sixty_days() {
+    let t = setup();
+    let o = t.owner(2_000);
+    let left = |key: Key| {
+        let read = || t.env.storage().persistent().get_ttl(&key);
+        t.env.as_contract(&t.pocket.address, read)
+    };
+    let own = || {
+        let read = || t.env.storage().instance().get_ttl();
+        t.env.as_contract(&t.pocket.address, read)
+    };
+    let both = || (own(), left(Key::Account(o.clone())));
+    assert_eq!(both(), (60 * DAY_LEDGERS, TTL));
+    t.env
+        .ledger()
+        .with_mut(|l| l.sequence_number += 2 * DAY_LEDGERS);
+    assert_eq!(both(), (TTL - 2 * DAY_LEDGERS, TTL - 2 * DAY_LEDGERS));
+    let hold = t.pocket.pay(&o, &t.addr(), &300).hold;
+    assert_eq!(both(), (TTL, TTL));
+    assert_eq!(left(Key::Hold(o.clone(), hold)), TTL);
+}
+
+#[test]
+fn the_public_settings_are_the_real_ones() {
+    let t = setup();
+    assert_eq!(t.pocket.get_config(), config());
 }
