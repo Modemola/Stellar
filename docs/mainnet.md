@@ -2,6 +2,19 @@
 
 Pause runs on testnet. Nothing of ours is on mainnet yet. This page says what would change, what it would cost, in what order we'd do it, and what could still go wrong.
 
+## Why we're staying on testnet for now
+
+Uploading the contracts is the cheap part: about 61 XLM (below). A launch we could stand behind costs far more, and we have no funding yet. So we chose to stay on testnet until a grant pays for doing it properly:
+
+1. **The vault would hold people's savings, and nobody outside the team has audited it.** An audit is the largest cost by far: Stellar's Audit Bank reports [over 40 audits for more than $3 million](https://stellar.org/blog/developers/soroban-security-audit-bank-raising-the-standard-for-smart-contract-security), which averages about $75,000 each. We can't pay that ourselves, and we won't ask families to trust an unaudited vault.
+2. **The bills keep coming.** Storage rent (about 186 XLM a year), a paid network provider and a scheduled job to keep the rent topped up all need someone to pay for them every month, not once.
+3. **An empty firewall helps nobody.** Its value is the warnings in it. Without a partner wallet, a mainnet copy would be an address to point at, not a product.
+4. **Testnet already shows what we claim.** The same contract code runs there, with every rule on, and every claim links to a transaction.
+
+**How we plan to pay for it:** apply to the [Stellar Community Fund's Build Award](https://stellar.gitbook.io/scf-handbook/scf-awards/build-award) (up to $150,000 in XLM, paid by milestone, to bring projects to mainnet). Projects it funds can then apply to the [Audit Bank](https://stellar.gitbook.io/scf-handbook/supporting-programs/audit-bank/faq), where a project pays 5% of its first audit up front and gets it back if it fixes the serious findings in time. We haven't applied to either yet, and neither is guaranteed.
+
+**What would make us move:** a grant, a first partner wallet, and three organisations willing to hold the council keys. Then we follow the order below.
+
 ## What it costs
 
 `cd scripts && npm run mainnet-cost` asks mainnet itself: it simulates uploading this repo's exact contract code and reads the live rent settings. It signs and sends nothing. Its answer on Dec 22, 2026:
