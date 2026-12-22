@@ -1,0 +1,69 @@
+{
+  "ranAt": "2026-12-22T06:50:23.800Z",
+  "purpose": "A second, separately written wallet (contracts/pocket) registered by the firewall council: it reads the warnings Pause families wrote, and its own report is added to the same record.",
+  "pocket": "CDY6U2R52FGFDQRK7B4TXCKXLWLR7TNCKUEJKNFWRHCOUXU5VMPLBLZ7",
+  "wasmHash": "d6463848229013b15a53c260038dfd043722cdac68f4aa51a7f028189b961147",
+  "config": {
+    "hold_long": 600,
+    "hold_short": 120,
+    "max_reports": 3,
+    "min_age": 10,
+    "min_payments": 1,
+    "min_stake": 1000000000,
+    "signal_window": 2592000
+  },
+  "scam": "GAPKNLWFTBV2525RKHC67MLNZAADNQ3RBNQK4JI3UDPBRHNYOJ3YEJ22",
+  "flagsBefore": 20,
+  "flagsAfter": 21,
+  "wallets": [
+    "CCXUJAH2AG5QIZSFHOXZQT44QQNRKOPEJRKODGENQ6OBCNQ7IN2BVM3S",
+    "CDY6U2R52FGFDQRK7B4TXCKXLWLR7TNCKUEJKNFWRHCOUXU5VMPLBLZ7"
+  ],
+  "steps": [
+    {
+      "what": "Pocket's code uploaded",
+      "tx": "ee78affced3f7141e74e532aee7b1b0af56f4d768958d244c8df71943caa9f60"
+    },
+    {
+      "what": "Pocket deployed: CDY6U2R52FGFDQRK7B4TXCKXLWLR7TNCKUEJKNFWRHCOUXU5VMPLBLZ7",
+      "tx": "7cf9304e297fe8dc8612cf54c39822af74d88e14dc72346633fb51f467e76eb5"
+    },
+    {
+      "what": "the council (2 of 3 signatures) registers Pocket with the firewall",
+      "tx": "e7406d7cc852bdffbc097c6fe06485d6c8b91367c947ad74e140217a9f3e3ade"
+    },
+    {
+      "what": "Bola claims $2,000 test dollars",
+      "tx": "e850491fe4e6d4ecae4608b0c07fed2645896b73f62f983262395c1f272cb0f0"
+    },
+    {
+      "what": "Bola opens a Pocket",
+      "tx": "f47d2d2b11afc33daa247939e9b218ec2c5b4b1bc74a3e4c18abc5ba59d5b020"
+    },
+    {
+      "what": "Bola puts $2,000 in it",
+      "tx": "74eecf5daa88c950fa0a6b82d8f9254e3af77252fdcef612717a734794a2b79a"
+    },
+    {
+      "what": "Bola pays the pharmacy $30: sent at once (Pocket reads the same firewall)",
+      "tx": "fc08b9a8a0cf42c3854e6063fffe5460a6ccd7d734e986c1a2ada7d56d3a6f88"
+    },
+    {
+      "what": "Bola sends $900 to \"Bank Security Team\": paused as danger, because of 20 blocks made in the Pause app",
+      "tx": "69bc73c4c69ef37114efe7504862b46326c17670af88663f08642f636a2317dc"
+    },
+    {
+      "what": "Bola reports it: money back, and the firewall now holds blocks from 2 wallets",
+      "tx": "94d5a9acb28d54ad4d3b92fea206ab41b0835ba9ef063e01bfe9c771d1a02ee2",
+      "note": "21 families"
+    },
+    {
+      "what": "Bola sends the pharmacy $1,500: paused, but only because it is most of her money",
+      "tx": "bf06d321585d9c8d2840d0598360ad57a15904dd2e09eff25ea3060e73958f64"
+    },
+    {
+      "what": "Bola reports it anyway: money back, nobody warned, the pharmacy is still clear",
+      "tx": "c1c0b670905b51a2637ecf5c600bc70d50d6aa1cd8da142d51527629252209a2"
+    }
+  ]
+}

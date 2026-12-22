@@ -15,7 +15,7 @@ import { StrKey, contract, rpc } from "@stellar/stellar-sdk";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { PASSPHRASE, RPC_URL } from "./lib.mjs";
-import { agentDecision, EXIT } from "../apps/family/src/agent.js";
+import { agentDecision, writersOf, EXIT } from "../apps/family/src/agent.js";
 
 const dep = JSON.parse(readFileSync(new URL("../deployments/testnet.json", import.meta.url), "utf8"));
 const out = (o) => console.log(JSON.stringify(o));
@@ -46,7 +46,12 @@ try {
     publicKey: dep.admin.firewall, // simulation only: nothing is signed
   });
   const tx = await fw.check({ recipient, amount: BigInt(Math.round(amount * 1e7)), typical: 0n, balance: 0n });
-  const d = agentDecision(tx.result);
+  // Which registered wallets the blocks came from (names are extra; the
+  // decision never depends on them).
+  const names = Object.fromEntries([[dep.contracts.vault, "Pause"], [dep.contracts.pocket, "Pocket"]].filter(([id]) => id));
+  let wallets = [];
+  try { wallets = writersOf((await fw.recipient({ recipient })).result.blocks, names, Date.now() / 1000); } catch { /* names only */ }
+  const d = agentDecision(tx.result, wallets);
   out({ recipient, amount, ...d, pay: d.decision === "pay", firewall, network: "testnet" });
   process.exit(d.exit);
 } catch (e) {

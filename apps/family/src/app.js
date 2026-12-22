@@ -34,6 +34,7 @@ const AMTS = [30, 120, 900];
 
 let session = loadSession();
 let chain = new Chain(session);
+chain.onRetry = () => toast("otoast", "Testnet was busy and didn't take that, so nothing was sent. Confirm with your passkey once more.");
 let S = fresh();
 
 function fresh() {
