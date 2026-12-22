@@ -45,7 +45,8 @@ const shots = process.env.SHOTS || "";
   }
   page.on("pageerror", (e) => errors.push(e.message));
   const warnings = [];
-  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 600)); else if (m.type() === "warning") warnings.push(m.text().slice(0, 300)); });
+  // (Friendbot refuses an account it already filled; the app asks again and copes.)
+  page.on("console", (m) => { if (m.type() === "error" && !m.location().url.includes("friendbot")) errors.push(m.text().slice(0, 600)); else if (m.type() === "warning") warnings.push(m.text().slice(0, 300)); });
   // Show what the user was told when something fails.
   const toasts = [];
   await page.exposeFunction("__toast", (t) => toasts.push(t));

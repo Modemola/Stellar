@@ -21,7 +21,7 @@ const url = process.argv[2] || "http://localhost:5201/";
   const signs = async () => (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials.map((c) => c.signCount);
   const errors = [], toasts = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 400)); });
+  page.on("console", (m) => { if (m.type() === "error" && !m.location().url.includes("friendbot")) errors.push(m.text().slice(0, 400)); });
   page.on("dialog", (d) => d.accept());
   await page.exposeFunction("__toast", (t) => toasts.push(t));
   await page.addInitScript(() => {

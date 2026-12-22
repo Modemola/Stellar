@@ -4,16 +4,19 @@
 import { Address, Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, contract, rpc, xdr } from "@stellar/stellar-sdk";
 import dep from "../../../deployments/testnet.json";
 import { KINDS, WalletError, makeWallet } from "./wallet.js";
-import { INCLUSION_FEE, Server, feeOf, needsPayer, paidBy, withResourceFee } from "./fees.js";
+import { INCLUSION_FEE, MAX_FEE, bigFees, feeOf, friendbot, needsPayer } from "./fees.js";
 
 export const RPC = "https://soroban-testnet.stellar.org";
 
 export const PASS = Networks.TESTNET;
+export const { Purse, Server, bidFor, paidBy, setAside, withResourceFee } = bigFees({ TransactionBuilder, Operation, Keypair, rpc }, PASS);
 export const EXPLORER = "https://stellar.expert/explorer/testnet";
 export const CONTRACTS = dep.contracts;
+// The smart-account code and passkey verifier on testnet that Ada's passkey
+// wallet uses (the kit also refuses wallets running other code).
+export const ACCOUNT_WASM_HASH = "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1";
+export const WEBAUTHN_VERIFIER = "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F";
 export const PAYEES = dep.payees; // { pharmacy: {address,label}, scam: {address,label} }
-// Demo payees replaced after being flagged (see scripts/new-pharmacy.mjs).
-// Named in the radar so an old flag never reads as a mystery account.
 // Spares for the demo pharmacy. Two visitors who each block it put it under
 // caution for 30 days, by design; the story then uses the next clear one.
 export const PHARMACIES = [dep.payees.pharmacy, ...(dep.sparePharmacies || [])];
@@ -23,6 +26,8 @@ export async function pickPharmacy(ask = (to) => readOnly(CONTRACTS.firewall, "c
   try { for (const p of PHARMACIES) if (Number((await ask(p.address)).level) === 0) return p; } catch (e) { console.warn("pharmacy", e?.message); }
   return PHARMACIES[0];
 }
+// Demo payees replaced after being flagged (see scripts/new-pharmacy.mjs).
+// Named in the radar so an old flag never reads as a mystery account.
 export const RETIRED = Object.fromEntries((dep.retiredPayees || []).map((p) => [p.address, `${p.label} (retired demo account)`]));
 export const PARAMS = dep.params.vault; // testnet clocks
 export const UNIT = 1e7;
@@ -164,6 +169,8 @@ export function saveSession(s) {
  * second or more apart); one that will land usually has by then. */
 const RESEND_EVERY = 10;
 
+const fill = (address) => friendbot(address, (url) => within(fetch(url), 30_000));
+
 export class Chain {
   constructor(session) {
     this.s = session;
@@ -187,7 +194,17 @@ export class Chain {
   }
   /** Make Ada's passkey and her wallet (set-up step). */
   async makePasskey() {
-    this.s.passkey = await (await this.passkey()).create();
+    this.s.passkey = await (await this.passkey()).create((signed) => this.queue(this.mum, () => this.createWallet(signed)));
+  }
+  /** Put Ada's passkey wallet on testnet: the kit builds the transaction, the
+   * app checks it and sends it like every other call. */
+  createWallet(signedXdr) {
+    const [{ func, auth }] = TransactionBuilder.fromXDR(signedXdr, PASS).operations;
+    return this.feeKeySend({ func, auth, check: (tx) => checkNewWallet(tx, this.mum.publicKey()) });
+  }
+  /** Pays the fees that are too big for the signer's own transaction. */
+  get purse() {
+    return (this._purse ||= new Purse({ key: this.tolu, server: (this.rpc ||= new Server(RPC)), fund: fill, submit: (tx) => this.submitSigned(tx) }));
   }
   get toluId() { return this.tolu.publicKey(); }
 
@@ -285,6 +302,11 @@ export class Chain {
     checkBuilt(tx.built, contractId, method, this.mumId);
     const func = tx.built.operations[0].func;
     const auth = await (await this.passkey()).signAuth(tx);
+    return this.feeKeySend({ func, auth, contractId, method, check: (ready) => checkBuilt(ready, contractId, method, this.mumId), parse: (v) => tx.options.parseResultXdr(v) });
+  }
+  /** Simulate a call whose authorisation is already signed, check it, and
+   * send it from Ada's throwaway browser key, which only pays the fee. */
+  async feeKeySend({ func, auth, contractId, method, check, parse }) {
     const server = (this.rpc ||= new Server(RPC));
     const raw = new TransactionBuilder(await busyRetry(() => server.getAccount(this.mum.publicKey())), { fee: INCLUSION_FEE, networkPassphrase: PASS })
       .addOperation(Operation.invokeHostFunction({ func, auth }))
@@ -296,9 +318,9 @@ export class Chain {
     }
     padSim(sim, method);
     const ready = bidFor({ simulation: sim }, rpc.assembleTransaction(raw, sim).build());
-    checkBuilt(ready, contractId, method, this.mumId);
+    check(ready);
     ready.sign(this.mum);
-    return this.submitSigned(ready, (v) => tx.options.parseResultXdr(v));
+    return this.submitSigned(ready, parse);
   }
 
   /** Sign, send and wait for the ledger. The SDK's own wait checks at 1,
@@ -321,9 +343,12 @@ export class Chain {
   }
   /** Send a signed transaction, wait for the ledger, decode its result. A fee
    * too big for the signer's own transaction is paid by Tolu's throwaway key,
-   * which lives only in this browser and was filled by Friendbot. */
-  async submitSigned(signed, parse) {
-    if (needsPayer(signed)) signed = paidBy(this.tolu, signed);
+   * which lives only in this browser and is filled by Friendbot. */
+  async submitSigned(signed, parse = () => {}) {
+    if (needsPayer(signed)) {
+      const paid = await this.purse.reserve(feeOf(signed));
+      try { return await this.submitSigned(paidBy(this.tolu, signed), parse); } finally { paid(); }
+    }
     const server = (this.rpc ||= new Server(RPC));
     let sub, dropped = false;
     for (let i = 0; ; i++) {
@@ -361,7 +386,7 @@ export class Chain {
       if (e instanceof ContractError) throw e;
       console.warn("could not decode return value of", hash, e?.message);
     }
-    return { hash, result };
+    return { hash, result, ledger: got.ledger };
   }
 
   /** Ask about `hash` every second for 30 s, then every 2 s up to ~90 s.
@@ -388,14 +413,7 @@ export class Chain {
     const ours = [this.mum.publicKey(), this.toluId];
     // The visitor's own account only gets test XLM if testnet has none for it.
     if (this.wallet && !(await this.exists(this.mumId))) ours.push(this.mumId);
-    await Promise.all(ours.map(async (a) => {
-      for (let i = 0; i < 3; i++) {
-        const r = await within(fetch(`https://friendbot.stellar.org/?addr=${a}`), 30_000);
-        if (r.ok || (await r.text()).includes("createAccountAlreadyExist")) return;
-        await sleep(1500);
-      }
-      throw new Error("Stellar's Friendbot, which gives out test money, isn't answering right now. Please try again in a minute.");
-    }));
+    await Promise.all(ours.map(fill));
   }
   async exists(address) {
     const server = (this.rpc ||= new Server(RPC));
@@ -479,11 +497,6 @@ const plainText = (x) => { try { return JSON.stringify(x, (_, v) => (typeof v ==
  * payments), it is rejected and has to be simulated and sent again, which
  * doubles the wait. Declare a small margin, and pay for it: +1 KB written,
  * +10% CPU, and twice the resource fee plus 0.001 XLM. */
-/** The transaction to sign: as assembled, or, when the fee was too big to
- * assemble (see fees.js), with the real one written in. */
-export function bidFor({ simulation }, built) {
-  return simulation?.bigFee ? withResourceFee(built, simulation.bigFee * 2n + 10_000n) : built;
-}
 export function pad(tx) {
   tx.simulationTransactionData = padded(tx.simulationData.transactionData, tx.options?.method).build();
 }
@@ -534,6 +547,13 @@ export function sparePauseNumbers(readWrite) {
 /** Calls that need the vault owner's own authorisation. */
 const OWNER_SIGNED = new Set(["open", "propose", "pay", "cancel", "withdraw", "cancel_change", "untrust"]);
 
+function signable(ok, built) {
+  if (!ok) throw new Error("The transaction testnet prepared isn't the one this app asked for, so it wasn't signed.");
+  if (feeOf(built) > MAX_FEE) throw new Error(`Testnet asked for an unusually high fee (${(Number(feeOf(built)) / 1e7).toFixed(1)} test XLM), so this wasn't signed. Nothing was sent.`);
+}
+// This SDK's XDR objects serialise to plain JSON, which is stable to check.
+const plain = (x) => JSON.parse(JSON.stringify(x, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
+
 /** Before signing, check the transaction is exactly what the app asked for,
  * whatever the server's simulation said: one call to the pinned contract and
  * method, for a bounded fee, authorised only by the signer itself.
@@ -542,14 +562,7 @@ const OWNER_SIGNED = new Set(["open", "propose", "pay", "cancel", "withdraw", "c
  * would sign must be for that wallet, for exactly this call with exactly
  * these arguments, and nothing nested inside it: a lying server can't slip
  * "and also transfer the tokens" past the passkey prompt. */
-// Usually far under 1 test XLM, but rent can climb a thousandfold while all of
-// testnet's storage is over its target (see fees.js). Test XLM is free and
-// each account here starts with 10,000, so this only has to stop an absurd
-// fee. Mainnet would need a tight limit.
-export const MAX_FEE = 40_000_000_000n; // 4,000 test XLM
 export function checkBuilt(built, contractId, method, wallet) {
-  // This SDK's XDR objects serialise to plain JSON, which is stable to check.
-  const plain = (x) => JSON.parse(JSON.stringify(x, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
   const ops = built.operations;
   const call = ops.length === 1 && ops[0].type === "invokeHostFunction" ? plain(ops[0].func)?.invoke_contract : null;
   const auth = call ? (ops[0].auth || []).map(plain) : [];
@@ -562,8 +575,21 @@ export function checkBuilt(built, contractId, method, wallet) {
   };
   const ok = !!call && call.contract_address === contractId && call.function_name === method &&
     (wallet ? auth.length > 0 && auth.every(byWallet) : auth.every((a) => a.credentials === "source_account"));
-  if (!ok) throw new Error("The transaction testnet prepared isn't the one this app asked for, so it wasn't signed.");
-  if (feeOf(built) > MAX_FEE) throw new Error(`Testnet asked for an unusually high fee (${(Number(feeOf(built)) / 1e7).toFixed(1)} test XLM), so this wasn't signed. Nothing was sent.`);
+  signable(ok, built);
+}
+
+/** The same for creating Ada's passkey wallet: one new contract, running the
+ * audited smart-account code, whose only signer is one passkey, checked by
+ * the known passkey verifier. */
+export function checkNewWallet(built, feeKey) {
+  const ops = built.operations;
+  const made = ops.length === 1 && ops[0].type === "invokeHostFunction" ? plain(ops[0].func)?.create_contract_v2 : null;
+  const [signers, policies] = made?.constructor_args ?? [];
+  const [kind, verifier] = signers?.vec?.length === 1 ? signers.vec[0].vec ?? [] : [];
+  const ok = !!made && made.executable?.wasm === ACCOUNT_WASM_HASH && made.contract_id_preimage?.address?.address === feeKey &&
+    made.constructor_args.length === 2 && kind?.symbol === "External" && verifier?.address === WEBAUTHN_VERIFIER && policies?.map?.length === 0 &&
+    (ops[0].auth || []).map(plain).every((a) => a.credentials === "source_account");
+  signable(ok, built);
 }
 
 /** What the visitor's wallet hands back must be the transaction the app

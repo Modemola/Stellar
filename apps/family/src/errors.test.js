@@ -116,8 +116,8 @@ group("slow ledger", () => {
 
 // ------------------------------------------------ signing safety (Dec 21)
 import { Account, Address, Keypair as KP, Operation, TransactionBuilder, Networks as N, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { bidFor, checkBuilt, checkWasm, MAX_FEE } from "./chain.js";
-import { feeOf, needsPayer, ORDINARY_MAX, paidBy, setAside, withResourceFee } from "./fees.js";
+import { ACCOUNT_WASM_HASH, WEBAUTHN_VERIFIER, bidFor, checkBuilt, checkNewWallet, checkWasm, paidBy, setAside, withResourceFee } from "./chain.js";
+import { MAX_FEE, feeOf, needsPayer, ORDINARY_MAX } from "./fees.js";
 import dep from "../../../deployments/testnet.json";
 
 function built(contractId, method, fee = "100000") {
@@ -147,12 +147,12 @@ group("a fee too big for an ordinary transaction", () => {
   it("is paid by the other key, around the same signed call", () => {
     const ada = KP.random(), tolu = KP.random();
     const call = bidFor({ simulation: { bigFee: big } }, contractCall("cancel"));
-    expect([call.fee, feeOf(call), needsPayer(call)]).toEqual(["100", big * 2n + 10_000n, true]);
+    expect([call.fee, feeOf(call), needsPayer(call)]).toEqual(["100", (big * 3n) / 2n + 10_000n, true]);
     expect(() => checkBuilt(call, CONTRACTS.vault, "cancel")).not.toThrow();
     call.sign(ada);
     const sent = paidBy(tolu, call);
     expect(sent.feeSource).toBe(tolu.publicKey());
-    expect(BigInt(sent.fee)).toBeGreaterThan(big * 2n);
+    expect(BigInt(sent.fee)).toBeGreaterThan((big * 3n) / 2n);
     expect(sent.innerTransaction.hash().toString()).toBe(call.hash().toString());
     expect(needsPayer(contractCall("cancel", "50000"))).toBe(false);
   });
@@ -167,7 +167,7 @@ group("before signing", () => {
     expect(() => checkBuilt(built(CONTRACTS.vault, "withdraw"), CONTRACTS.vault, "cancel")).toThrow(/wasn't signed/);
     let tooHigh;
     try { checkBuilt(withResourceFee(contractCall("cancel"), MAX_FEE + 10_000_000n), CONTRACTS.vault, "cancel"); } catch (e) { tooHigh = e; }
-    expect(describe(tooHigh)).toBe("Testnet asked for an unusually high fee (4001.0 test XLM), so this wasn't signed. Nothing was sent.");
+    expect(describe(tooHigh)).toBe("Testnet asked for an unusually high fee (60001.0 test XLM), so this wasn't signed. Nothing was sent.");
   });
   it("refuses authorisation that would need another signature", () => {
     const b = built(CONTRACTS.vault, "cancel");
@@ -303,5 +303,23 @@ group("a payment the ledger rejects", () => {
     c.passkeySend = async () => { throw new Error("NotAllowedError"); };
     await expect(c.submit({}, "GTO", 900)).rejects.toThrow("NotAllowedError");
     expect(c.calls).toEqual([]);
+  });
+});
+
+group("before Ada's passkey wallet is created", () => {
+  const feeKey = KP.random().publicKey(), key = xdr.ScVal.scvBytes(Buffer.alloc(65, 4));
+  const signer = (verifier = WEBAUTHN_VERIFIER) => xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("External"), new Address(verifier).toScVal(), key]);
+  const create = ({ from = feeKey, code = ACCOUNT_WASM_HASH, signers = [signer()], policies = [] } = {}) => new TransactionBuilder(new Account(feeKey, "1"), { fee: "1000", networkPassphrase: N.TESTNET })
+    .addOperation(Operation.createCustomContract({ address: new Address(from), wasmHash: Buffer.from(code, "hex"), salt: Buffer.alloc(32, 1), constructorArgs: [xdr.ScVal.scvVec(signers), xdr.ScVal.scvMap(policies)] }))
+    .setTimeout(30).build();
+  it("accepts the audited code with one passkey as its only signer", () => {
+    expect(() => checkNewWallet(create(), feeKey)).not.toThrow();
+  });
+  it("refuses other code, a second signer, another verifier, a policy or another call", () => {
+    const policy = new xdr.ScMapEntry({ key: new Address(CONTRACTS.vault).toScVal(), val: xdr.ScVal.scvVoid() });
+    for (const bad of [{ code: "ab".repeat(32) }, { signers: [signer(), signer()] }, { signers: [] }, { signers: [signer(CONTRACTS.vault)] }, { policies: [policy] }, { from: KP.random().publicKey() }]) {
+      expect(() => checkNewWallet(create(bad), feeKey), JSON.stringify(Object.keys(bad))).toThrow(/wasn't signed/);
+    }
+    expect(() => checkNewWallet(built(CONTRACTS.vault, "open"), feeKey)).toThrow(/wasn't signed/);
   });
 });
