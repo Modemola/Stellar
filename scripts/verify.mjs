@@ -3,7 +3,8 @@
 //   1. each deployed contract runs exactly the wasm built from this repo;
 //   2. the firewall admin is a 2-of-3 multisig account;
 //   3. the token issuer is locked (no signer can mint outside the faucet);
-//   4. the vault is registered with the firewall.
+//   4. the vault (and Pocket, the second wallet, if deployed) is registered
+//      with the firewall.
 //
 //   stellar contract build && cd scripts && npm install && npm run verify
 import { Address, Keypair, xdr } from "@stellar/stellar-sdk";
@@ -21,7 +22,7 @@ const check = (ok, what) => {
 };
 
 // 1. On-chain wasm hash of each contract instance vs. the local build.
-for (const name of ["firewall", "vault", "faucet"]) {
+for (const name of ["firewall", "vault", "faucet", "pocket"].filter((n) => dep.contracts[n])) {
   const key = xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
     contract: new Address(dep.contracts[name]).toScAddress(),
     key: xdr.ScVal.scvLedgerKeyContractInstance(),
@@ -59,6 +60,7 @@ check(iss.master === 0 && iss.signers.length === 0, `token issuer locked (master
 
 // 4. Vault registered.
 check(await read(fw, "is_vault", { vault: dep.contracts.vault }), "vault is an active firewall vault");
+if (dep.contracts.pocket) check(await read(fw, "is_vault", { vault: dep.contracts.pocket }), "Pocket (the second wallet) is an active firewall writer");
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed.");
 process.exit(failed ? 1 : 0);
