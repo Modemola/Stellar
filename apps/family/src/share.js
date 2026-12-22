@@ -3,7 +3,7 @@
 // opened (warn.html), so a forwarded warning can't be faked or go stale,
 // plus a picture of it for chats that show images.
 
-import { families } from "./chain.js";
+import { DANGER_FLAGS, families } from "./chain.js";
 import { wholeDollars } from "./format.js";
 
 const F = '"Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -26,6 +26,10 @@ export function shareText({ amount, scam, flags }, url) {
   const mine = flags > 1 ? `joins ${families(flags)}` : "is the first";
   return `I just stopped ${what} in Pause, a Stellar testnet demo. My block ${mine}, and now every wallet that checks the network is warned. Check it live: ${url}`;
 }
+
+/** The picture's verdict: the word the warning page itself says when the link
+ * is opened. One or two families' blocks are a caution, not yet a danger. */
+export const cardWord = (flags) => (flags >= DANGER_FLAGS ? "DANGER" : "CAUTION");
 
 function wrap(x, text, maxW) {
   const words = text.split(" "), lines = [];
@@ -72,7 +76,8 @@ export async function drawCard({ name, addr, amount, flags, scam, url }) {
 
   // The verdict.
   let y = 250;
-  pill(x, 80, y, 64, "DANGER", "#d2412f", "#fff", `800 32px ${F}`);
+  const word = cardWord(flags);
+  pill(x, 80, y, 64, word, word === "DANGER" ? "#d2412f" : "#a86400", "#fff", `800 32px ${F}`);
   y += 64 + 96;
   x.fillStyle = "#ffffff"; x.font = `800 92px ${F}`;
   for (const l of wrap(x, `Don’t pay ${name ? `“${name}”` : short(addr)}`, W - 160).slice(0, 3)) { x.fillText(l, 80, y); y += 100; }

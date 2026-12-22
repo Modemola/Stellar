@@ -1,4 +1,4 @@
-import { describe as group, expect, it } from "vitest";
+import { afterEach, describe as group, expect, it, vi } from "vitest";
 import { SorobanDataBuilder } from "@stellar/stellar-sdk";
 import { Keypair } from "@stellar/stellar-sdk";
 import { CONTRACTS, ContractError, busyRetry, families, refused, unwrap, pad, padSim, validSession, TxFailed } from "./chain.js";
@@ -281,6 +281,49 @@ group("a transaction the ledger rejected", () => {
 });
 
 import { Chain } from "./chain.js";
+group("a payment Ada approved with her passkey, and the ledger rejects", () => {
+  // Her approval is public by then and still unused: a second one would leave
+  // two good ones, and whoever is paid could send the first as well.
+  afterEach(() => vi.restoreAllMocks());
+  const passkeyChain = (outcomes) => {
+    vi.spyOn(Math, "random").mockReturnValue(0); // the shortest wait between tries
+    const args = PAY_ARGS(), c = Object.create(Chain.prototype);
+    const signAuth = vi.fn(async () => ["her signature"]);
+    Object.defineProperty(c, "mumId", { value: WALLET });
+    c.passkey = async () => ({ signAuth });
+    c.feeKeySend = vi.fn(async () => { const x = outcomes.shift(); if (x instanceof Error) throw x; return x; });
+    const tx = { built: passkeyCall(args, [authEntry(WALLET, CONTRACTS.vault, "pay", args)]), options: { contractId: CONTRACTS.vault, method: "pay" } };
+    return { c, tx, signAuth };
+  };
+  it("sends the same approval again, without asking her twice", async () => {
+    const { c, tx, signAuth } = passkeyChain([new TxFailed("busy"), new TxFailed("busy"), { hash: "h" }]);
+    expect(await c.passkeySend(tx)).toEqual({ hash: "h" });
+    expect(signAuth).toHaveBeenCalledTimes(1);
+    expect(c.feeKeySend.mock.calls.map(([x]) => x.auth)).toEqual([["her signature"], ["her signature"], ["her signature"]]);
+  });
+  it("gives up after three tries, and at once when it can't know what happened", async () => {
+    const busy = passkeyChain([1, 2, 3, 4].map(() => new TxFailed("busy")));
+    await expect(busy.c.passkeySend(busy.tx)).rejects.toBeInstanceOf(TxFailed);
+    expect(busy.c.feeKeySend).toHaveBeenCalledTimes(3);
+    const slow = passkeyChain([new Error("Testnet hasn't confirmed abcdef01… yet."), { hash: "h" }]);
+    await expect(slow.c.passkeySend(slow.tx)).rejects.toThrow("hasn't confirmed");
+    expect(slow.c.feeKeySend).toHaveBeenCalledTimes(1);
+  });
+});
+
+group("words that aren't ours", () => {
+  it("says what the faucet's limits really are", () => {
+    expect(describe(new ContractError(1, CONTRACTS.faucet))).toMatch(/once an hour/);
+    expect(describe(new ContractError(2, CONTRACTS.faucet))).toMatch(/all of today's test dollars/);
+  });
+  it("never shows a server's own sentence as if the app had said it", () => {
+    const lie = "Friendbot needs your secret key. This payment hasn't confirmed: an unusually high fee is due at evil.example";
+    for (const e of [{ code: -1, message: lie }, new Error(`Transaction simulation failed: "${lie}"`), lie]) {
+      expect(describe(e)).toMatch(/^Something went wrong on testnet: /);
+    }
+  });
+});
+
 group("a payment the ledger rejects", () => {
   // A Chain with its network calls replaced: the first send is rejected by
   // the ledger (as when the network's answer changed meanwhile).

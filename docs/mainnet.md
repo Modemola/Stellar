@@ -25,7 +25,7 @@ After `stellar contract build`, `cd scripts && npm ci && npm run mainnet-cost` a
 | `vault` | 45.7 XLM | about 139 XLM |
 | **Together** | **67.8 XLM** | **about 206 XLM** |
 
-These are the network's quotes, which include a safety margin (on testnet, the firewall upload offered 12.5 XLM and was [charged 10.8](https://stellar.expert/explorer/testnet/tx/6c259986bd2bb5921ca1dfe8999a31d9d1fce745cdbeeb2bc7688135970a8847)). Creating the contracts, the council account and the roles adds a few XLM.
+These are the network's quotes, which include a safety margin (on testnet, the firewall upload offered 12.5 XLM and was [charged 10.8](https://stellar.expert/explorer/testnet/tx/77efaf7c676f3fcf9f117c096ea3b074d09a32295c0399f5f3079d30174badf8)). Creating the contracts, the council account and the roles adds a few XLM.
 
 - **Asking for a verdict is free.** `check` runs as a simulation: no fee, no signature. That is all a wallet needs to warn its users.
 - **Storage rent has to be prepaid by someone.** A contract's code pays rent, and ours top it up when called, at the caller's expense. On testnet we found that a quiet spell lands on the next visitor: a vault left idle for a day and a half would have charged 4.6 XLM to open instead of 0.4. Now `npm run renew` prepays everything to the network's maximum of 180 days, and `npm run verify` fails if it runs low. On mainnet that is one scheduled job.

@@ -42,6 +42,11 @@ await Promise.all([
     const scam = await level(dep.payees.scam);
     report(scam > 0 ? "OK" : "FAIL", `the demo scam account is ${scam > 0 ? "flagged" : "NOT flagged"} (level ${scam})`);
   }),
+  check("test faucet", async () => {
+    const faucet = await client(dep.contracts.faucet, Keypair.fromPublicKey(dep.admin.firewall));
+    const used = Number(await read(faucet, "minted_today")) / 1e7 / dep.params.faucetUsdPerDay;
+    report(used < 0.5 ? "OK" : used < 0.95 ? "WARN" : "FAIL", `the test faucet has given out ${n(used * 100, 2)}% of today's limit (at 100% no new visitor can finish set-up; it starts again 24 hours after the day's first claim)`);
+  }),
   check("fees", async () => {
     const [kp, s] = await Promise.all([fundedKey(), settings("configSettingLiveSorobanStateSizeWindow", "configSettingContractLedgerCostV0")]);
     report("OK", "Friendbot gives out test XLM");
