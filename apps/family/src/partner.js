@@ -18,7 +18,6 @@ const firewall = await contract.Client.from({
   contractId: "${CONTRACTS.firewall}",
   networkPassphrase: Networks.TESTNET,
   rpcUrl: "https://soroban-testnet.stellar.org",
-  publicKey: anyExistingAccount, // simulation only: nothing is signed
 });
 const { result: v } = await firewall.check({ recipient, amount, typical: 0n, balance: 0n });
 if (v.level > 0) pauseAndWarn(v); // 1 = caution, 2 = danger; v.flags = families who blocked`;

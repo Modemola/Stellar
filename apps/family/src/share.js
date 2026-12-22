@@ -4,6 +4,7 @@
 // plus a picture of it for chats that show images.
 
 import { families } from "./chain.js";
+import { wholeDollars } from "./format.js";
 
 const F = '"Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif';
 const W = 1080, H = 1350; // 4:5 portrait: fills a phone chat and most feeds
@@ -17,12 +18,11 @@ export function warningUrl(addr, hash, base = location.href) {
   return u.href;
 }
 
-const dollars = (n) => "$" + Math.round(n).toLocaleString("en-US");
 const short = (a) => a.slice(0, 4) + "…" + a.slice(-4);
 
 /** The words that go with a share. First person: it's the visitor who blocked. */
 export function shareText({ amount, scam, flags }, url) {
-  const what = scam ? `a ${dollars(amount)} fake-bank scam` : `a ${dollars(amount)} payment the network didn't trust`;
+  const what = scam ? `a ${wholeDollars(amount)} fake-bank scam` : `a ${wholeDollars(amount)} payment the network didn't trust`;
   return `I just stopped ${what} in Pause, a Stellar testnet demo. My block joins ${families(flags)}, and now every wallet that checks the network is warned. Check it live: ${url}`;
 }
 
@@ -108,7 +108,7 @@ export async function drawCard({ name, addr, amount, flags, scam, url }) {
   // What happened.
   y = H - 270;
   x.fillStyle = "#f2efe9"; x.font = `700 44px ${F}`;
-  x.fillText(scam ? `A ${dollars(amount)} fake-bank scam, stopped.` : `A ${dollars(amount)} payment, stopped.`, 80, y);
+  x.fillText(scam ? `A ${wholeDollars(amount)} fake-bank scam, stopped.` : `A ${wholeDollars(amount)} payment, stopped.`, 80, y);
   x.fillStyle = "#a9a59c"; x.font = `500 34px ${F}`;
   x.fillText("The money went back to Mum’s vault.", 80, y + 52);
 

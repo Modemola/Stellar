@@ -43,16 +43,12 @@ export const warnsWallets = (flags, newToNetwork) => flags >= DANGER_FLAGS || fl
 // The wallets registered to write to the firewall, by name.
 export const WALLETS = Object.fromEntries([[dep.contracts.vault, "Pause"], [dep.contracts.pocket, "Pocket"]].filter(([id]) => id));
 export const families = (n) => (n >= MAX_FLAGS ? `${MAX_FLAGS}+ families` : n === 1 ? "1 family" : `${n} families`);
-// Reads are simulations and sign nothing, but need an existing account as
-// their source: use the public firewall council account.
-const READ_SOURCE = dep.admin.firewall;
-
 // A contract's interface (which values are addresses, numbers, text…) comes
 // from its code on the network. Trust that code only if its SHA-256 matches
 // the hash pinned in deployments/testnet.json: a lying RPC server must not be
 // able to retype a field and smuggle script into the page.
 const PINNED = Object.fromEntries(Object.entries(dep.wasmHashes).map(([name, h]) => [dep.contracts[name], h]));
-const wasms = new Map();
+const specs = new Map();
 export const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 export function checkWasm(contractId, wasm, digest) {
   if (!PINNED[contractId] || hex(digest) !== PINNED[contractId]) {
@@ -60,25 +56,25 @@ export function checkWasm(contractId, wasm, digest) {
   }
   return wasm;
 }
-function verifiedWasm(contractId) {
-  if (!wasms.has(contractId)) {
+function verifiedSpec(contractId) {
+  if (!specs.has(contractId)) {
     const p = (async () => {
       const wasm = await busyRetry(() => new rpc.Server(RPC).getContractWasmByContractId(contractId));
-      return checkWasm(contractId, wasm, await crypto.subtle.digest("SHA-256", wasm));
+      return contract.Spec.fromWasm(checkWasm(contractId, wasm, await crypto.subtle.digest("SHA-256", wasm)));
     })();
-    p.catch(() => wasms.delete(contractId)); // a network blip must not stick
-    wasms.set(contractId, p);
+    p.catch(() => specs.delete(contractId)); // a network blip must not stick
+    specs.set(contractId, p);
   }
-  return wasms.get(contractId);
+  return specs.get(contractId);
 }
 async function pinnedClient(contractId, opts) {
-  return contract.Client.fromWasm(await verifiedWasm(contractId), { contractId, networkPassphrase: PASS, rpcUrl: RPC, server: new Server(RPC), fee: INCLUSION_FEE, ...opts });
+  return new contract.Client(await verifiedSpec(contractId), { contractId, networkPassphrase: PASS, rpcUrl: RPC, server: new Server(RPC), fee: INCLUSION_FEE, ...opts });
 }
 
 const readers = new Map();
 export function reader(contractId) {
   if (!readers.has(contractId)) {
-    const p = pinnedClient(contractId, { publicKey: READ_SOURCE });
+    const p = pinnedClient(contractId); // a read is a simulation: no account, nothing signed
     p.catch(() => readers.delete(contractId)); // a network blip must not stick
     readers.set(contractId, p);
   }

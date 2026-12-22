@@ -42,8 +42,7 @@ try {
   const fw = await contract.Client.fromWasm(wasm, {
     contractId: firewall,
     networkPassphrase: PASSPHRASE,
-    rpcUrl: RPC_URL,
-    publicKey: dep.admin.firewall, // simulation only: nothing is signed
+    rpcUrl: RPC_URL, // no account needed: a read is a simulation, nothing is signed
   });
   const tx = await fw.check({ recipient, amount: BigInt(Math.round(amount * 1e7)), typical: 0n, balance: 0n });
   // Which registered wallets the blocks came from (names are extra; the

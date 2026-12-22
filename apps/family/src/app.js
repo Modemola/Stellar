@@ -10,12 +10,10 @@ import {
 import { createNet } from "./net.js";
 import { drawCard, shareText, toBlob, warningUrl } from "./share.js";
 import { KINDS, makeWallet, short } from "./wallet.js";
+import { brief, money, timeOfDay } from "./format.js";
 
 const $ = (id) => document.getElementById(id);
 const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-const money = (n) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-// For a narrow column: whole dollars, and $1.2M once the full number wouldn't fit.
-const brief = (n) => (n < 1e5 ? money(n).replace(".00", "") : "$" + n.toLocaleString("en-US", { notation: "compact", maximumSignificantDigits: 3 }));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Only a real transaction hash (64 hex characters) ever becomes a link.
 const txLink = (h, label = "view on explorer ↗") => (/^[0-9a-f]{64}$/.test(h) ? `<a class="tx" href="${txUrl(h)}" target="_blank" rel="noopener">${label}</a>` : "");
@@ -44,6 +42,11 @@ const SCAM = { id: "scam", ...PAYEES.scam, note: "New payee: from the call", col
 const NAMES = { ...RETIRED, ...Object.fromEntries(PHARMACIES.map((p) => [p.address, p.label])), [SCAM.address]: SCAM.label };
 const AMTS = [30, 120, 900];
 
+// Start-up in slices. Loading the Stellar library, making two test accounts
+// and the first render each take a while on a slow phone: let the browser
+// paint and take taps in between.
+const slice = () => new Promise((go) => setTimeout(go));
+await slice();
 let session = loadSession();
 let chain = new Chain(session);
 if (session.pharmacy) PHARM.address = session.pharmacy;
@@ -207,7 +210,7 @@ async function setup() {
     await choosing; // don't pull the sheet away under the wallet chooser
     const inSetup = $("setup").contains(document.activeElement);
     await closeSetup();
-    if (scrollY < 40) showStep(); // not if they have scrolled it themselves
+    requestAnimationFrame(() => { if (scrollY < 40) showStep(); }); // not if they have scrolled it themselves
     if (inSetup || lostFocus()) focusOn($("btn-send"));
     say("Set-up done. Step 1 of 3: Ada needs her blood-pressure pills. Her $30 to Lagos Pharmacy is ready to send.");
     try { await accepting; } catch (e) {
@@ -1089,10 +1092,11 @@ setInterval(() => { if (!document.hidden && session.stage !== "new") refresh(); 
 setInterval(() => { if (!document.hidden) refreshRadar(); }, 10000);
 
 // The phones' status bars show the visitor's real time.
-const clock = () => { const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, ""); for (const e of document.querySelectorAll(".sclock")) e.textContent = t; };
+const clock = () => { const t = timeOfDay(new Date()); for (const e of document.querySelectorAll(".sclock")) e.textContent = t; };
 clock(); setInterval(clock, 15000);
 
 // ------------------------------------------------------------------- start
+await slice();
 const net = createNet($("net"), () => [...document.querySelectorAll(".top .brand,.top h1,.top p,.top .live,.top .bar,.how,.phone,.legend")], { fill: true });
 setTab("o");
 $("partner-link").href = `./partner.html?addr=${encodeURIComponent(SCAM.address)}`;
