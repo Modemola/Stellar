@@ -114,7 +114,7 @@ None of them found a way to move an owner's money without the owner's signature.
 | W2 (high) | The SDK took each contract's interface from the RPC unchecked, so a lying server could retype a field and inject script through the radar list. Proven by the reviewer. | The app trusts contract code only if its SHA-256 matches the hash pinned in `deployments/testnet.json`, and escapes every value it shows. | Replayed: the tampered code is refused and the radar shows "Couldn't load" instead; unit test "trusts contract code only if it matches the pinned hash" |
 | W3 (medium) | No Content-Security-Policy. | Built pages carry a CSP: only the app's own scripts; connections only to the testnet RPC and Friendbot; no plugins, forms or base changes. `no-referrer` too. | Full set-up on the built app with zero CSP violations |
 | W4 (medium) | The partner page said "Clear: send it" for any brand-new account, so a scammer could send `partner.html?addr=<scam>` as a "verified by Pause" badge. | "Clear: no warnings", "No warnings is not the same as safe", and an address from a link is labelled as such. New accounts now get "caution" for $50 or more (P1). | Replayed: $20 / $900 / $1,000,000 to a fresh account |
-| W5 (low) | Nothing was checked before signing, so a lying server could pad fees. | Before signing: exactly one call, to the pinned contract and method, authorised only by the signer, fee at most 5 test XLM. | Unit tests "before signing" |
+| W5 (low) | Nothing was checked before signing, so a lying server could pad fees. | Before signing: exactly one call, to the pinned contract and method, authorised only by the signer, fee capped (5 test XLM at first; 400 since Dec 22, see "Rent spike"). | Unit tests "before signing" |
 | W6 (low) | The app could be framed by another site (clickjacking), and "Start over" discarded keys without asking. | It refuses to run in a frame and shows only "Open Pause in its own tab". "Start over" asks first. | Loaded in a frame: only the link is shown |
 | W7 (low) | A test hook exposed the signing keys to the browser console. | The hook keeps only display state. | code |
 | known | GitHub Pages shares one origin across an account's sites, so the demo keys in `localStorage` are only as safe as the account's other Pages sites. | Documented: throwaway testnet keys; a real wallet would use a passkey and its own domain. | `docs/threat-model.md` |
@@ -278,3 +278,9 @@ Until now every visitor used keys the app made. Now a visitor can sign for Ada w
 - Six runs at once again (both wallet stand-ins, the real web wallet, the passkey, the story and the 8 paths): all passed, with no retry. The wallet test also had a fault of its own, now fixed: on a second try it read the first try's message.
 
 **Still weak:** the real Freighter extension has not been run, only a stand-in speaking its protocol. Safari has not been run.
+
+## Rent spike on testnet (Dec 22, 2026)
+
+New visitors could not finish set-up: "Testnet asked for an unusually high fee (5.6 test XLM)". Nothing in this repo had changed. All of testnet's stored data had just passed the network's 7.0 GB target, and above that target Soroban multiplies storage rent steeply. Opening a vault, which pays 60 days' rent for one record, went from 0.49 test XLM (ledger 6377812) to 8.3 within hours, over the app's own 5 XLM limit.
+
+The limit is now 400 test XLM. Test XLM is free and each account here starts with 10,000 of it, so on testnet the limit only has to stop an absurd fee. Mainnet has its own storage target and prices and would need a tight limit.

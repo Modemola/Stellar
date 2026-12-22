@@ -135,8 +135,8 @@ group("before signing", () => {
     expect(() => checkBuilt(built(CONTRACTS.vault, "withdraw"), CONTRACTS.vault, "cancel")).toThrow(/wasn't signed/);
     expect(() => checkBuilt(built(CONTRACTS.vault, "cancel", String(MAX_FEE + 1n)), CONTRACTS.vault, "cancel")).toThrow(/wasn't signed/);
     let tooHigh;
-    try { checkBuilt(built(CONTRACTS.vault, "cancel", "800000000"), CONTRACTS.vault, "cancel"); } catch (e) { tooHigh = e; }
-    expect(describe(tooHigh)).toBe("Testnet asked for an unusually high fee (80.0 test XLM), so this wasn't signed. Nothing was sent.");
+    try { checkBuilt(built(CONTRACTS.vault, "cancel", "4200000000"), CONTRACTS.vault, "cancel"); } catch (e) { tooHigh = e; }
+    expect(describe(tooHigh)).toBe("Testnet asked for an unusually high fee (420.0 test XLM), so this wasn't signed. Nothing was sent.");
   });
   it("refuses authorisation that would need another signature", () => {
     const b = built(CONTRACTS.vault, "cancel");
