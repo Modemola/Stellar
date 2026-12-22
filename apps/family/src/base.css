@@ -1,13 +1,19 @@
 /* Look and motion from prototype/ (measured there; transform/opacity-only motion). */
 /* ---------- g1: plain, functional ---------- */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#5d5d66,#a9a9b3);--line:light-dark(#d9d9de,#34343a);--card:light-dark(#f4f4f6,#1c1c20);--acc:#2b59ff;--hold:light-dark(#0a6ab8,#7cc7ff);--holdbg:light-dark(#e6f3ff,#10263a);--bad:#d2412f;--good:light-dark(#0b7a5c,#4fd1a5)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#141414,#f2f2f2);--mute:light-dark(#5d5d66,#a9a9b3);--line:light-dark(#d9d9de,#34343a);--card:light-dark(#f4f4f6,#1c1c20);--acc:#2b59ff;--hold:light-dark(#0a6ab8,#7cc7ff);--holdbg:light-dark(#e6f3ff,#10263a);--bad:#d2412f;--badtxt:light-dark(#b5301f,#ff8d7a);--good:light-dark(#0b7a5c,#4fd1a5)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer}
-button:focus-visible,.rrow:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-button[disabled]{opacity:.45;cursor:default}
+button:focus-visible,.rrow:focus-visible,a:focus-visible,input:focus-visible,pre:focus-visible{outline:3px solid light-dark(#2b59ff,#8fb4ff);outline-offset:2px}
+.call :focus-visible{outline-color:#8fb4ff}
+/* Headings and results that receive focus so a screen reader starts there. */
+[tabindex="-1"]:focus{outline:none}
+/* For screen readers only. */
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.nojs{position:fixed;inset:auto 16px 16px;z-index:50;margin:0;padding:14px 16px;border-radius:14px;background:#b5301f;color:#fff;font-weight:700}
+button[disabled],button[aria-disabled=true]{opacity:.45;cursor:default}
 .top{padding:20px max(16px,4vw) 8px;max-width:1240px;margin:0 auto}
 h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 6px}
 .top p{margin:0;color:var(--mute);max-width:62ch}
@@ -19,16 +25,17 @@ h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 6px}
 .stage{display:grid;grid-template-columns:repeat(2,minmax(0,380px));justify-content:center;gap:clamp(16px,4vw,56px);padding:16px max(16px,4vw) 40px}
 .phone{border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;min-height:640px;position:relative;overflow:hidden}
 .who{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.who h2{margin:0;font:inherit}
 .who b{font-size:18px}
 .who span{color:var(--mute);font-size:14px}
 .bal{font-size:40px;font-weight:700;line-height:1.1}
 .lbl{color:var(--mute);font-size:14px}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .pay{display:grid;grid-template-columns:1fr;gap:8px}
-.pay button{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pay button{text-align:left;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
 .pay button[aria-pressed=true]{border-color:var(--acc);outline:2px solid var(--acc)}
 .tag{font-size:13px;color:var(--mute)}
-.tag.new{color:var(--bad);font-weight:600}
+.tag.new{color:var(--badtxt);font-weight:600}
 .amts button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .send{background:var(--acc);color:#fff;border:0;font-weight:700;width:100%;min-height:52px}
 .warn{background:light-dark(#fff1ee,#3a1a15);border:1px solid light-dark(#f3c5bb,#6b2c22);border-radius:12px;padding:10px 12px;font-size:14px;display:none}
@@ -44,7 +51,7 @@ h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 6px}
 .hold .acts{grid-column:1/-1;display:flex;gap:8px}
 .hold .acts button{flex:1}
 .status{font-weight:700}
-.st-blocked{color:var(--bad)}.st-released,.st-approved,.st-instant{color:var(--good)}.st-undone,.st-returned{color:var(--mute)}
+.st-blocked{color:var(--badtxt)}.st-released,.st-approved,.st-instant{color:var(--good)}.st-undone,.st-returned{color:var(--mute)}
 .feed{display:flex;flex-direction:column;gap:6px;font-size:14px;margin-top:auto}
 .feed div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:6px}
 .slot{border:1px solid var(--line);border-radius:14px;padding:14px;min-height:196px}

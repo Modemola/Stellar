@@ -13,12 +13,12 @@
 .wrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .wlive{display:flex;white-space:nowrap;align-items:center;gap:7px;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
 .wlive i{width:7px;height:7px;border-radius:50%;background:currentColor}
-.l2 .wlive{color:var(--bad)}
+.l2 .wlive{color:var(--badtxt)}
 .wcard .pv{flex:none;min-width:84px;text-align:center;font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:5px 12px;border-radius:999px;color:#fff;background:var(--bad)}
 .wcard .pv.wait{color:transparent;background:light-dark(#eceae5,#2c2a26)}
 .wcard .pv.lv1{background:var(--amber);color:light-dark(#fff,#1d1c1a)}
-.wcard .pv.lv0{background:var(--mute)}
-.wcard .pv.none{background:var(--mute)}
+.wcard .pv.lv0,.wcard .pv.none{background:light-dark(#5d5d66,#5f5f69)}
+.wfacts.wait{visibility:hidden}
 #whead{margin:16px 0 6px;font-size:clamp(28px,7.5vw,40px);line-height:1.08;letter-spacing:-.03em;text-wrap:balance}
 .wname{font-weight:700;color:var(--ink)!important}
 .waddr{font-family:ui-monospace,monospace;font-size:13.5px!important;word-spacing:.2em;overflow-wrap:anywhere}

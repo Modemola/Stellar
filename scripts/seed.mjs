@@ -1,10 +1,11 @@
-// Gives the demo pharmacy its good standing on testnet, the same way any
-// recipient earns it: three established families, each with its own
+// Gives the demo pharmacy, and any spares (new-pharmacy.mjs --spare), their
+// good standing on testnet, the same way any recipient earns it: three established families, each with its own
 // guardian, pay it $60 (over the firewall's $50 minimum) through the vault.
 // Writes every transaction hash to ../deployments/testnet-seed.json.
 //
 //   cd scripts && npm install && npm run seed
 //
+// Pharmacies that already have it are skipped.
 // The scam account gets no seed: its flags only come from real blocks by
 // families using the app (and the e2e tests, which are such families).
 import { writeFileSync, readFileSync } from "node:fs";
@@ -13,6 +14,8 @@ import { client, dollars, fundedKey, invoke, read, EXPLORER } from "./lib.mjs";
 const dep = JSON.parse(readFileSync("../deployments/testnet.json", "utf8"));
 const { vault, faucet, firewall } = dep.contracts;
 const pharmacy = dep.payees.pharmacy.address;
+const spares = (dep.sparePharmacies || []).map((p) => p.address);
+const OUT = "../deployments/testnet-seed.json";
 const steps = [];
 const step = (what, hash) => {
   steps.push({ what, tx: hash });
@@ -32,32 +35,48 @@ async function family(n) {
   return { mum, vm, me };
 }
 
+// Only the ones still new to the network.
+const reader = await client(firewall, await fundedKey());
+const standing = async (a) => {
+  const [rec, v] = await Promise.all([read(reader, "recipient", { recipient: a }), read(reader, "check", { recipient: a, amount: dollars(30), typical: 0n, balance: 0n })]);
+  return { vouches: rec?.vouches?.length ?? 0, isNew: v.new_to_network };
+};
+const todo = [];
+for (const a of [pharmacy, ...spares]) if ((await standing(a)).isNew) todo.push(a);
+if (!todo.length) { console.log("Every demo pharmacy already has its standing. Nothing to do."); process.exit(0); }
+const nameOf = (a) => (a === pharmacy ? "the pharmacy" : `spare pharmacy ${spares.indexOf(a) + 1}`);
+
 const fams = [];
 for (let n = 1; n <= 3; n++) fams.push(await family(n));
 await new Promise((r) => setTimeout(r, 12_000));
 // While the pharmacy is still new to the network, each $60 payment waits the
 // short pause (testnet: 2 minutes); then anyone can release it.
 const held = [];
-for (const [i, f] of fams.entries()) {
-  const r = await invoke(f.vm, "pay", { owner: f.me, to: pharmacy, amount: dollars(60) });
+for (const to of todo) for (const [i, f] of fams.entries()) {
+  const r = await invoke(f.vm, "pay", { owner: f.me, to, amount: dollars(60) });
   if (r.result.sent || r.result.verdict.level !== 1) throw new Error("a new recipient should get a short pause");
-  step(`family ${i + 1}: established, pays the pharmacy $60 (short pause: new to the network)`, r.hash);
-  held.push({ f, i, id: r.result.hold_id });
+  step(`family ${i + 1}: established, pays ${nameOf(to)} $60 (short pause: new to the network)`, r.hash);
+  held.push({ f, i, to, id: r.result.hold_id });
 }
 console.log(`    (waiting ${dep.params.vault.hold_short + 5}s for the pauses to end)`);
 await new Promise((r) => setTimeout(r, (dep.params.vault.hold_short + 5) * 1000));
-for (const { f, i, id } of held) {
-  step(`family ${i + 1}: pause over, payment released (vouches)`, (await invoke(f.vm, "release", { hold_id: id })).hash);
+for (const { f, i, to, id } of held) {
+  step(`family ${i + 1}: pause over, payment to ${nameOf(to)} released (vouches)`, (await invoke(f.vm, "release", { hold_id: id })).hash);
 }
 
-const fw = await client(firewall, fams[0].mum);
-const rec = await read(fw, "recipient", { recipient: pharmacy });
-const v = await read(fw, "check", { recipient: pharmacy, amount: dollars(30), typical: 0n, balance: 0n });
-console.log(`pharmacy: ${rec.vouches.length} vouches, new to network: ${v.new_to_network}`);
-if (v.new_to_network) throw new Error("the pharmacy should now be known");
-writeFileSync("../deployments/testnet-seed.json", JSON.stringify({
-  ranAt: new Date().toISOString(),
-  purpose: "Three established families with distinct guardians pay the demo pharmacy $60 each, so it is known to the network.",
-  pharmacy, vouches: rec.vouches.length, steps,
-}, null, 2) + "\n");
+const vouches = {};
+for (const a of todo) {
+  const st = await standing(a);
+  vouches[a] = st.vouches;
+  console.log(`${nameOf(a)}: ${st.vouches} vouches, new to network: ${st.isNew}`);
+  if (st.isNew) throw new Error(`${nameOf(a)} should now be known`);
+}
+// Seeding only spares adds to the record of the main pharmacy's own seeding.
+const run = { ranAt: new Date().toISOString(), vouches, steps };
+let old = {};
+try { old = JSON.parse(readFileSync(OUT, "utf8")); } catch { /* first run */ }
+const main = todo.includes(pharmacy)
+  ? { ranAt: run.ranAt, purpose: "Three established families with distinct guardians pay the demo pharmacy $60 each, so it is known to the network.", pharmacy, vouches: vouches[pharmacy], steps }
+  : old;
+writeFileSync(OUT, JSON.stringify(todo.some((a) => a !== pharmacy) ? { ...main, spares: run } : main, null, 2) + "\n");
 console.log("\nSeed done.");

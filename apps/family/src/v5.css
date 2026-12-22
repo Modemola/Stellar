@@ -4,10 +4,10 @@
 
 /* ---------- lettering ---------- */
 @font-face{font-family:"Schibsted Grotesk";src:url(./fonts/schibsted-grotesk.woff2) format("woff2");font-weight:400 900;font-style:normal;font-display:optional;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-:root{--page:light-dark(#efece6,#141311);--amber:light-dark(#9a6a00,#f2c14e);--ease:cubic-bezier(.2,.9,.25,1)}
+:root{--page:light-dark(#efece6,#141311);--amber:light-dark(#855a00,#f2c14e);--ease:cubic-bezier(.2,.9,.25,1)}
 .g5 body{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
 .g5 .dur{font-variant-numeric:tabular-nums}
-.g5 .bal .c{font-size:.5em;font-weight:700;color:var(--mute);letter-spacing:0;margin-left:1px}
+.g5 .bal .c{display:inline-block;font-size:.5em;font-weight:700;color:var(--mute);letter-spacing:0;margin-left:1px}
 
 /* ---------- brand + header ---------- */
 .mark{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:34px;height:34px;border-radius:11px;background:var(--ink);flex:none}
@@ -41,8 +41,8 @@
 .g5 .amts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .g5 .amts button{font-weight:600}
 .g5 .pay button{transition:transform .12s,box-shadow .2s,border-color .2s}
-.g5 .tag.new{background:light-dark(#fde8e4,#3a1a15);color:var(--bad);border-radius:999px;padding:3px 9px;font-size:12px;line-height:1.3;text-align:right}
-@media(hover:hover){.g5 .pay button:hover,.g5 .amts button:hover{border-color:light-dark(#cfcac0,#4a4740)}.g5 .send:not([disabled]):hover{filter:brightness(1.12)}}
+.g5 .tag.new{background:light-dark(#fde8e4,#3a1a15);color:var(--badtxt);border-radius:999px;padding:3px 9px;font-size:12px;line-height:1.3;text-align:right}
+@media(hover:hover){.g5 .pay button:hover,.g5 .amts button:hover{border-color:light-dark(#cfcac0,#4a4740)}.g5 .send:not([disabled],[aria-disabled=true]):hover{filter:brightness(1.12)}}
 .g5 .send{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.2;padding:8px 14px;transition:transform .12s,background-color .25s,filter .2s}
 .g5 .send small{font-size:13px;font-weight:600;opacity:.78}
 .g5 .send.risky{background:light-dark(#2a1410,#f4d7cf);color:light-dark(#fff,#2a1410)}
@@ -59,7 +59,7 @@
 .g5 .ring circle{stroke-width:5}
 .hd{display:flex;flex-direction:column;gap:2px}
 .kick{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--hold)}
-.hold.lv2 .kick{color:var(--bad)}
+.hold.lv2 .kick{color:var(--badtxt)}
 .hold.lv1 .kick{color:var(--amber)}
 .g5 .hold.done .kick{color:var(--mute)}
 .g5 .hold.done h3{padding-right:0}
@@ -68,7 +68,7 @@
 .g5 .hold p{font-size:13.5px;line-height:1.35}
 .chips{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
 .chips span{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:light-dark(#ffffffb3,#ffffff14);box-shadow:0 0 0 1px light-dark(#b9dcfa,#1f4a6e) inset}
-.chips span.bad{color:var(--bad);box-shadow:0 0 0 1px light-dark(#f2c2b7,#5a2a21) inset}
+.chips span.bad{color:var(--badtxt);box-shadow:0 0 0 1px light-dark(#f2c2b7,#5a2a21) inset}
 .g5 .hold.done{grid-template-columns:auto minmax(0,1fr)}
 .g5 .hold.done .ring{opacity:1}
 .g5 .hold.done .ring .bg{stroke:light-dark(#e3dfd7,#34322d)}
@@ -92,7 +92,7 @@
 .g5 .slot.alert:not(.done){position:relative}
 .g5 .slot.alert:not(.done)::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 3px var(--bad);opacity:0;pointer-events:none;animation:alertpulse 1.2s ease-out 3}
 @keyframes alertpulse{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.04)}}
-.ah{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--bad)}
+.ah{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--badtxt)}
 .ah i{width:8px;height:8px;border-radius:50%;background:var(--bad)}
 .g5 .slot h3{letter-spacing:-.01em}
 .g5 .block{display:inline-flex;align-items:center;justify-content:center;gap:8px}
@@ -131,16 +131,16 @@
 .prog i{display:block;height:100%;background:var(--hold);transform-origin:left;transform:scaleX(0);transition:transform .7s var(--ease)}
 /* The claim, first: a live read of the shared firewall while set-up runs. */
 .proof{display:grid;gap:6px;padding:14px 16px;border-radius:18px;background:light-dark(#fdf3f0,#271815);box-shadow:0 0 0 1px light-dark(#f2c9bf,#55291f) inset}
-.proof .pk{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--bad)}
+.proof .pk{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--badtxt)}
 .proof .pk i{width:7px;height:7px;border-radius:50%;background:currentColor}
 .proof>b{font-size:18px;line-height:1.2;text-wrap:balance}
 .setup .proof p{font-size:14.5px;color:light-dark(#4a4744,#cfcac2)}
-.proof .ptop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.proof .ptop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .proof .pv{flex:none;min-width:76px;text-align:center;font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:4px 10px;border-radius:999px;color:#fff;background:var(--bad)}
 .proof .pv.wait{color:transparent;background:light-dark(#f2d6ce,#41241e)}
-.proof .pv.lv1{background:var(--amber)}
-.proof .pv.lv0{background:light-dark(#17804a,#2f9e62)}
-.proof .pv.none{background:var(--mute)}
+.proof .pv.lv1{background:var(--amber);color:light-dark(#fff,#1d1c1a)}
+.proof .pv.lv0{background:light-dark(#17804a,#1f7f4c)}
+.proof .pv.none{background:light-dark(#5d5d66,#5f5f69)}
 .proof small{font-size:12.5px;color:var(--mute);line-height:1.4}
 .proof a{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0 -12px;font-weight:700;color:light-dark(#1d4fd6,#8fb4ff);text-decoration:none}
 .g5 .steps li{grid-template-columns:22px minmax(0,1fr) auto}
@@ -177,7 +177,7 @@
 
 @media(prefers-reduced-motion:reduce){.g5 *,.g5 *::before,.g5 *::after{animation:none!important;transition:none!important}.spread .dots i::after{opacity:1;transform:none}}
 /* Very small phones: a tighter pause card so the status area keeps its size. */
-@media(max-width:360px){#galert{--galert:372px}.g5 .hold{padding:12px;gap:8px 10px}.dial{width:58px;height:58px}.dial .t{font-size:14px}.g5 .hold h3{font-size:15.5px}.g5 .hold p{font-size:13px}.kick{font-size:11px}.chips span{font-size:12px;padding:3px 8px}}
+@media(max-width:360px){#galert{--galert:372px}.g5 .hold{padding:12px;gap:8px 10px}.dial{width:58px;height:58px}.dial .t{font-size:14px}.g5 .hold h3{font-size:15.5px}.g5 .hold p{font-size:13px}.kick{font-size:11.5px}.chips span{font-size:12px;padding:3px 8px}}
 
 /* Tolu's card: the warning travelling across wallets (see playMini). */
 .mininet{position:relative;height:48px;margin:10px 0 4px;border-radius:14px;overflow:hidden;contain:strict;background:light-dark(#e3f3ea,#10201a)}
@@ -319,17 +319,20 @@
 @media(max-width:760px){
   .g5 .home .ph-hide{display:none}
   .g5 .home .ph-only{display:inline}
-  .g5 .home{position:relative}
-  .g5 .home .live{position:absolute;right:max(16px,4vw);top:15px;margin:0;font-size:13px;padding:5px 10px}
+  /* The badge shares the logo's row, and drops below it when text is large. */
+  .g5 .home{display:flex;flex-wrap:wrap;align-items:flex-start}
+  .g5 .home>*{flex:0 0 100%}
+  .g5 .home .brand{flex:none;order:-2}
+  .g5 .home .live{flex:none;order:-1;margin:3px 0 6px auto;font-size:13px;padding:5px 10px}
   .g5 .home h1{margin-bottom:4px}
   .g5 .home p{font-size:14.5px}
-  .g5 .home .bar{margin-top:10px;flex-wrap:nowrap}
+  .g5 .home .bar{margin-top:10px}
   .g5 .home .bar button,.g5 .home .bar a.btn{white-space:nowrap}
   .g5 .home .how{margin-top:10px}
   .g5 .home .how li{padding:8px 6px;flex-direction:row;justify-content:center;gap:6px;text-align:left}
   .g5 .home .how .hi{width:24px;height:24px;border-radius:8px;margin:0;flex:none}
   .g5 .home .how .hi svg{width:15px;height:15px}
-  .g5 .home .how b{font-size:12px}
+  .g5 .home .how b{font-size:12px;overflow-wrap:anywhere}
 }
 @media(max-width:360px){.g5 .home .how li{flex-direction:column;text-align:center;gap:3px}}
 /* No drawn phone frame on real phones, so no room for its notch above set-up. */
@@ -360,3 +363,5 @@
 @media(prefers-reduced-motion:reduce){.shr .share,.sharebox{animation:none}}
 /* The smallest phones: three buttons share one row. */
 @media(max-width:374px){.g5 .home .bar{gap:5px}.g5 .home .bar button,.g5 .home .bar a.btn{font-size:13px;padding:0 9px;letter-spacing:-.01em}}
+/* Windows high contrast removes backgrounds: give shapes an edge. */
+@media(forced-colors:active){.phone,.setup,.call,.toast.on,.hold,.slot,.task,.calmcard,.pcard,.wcard,.proof,.bar a.btn,.cta,button,.tag,.pv{border:1px solid CanvasText!important}button[aria-pressed=true]{border:3px solid Highlight!important}.steps li.ok .ic,.dot.on,.d{forced-color-adjust:none}}

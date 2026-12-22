@@ -160,7 +160,7 @@ function sign(xdr) {
       await page.click("#btn-send");
       const got = await Promise.race([
         page.waitForSelector(".hold:not(.done) a.tx", { timeout: 90000 }).then(() => "held"),
-        toast(page, /Please try again/).then(() => "busy"),
+        toast(page, /Please try again/).then(() => "busy", () => new Promise(() => {})), // no news isn't busy
       ]);
       if (got === "held") return;
       mark("testnet was busy; sending again"); await pick("scam", amount, /waits/);
@@ -175,7 +175,8 @@ function sign(xdr) {
   mark("Tolu blocked it: " + (await text(page, "#galert")).slice(0, 90));
 
   await page.reload();
-  await page.waitForFunction(() => document.getElementById("setup").hidden && !/^\$0\.00$/.test(document.getElementById("bal").textContent.trim()), null, { timeout: 60000 });
+  // Pick a payment at once, before the account has loaded: it must still be checked.
+  await page.waitForFunction(() => document.getElementById("setup").hidden, null, { timeout: 60000 });
   await pick("scam", 120, /waits/); await sendHeld(120);
   await page.click("#btn-undo");
   await page.waitForFunction(() => /Undone/.test(document.getElementById("oslot").textContent), null, { timeout: 90000 });

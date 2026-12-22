@@ -114,7 +114,7 @@ None of them found a way to move an owner's money without the owner's signature.
 | W2 (high) | The SDK took each contract's interface from the RPC unchecked, so a lying server could retype a field and inject script through the radar list. Proven by the reviewer. | The app trusts contract code only if its SHA-256 matches the hash pinned in `deployments/testnet.json`, and escapes every value it shows. | Replayed: the tampered code is refused and the radar shows "Couldn't load" instead; unit test "trusts contract code only if it matches the pinned hash" |
 | W3 (medium) | No Content-Security-Policy. | Built pages carry a CSP: only the app's own scripts; connections only to the testnet RPC and Friendbot; no plugins, forms or base changes. `no-referrer` too. | Full set-up on the built app with zero CSP violations |
 | W4 (medium) | The partner page said "Clear: send it" for any brand-new account, so a scammer could send `partner.html?addr=<scam>` as a "verified by Pause" badge. | "Clear: no warnings", "No warnings is not the same as safe", and an address from a link is labelled as such. New accounts now get "caution" for $50 or more (P1). | Replayed: $20 / $900 / $1,000,000 to a fresh account |
-| W5 (low) | Nothing was checked before signing, so a lying server could pad fees. | Before signing: exactly one call, to the pinned contract and method, authorised only by the signer, fee at most 5 test XLM. | Unit tests "before signing" |
+| W5 (low) | Nothing was checked before signing, so a lying server could pad fees. | Before signing: exactly one call, to the pinned contract and method, authorised only by the signer, fee capped (5 test XLM at first; 400 since Dec 22, see "Rent spike"). | Unit tests "before signing" |
 | W6 (low) | The app could be framed by another site (clickjacking), and "Start over" discarded keys without asking. | It refuses to run in a frame and shows only "Open Pause in its own tab". "Start over" asks first. | Loaded in a frame: only the link is shown |
 | W7 (low) | A test hook exposed the signing keys to the browser console. | The hook keeps only display state. | code |
 | known | GitHub Pages shares one origin across an account's sites, so the demo keys in `localStorage` are only as safe as the account's other Pages sites. | Documented: throwaway testnet keys; a real wallet would use a passkey and its own domain. | `docs/threat-model.md` |
@@ -278,3 +278,44 @@ Until now every visitor used keys the app made. Now a visitor can sign for Ada w
 - Six runs at once again (both wallet stand-ins, the real web wallet, the passkey, the story and the 8 paths): all passed, with no retry. The wallet test also had a fault of its own, now fixed: on a second try it read the first try's message.
 
 **Still weak:** the real Freighter extension has not been run, only a stand-in speaking its protocol. Safari has not been run.
+
+## Rent spike on testnet (Dec 22, 2026)
+
+New visitors could not finish set-up: "Testnet asked for an unusually high fee (5.6 test XLM)". Nothing in this repo had changed. All of testnet's stored data had just passed the network's 7.0 GB target, and above that target Soroban multiplies storage rent steeply. Opening a vault, which pays 60 days' rent for one record, went from 0.49 test XLM (ledger 6377812) to 8.3 within hours (and to 34 an hour later), over the app's own 5 XLM limit.
+
+**First fix, the same hour:** the limit went to 400 test XLM. Test XLM is free and each account here starts with 10,000 of it, so on testnet the limit only has to stop an absurd fee. Mainnet has its own storage target and prices and would need a tight limit.
+
+**Second fix, because the first runs out.** Testnet was growing by about 27 MB an hour. At that pace the fee would pass 429 XLM, the most an ordinary transaction's fee field can hold, within a day, and the SDK can't even assemble such a transaction. Past 150 XLM the app now lets Ada sign with a fee of 100 stroops, and Tolu's throwaway key in the same browser pays the real fee through a fee-bump transaction, whose field is far larger (`apps/family/src/fees.js`). The app's limit is now 4,000 test XLM.
+
+| Check | Result |
+|---|---|
+| A fee-bump declaring 500 XLM, sent to testnet | Accepted; charged the real 7.2 XLM, all to the payer |
+| The full story, the passkey story and both wallet stories with every fee forced through a fee-bump (`e2e/bigfee.cjs`) | Pass on testnet |
+| Unit tests: the big fee is set aside, the signed call inside is unchanged, the limit still refuses | Pass |
+
+**What is left.** Creating a *passkey* wallet goes through the passkey kit, which pays in the ordinary way, so that option would stop above 429 XLM. So would deploying your own copy of the contracts with `npm run deploy`: contract code is large, and its rent rises by the same factor. The deployed contracts have their rent paid for about 180 days, so the live demo needs neither.
+
+## Accessibility, broken networks and odd input (Dec 22)
+
+Checked by playing the whole story with the keyboard only, scanning every state with axe-core (WCAG 2.2 A and AA, plus its best-practice rules), and breaking the network in four ways: offline, never answering, server errors, and a Wi-Fi login page in the way.
+
+| Found | Fixed |
+|---|---|
+| Keyboard focus was lost after Send, the phone ringing, Answer, Hang up and Block, and Tab reached buttons hidden behind set-up and the call | Focus goes to the next thing that matters; covered screens can't be reached; Escape closes the wallet chooser |
+| Screen readers weren't told that a payment was paused, that Tolu had an alert, or what the caller was saying | All announced, and the caller's lines are read as they appear |
+| Eight kinds of small text just under the 4.5:1 contrast rule | All at or above it, light and dark; high-contrast mode has visible edges |
+| Large text pushed the page sideways and cut off the end of set-up | Buttons wrap and set-up scrolls, checked at 200% text and with wide text spacing |
+| A returning visitor whose network was down saw "$0.00" and "Ada is still protected" | "Can't reach Stellar testnet. Ada's money is on the network… it isn't lost", a red sign, and automatic retries |
+| A network that accepted requests but never answered left every page waiting for ever | Requests give up after 20 seconds and say so |
+| If the connection dropped during a payment, the app said nothing was sent, though it might have been | It sends the same signed transaction again (which can't pay twice), looks for it on the ledger, and never claims to know what it can't |
+| After a testnet wipe, the app kept looking for an account that no longer existed | It explains, and one button starts again |
+| An amount picked before the account had loaded was never checked, so Send did nothing useful | It is checked as soon as the account loads |
+| The warning page could show "Danger" to a screen reader before any answer came | No verdict can be read until the network gives one; a dropped connection keeps the last answer and its time |
+| The partner page accepted a mistyped address and a negative amount, and called them clear | It checks the address's checksum and the amount, and says what is wrong |
+| Someone could be talked into pasting a **secret key** into the address box | It is cleared at once, never sent, and the page says why that matters |
+| Two established visitors blocking the demo pharmacy would have broken step 1 of the story for everyone for 30 days | Two spare pharmacies with the same standing; the app picks one without a warning. If all three are flagged, the story says so and still goes on |
+| `npm audit`: one moderate advisory in a wallet library's dependency | Pinned to the fixed version; 0 left |
+
+`e2e/a11y.cjs` passes at 390×844 light, 1280×900 dark and 320×568 dark. `e2e/errors.cjs` passes all its checks.
+
+**Still weak:** automatic scans find only part of what a person would. No one has yet used this with a real screen reader (VoiceOver, TalkBack), and Safari hasn't been run.
