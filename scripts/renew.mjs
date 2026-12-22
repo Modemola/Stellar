@@ -27,7 +27,7 @@ const data = (id, key) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractDa
 }));
 const record = (name, who) => xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(name), new Address(who).toScVal()]);
 
-/** Everything visitors share: [label, ledger key] for each instance, each
+/** Everything visitors share: [label, ledger key, whose record it is] for each instance, each
  *  contract's code, the wallets' roles and the demo accounts' records. */
 export function sharedEntries(dep) {
   const out = [];
@@ -42,7 +42,7 @@ export function sharedEntries(dep) {
   }
   const spares = Object.fromEntries((dep.sparePharmacies ?? []).map((p, i) => [`spare ${i + 1}`, p]));
   for (const [name, { address: who }] of Object.entries({ ...dep.payees, ...spares })) {
-    out.push([`${name} record`, data(firewall, record("Recipient", who))]);
+    out.push([`${name} record`, data(firewall, record("Recipient", who)), who]);
   }
   return out;
 }
@@ -63,7 +63,12 @@ export async function renew(entries, kp) {
   let paid = 0;
   const left = new Map(await daysLeft(entries));
   for (const [label, key] of entries) {
-    if (left.get(label) === null) throw new Error(`${label} isn't on the ledger`);
+    if (left.get(label) === null) {
+      // A recipient's record begins with their first signal (seed, pocket).
+      if (!label.endsWith(" record")) throw new Error(`${label} isn't on the ledger`);
+      console.log(`${label.padEnd(18)} not there yet: nothing to prepay`);
+      continue;
+    }
     if (left.get(label) > FULL_DAYS) continue;
     const { hash, got } = await submitOps(kp, [Operation.extendFootprintTtl({ extendTo: MAX_TTL })], { TransactionBuilder, BASE_FEE },
       { data: new SorobanDataBuilder().setReadOnly([key]).build() }).catch((e) => { throw new Error(`${label}: ${e.message}`); });

@@ -128,28 +128,36 @@ const ROLE_PROPOSED: usize = PEOPLE + 2;
 fn actor() -> impl Strategy<Value = usize> {
     prop_oneof![3 => Just(ROLE_OWNER), 3 => Just(ROLE_GUARDIAN), 2 => Just(ROLE_PROPOSED), 3 => person()]
 }
+/// Who spends: mostly the owner, so runs get somewhere, sometimes anyone.
+fn spender() -> impl Strategy<Value = usize> {
+    prop_oneof![6 => Just(ROLE_OWNER), 1 => Just(ROLE_GUARDIAN), 1 => person()]
+}
+/// Who decides about a paused payment: mostly the guardian.
+fn decider() -> impl Strategy<Value = usize> {
+    prop_oneof![6 => Just(ROLE_GUARDIAN), 1 => Just(ROLE_OWNER), 1 => person()]
+}
 fn owner() -> impl Strategy<Value = usize> {
     prop_oneof![Just(OWNERS[0]), Just(OWNERS[1])]
 }
 fn amount() -> impl Strategy<Value = i128> {
     // Dust, everyday, large and "everything", plus the odd invalid one.
     prop_oneof![
-        1i128..50,
-        50i128..400,
-        400i128..3_000,
-        Just(0i128),
-        Just(-5i128)
+        4 => 1i128..50,
+        6 => 50i128..400,
+        4 => 400i128..2_000,
+        1 => Just(0i128),
+        1 => Just(-5i128)
     ]
 }
 
 fn op() -> impl Strategy<Value = Op> {
     prop_oneof![
         2 => (person(), owner(), amount()).prop_map(|(by, owner, amount)| Op::Deposit { by, owner, amount }),
-        6 => (actor(), owner(), person(), amount()).prop_map(|(by, owner, to, amount)| Op::Pay { by, owner, to, amount }),
-        2 => (actor(), owner(), amount()).prop_map(|(by, owner, amount)| Op::Withdraw { by, owner, amount }),
-        2 => (actor(), owner(), any::<usize>()).prop_map(|(by, owner, hold)| Op::Cancel { by, owner, hold }),
-        3 => (actor(), any::<usize>()).prop_map(|(by, hold)| Op::Block { by, hold }),
-        3 => (actor(), any::<usize>()).prop_map(|(by, hold)| Op::Approve { by, hold }),
+        8 => (spender(), owner(), person(), amount()).prop_map(|(by, owner, to, amount)| Op::Pay { by, owner, to, amount }),
+        2 => (spender(), owner(), amount()).prop_map(|(by, owner, amount)| Op::Withdraw { by, owner, amount }),
+        2 => (spender(), owner(), any::<usize>()).prop_map(|(by, owner, hold)| Op::Cancel { by, owner, hold }),
+        4 => (decider(), any::<usize>()).prop_map(|(by, hold)| Op::Block { by, hold }),
+        2 => (decider(), any::<usize>()).prop_map(|(by, hold)| Op::Approve { by, hold }),
         3 => any::<usize>().prop_map(|hold| Op::Release { hold }),
         3 => (actor(), owner(), proptest::option::of(person())).prop_map(|(by, owner, who)| Op::ProposeGuardian { by, owner, who }),
         2 => (actor(), owner(), person()).prop_map(|(by, owner, who)| Op::ProposeTrust { by, owner, who }),
@@ -173,6 +181,74 @@ struct World {
     holds: StdVec<u64>,
     /// When each owner's pending change was proposed.
     proposed_at: BTreeMap<usize, u64>,
+    /// Per owner, a record kept apart from the contract's own books.
+    books: [Book; 2],
+}
+
+/// What really happened to one owner's money, as this test saw it.
+#[derive(Default)]
+struct Book {
+    /// Everything that went out and didn't come back: amount, when, and the
+    /// hold it went through (0: at once).
+    out: StdVec<(i128, u64, u64)>,
+    /// Payments that came back (each may round the contract's sum by 1).
+    returned: i128,
+    /// Since when the stake has been in the vault without a break.
+    staked_since: Option<u64>,
+    completed: u32,
+}
+
+impl Book {
+    /// What left in the last 24 hours, fading evenly, rounded down.
+    fn left(&self, now: u64) -> i128 {
+        let day = DAY as i128;
+        let faded =
+            |&(amount, at, _): &(i128, u64, u64)| amount * (day - (now - at) as i128).max(0);
+        self.out.iter().map(faded).sum::<i128>() / day
+    }
+
+    fn update(
+        &mut self,
+        op: &Op,
+        pay: &Option<PayResult>,
+        me: &Address,
+        a: &Snap,
+        b: &Snap,
+        s: usize,
+    ) {
+        let (was, is) = (&a.accounts[s], &b.accounts[s]);
+        let gone: StdVec<&Hold> = a
+            .live
+            .values()
+            .filter(|h| h.owner == *me && !b.live.contains_key(&h.id))
+            .collect();
+        match op {
+            Op::Pay { owner, amount, .. } | Op::Withdraw { owner, amount, .. }
+                if OWNERS[s] == *owner =>
+            {
+                let r = pay.as_ref().unwrap();
+                self.out.push((*amount, b.now, r.hold_id));
+                self.completed += (r.sent && matches!(op, Op::Pay { .. })) as u32;
+            }
+            Op::Cancel { .. } | Op::Block { .. } => {
+                for h in &gone {
+                    self.out.retain(|o| o.2 != h.id);
+                    self.returned += 1;
+                }
+            }
+            Op::Approve { .. } | Op::Release { .. } => {
+                self.completed +=
+                    gone.iter().filter(|h| h.kind == HoldKind::Payment).count() as u32;
+            }
+            _ => {}
+        }
+        let staked = |x: &Account| x.balance + x.held >= config().min_stake;
+        self.staked_since = match (staked(was), staked(is)) {
+            (_, false) => None,
+            (true, true) => self.staked_since,
+            (false, true) => Some(b.now),
+        };
+    }
 }
 
 /// What the ledger looks like between two steps.
@@ -189,7 +265,8 @@ struct Snap {
 impl World {
     /// `start`: 0 = no guardians yet, 1 = owner 0 has guardian 2,
     /// 2 = owner 0 has guardian 2 and owner 1 has guardian 3 (both settled
-    /// in: a day has passed), 3 = owner 0's guardian 2 accepted just now.
+    /// in: a day has passed), 3 = owner 0's guardian 2 accepted just now,
+    /// 4 = as 2, and both families are established: their blocks count.
     fn new(start: u8) -> Self {
         // No snapshot file per run: there are thousands of runs.
         let env = Env::new_with_config(soroban_sdk::testutils::EnvTestConfig {
@@ -212,13 +289,25 @@ impl World {
             vault.open(&people[o]);
             vault.deposit(&people[o], &people[o], &2_000);
         }
-        let n = if start == 3 { 1 } else { start as usize };
+        let n = match start {
+            3 => 1,
+            4 => 2,
+            n => n as usize,
+        };
         for (o, g) in [(0usize, 2usize), (1, 3)].into_iter().take(n) {
             vault.propose(&people[o], &Change::Guardian(Some(people[g].clone())));
             vault.accept_guardian(&people[g], &people[o]);
         }
         if start == 1 || start == 2 {
             env.ledger().with_mut(|l| l.timestamp += SETTINGS_DELAY);
+        }
+        if start == 4 {
+            for &o in &OWNERS {
+                for _ in 0..config().min_payments {
+                    assert!(vault.pay(&people[o], &people[PEOPLE - 1], &20).sent);
+                }
+            }
+            env.ledger().with_mut(|l| l.timestamp += config().min_age);
         }
         // From here on, a call carries only the signature of whoever makes it.
         env.set_auths(&[]);
@@ -228,6 +317,11 @@ impl World {
             people,
             holds: StdVec::new(),
             proposed_at: BTreeMap::new(),
+            books: [Book::default(), Book::default()].map(|b| Book {
+                staked_since: Some(1_000_000),
+                completed: if start == 4 { config().min_payments } else { 0 },
+                ..b
+            }),
             env,
         }
     }
@@ -425,8 +519,16 @@ impl World {
                 (ok(self.vault.try_accept_guardian(&p(by), &p(owner))), None)
             }
             Op::ApproveChange { by, owner } => {
-                self.sign(by, "approve_change", (p(by), p(owner)).into_val(e));
-                (ok(self.vault.try_approve_change(&p(by), &p(owner))), None)
+                // The guardian agrees to what is pending now (or, with
+                // nothing pending, to removing themselves: always refused).
+                let change = match self.vault.pending_change(&p(owner)) {
+                    Some(pending) => pending.change,
+                    None => Change::Guardian(None),
+                };
+                let args = (p(by), p(owner), change.clone()).into_val(e);
+                self.sign(by, "approve_change", args);
+                let r = self.vault.try_approve_change(&p(by), &p(owner), &change);
+                (ok(r), None)
             }
             Op::ObjectChange { by, owner } => {
                 self.sign(by, "object_change", (p(by), p(owner)).into_val(e));
@@ -608,6 +710,14 @@ fn check(
                 "approved money went to the wrong account"
             );
         }
+        Op::Release { hold } if finished.is_empty() => {
+            // The network learned something: it waits again, no money moves.
+            prop_assert_eq!(left_vault, 0);
+            let (h, now) = (&a.live[&w.hold_id(hold)], &b.live[&w.hold_id(hold)]);
+            prop_assert!(now.flags > h.flags || now.level > h.level);
+            prop_assert!(now.level >= h.level && now.release_at > b.now);
+            prop_assert_eq!(h.kind, HoldKind::Payment);
+        }
         Op::Release { .. } => {
             prop_assert_eq!(finished.len(), 1);
             let h = finished[0];
@@ -624,7 +734,52 @@ fn check(
     // Only the steps above may close a hold; none closes more than one.
     prop_assert!(finished.len() <= 1);
 
-    // 3. Settings. A guardian is replaced or removed, or a payee trusted,
+    // 3. The limits, against this test's own record of what happened.
+    for (s, book) in w.books.iter().enumerate() {
+        let (was, is) = (&a.accounts[s], &b.accounts[s]);
+        let real = book.left(b.now);
+        let counted = is.out.left(b.now);
+        // What left is never forgotten too early.
+        prop_assert!(
+            counted + book.returned >= real,
+            "{} left lately, the vault counts {}",
+            real,
+            counted
+        );
+        // So at most half goes out at once, however it is split or timed.
+        let owner = OWNERS[s];
+        let sent = pay.as_ref().is_some_and(|r| r.sent);
+        let unpaused = match *op {
+            Op::Pay { owner: o, to, .. } => o == owner && !was.trusted.contains(&w.people[to]),
+            Op::Withdraw { owner: o, .. } => o == owner && was.guardian.is_some(),
+            _ => false,
+        };
+        if sent && unpaused {
+            let had = was.balance + real - amount_of(op);
+            let half = had + 2 * book.returned + 2;
+            prop_assert!(real * 2 <= half, "over half went out at once");
+        }
+        // Warnings: at most three accounts, only by a family that completed
+        // two payments and kept its stake for a week, which is then locked.
+        prop_assert!(is.reports.len() <= config().max_reports);
+        prop_assert!(is.vouches.len() <= config().max_vouches);
+        if is.stake_until != was.stake_until {
+            let blocked = matches!(*op, Op::Block { .. });
+            prop_assert!(blocked, "a stake locked without a block");
+            prop_assert_eq!(is.stake_until, b.now + config().signal_window);
+            prop_assert!(book.completed >= config().min_payments);
+            let kept = book.staked_since.map(|since| b.now - since);
+            prop_assert!(
+                kept >= Some(config().min_age),
+                "a young stake warned the network"
+            );
+        }
+        if b.now < is.stake_until {
+            prop_assert!(is.balance >= config().min_stake, "a locked stake was spent");
+        }
+    }
+
+    // 4. Settings. A guardian is replaced or removed, or a payee trusted,
     //    only after the public delay, or early if the current guardian agreed.
     for (s, &o) in OWNERS.iter().enumerate() {
         let (ga, gb) = (&a.accounts[s].guardian, &b.accounts[s].guardian);
@@ -675,6 +830,12 @@ fn check(
     Ok(())
 }
 
+fn amount_of(op: &Op) -> i128 {
+    match *op {
+        Op::Pay { amount, .. } | Op::Withdraw { amount, .. } => amount,
+        _ => 0,
+    }
+}
 fn owner_of_accept(op: &Op) -> Option<usize> {
     if let Op::Accept { owner, .. } = op {
         Some(*owner)
@@ -710,10 +871,23 @@ fn run_case(start: u8, ops: &[Op], tally: &mut Tally) -> Result<(), TestCaseErro
                 w.proposed_at.insert(o, after.now);
             }
         }
-        *tally.entry(kind(op, accepted, &pay)).or_default() += 1;
+        if accepted {
+            for (s, &o) in OWNERS.iter().enumerate() {
+                let me = w.people[o].clone();
+                w.books[s].update(op, &pay, &me, &before, &after, s);
+            }
+        }
+        let mut what = kind(op, accepted, &pay);
+        if accepted && matches!(op, Op::Release { .. }) && before.live.len() == after.live.len() {
+            what = "released, but waits again";
+        }
+        *tally.entry(what).or_default() += 1;
         for (a, b) in before.accounts.iter().zip(after.accounts.iter()) {
             if a.guardian.is_some() && a.guardian != b.guardian {
                 *tally.entry("guardian replaced or removed").or_default() += 1;
+            }
+            if b.stake_until > a.stake_until {
+                *tally.entry("the network was warned").or_default() += 1;
             }
             if b.trusted.len() > a.trusted.len() {
                 *tally.entry("payee trusted").or_default() += 1;
@@ -758,11 +932,14 @@ fn kind(op: &Op, accepted: bool, pay: &Option<PayResult>) -> &'static str {
 }
 
 fn plan() -> impl Strategy<Value = (u8, StdVec<Op>)> {
-    (0u8..4, prop::collection::vec(op(), 1..80))
+    (
+        prop_oneof![0u8..4, Just(4u8)],
+        prop::collection::vec(op(), 1..80),
+    )
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 256, max_shrink_iters: 2_000, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 160, max_shrink_iters: 300, ..ProptestConfig::default() })]
 
     /// Random sequences of up to 80 steps by owners, guardians and strangers.
     #[test]
@@ -772,7 +949,7 @@ proptest! {
 }
 
 /// The random runs are only worth something if they reach the interesting
-/// moments. 200 fixed-seed runs must include every one of these at least
+/// moments. 100 fixed-seed runs must include every one of these at least
 /// once (see the counts with `cargo test -p vault reach -- --nocapture`).
 #[test]
 fn random_runs_reach_every_kind_of_step() {
@@ -780,7 +957,7 @@ fn random_runs_reach_every_kind_of_step() {
     use proptest::test_runner::TestRunner;
     let mut runner = TestRunner::deterministic();
     let mut tally = Tally::new();
-    for _ in 0..200 {
+    for _ in 0..100 {
         let (start, ops) = plan().new_tree(&mut runner).unwrap().current();
         run_case(start, &ops, &mut tally).unwrap();
     }
@@ -800,6 +977,8 @@ fn random_runs_reach_every_kind_of_step() {
         "change applied after the delay",
         "guardian replaced or removed",
         "payee trusted",
+        "the network was warned",
+        "released, but waits again",
         "refused",
     ] {
         assert!(

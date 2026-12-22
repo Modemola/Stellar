@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" class="g3 g4 g5">
+<html lang="en" class="ui">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pause: one family's block warns every wallet on Stellar</title>
-<meta name="description" content="A payment pauses only when the network says the recipient is risky. Live on Stellar testnet.">
+<meta name="description" content="Everyday payments go straight through. A risky one pauses. Live on Stellar testnet.">
 <meta property="og:title" content="Pause: one family's block warns every wallet on Stellar">
-<meta property="og:description" content="A payment pauses only when the network says the recipient is risky. Play the 1-minute story, live on Stellar testnet.">
+<meta property="og:description" content="Everyday payments go straight through. A risky one pauses. Play the 1-minute story, live on Stellar testnet.">
 <meta property="og:image" content="https://modemola.github.io/Stellar/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -18,7 +18,7 @@
 <link rel="preload" href="./src/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./src/base.css">
 <link rel="stylesheet" href="./src/app.css">
-<link rel="stylesheet" href="./src/v5.css">
+<link rel="stylesheet" href="./src/screens.css">
 </head>
 <body>
 <div class="world">
@@ -26,8 +26,8 @@
 <header class="top home">
   <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span><span class="wm">Pause</span></div>
   <h1>One family's block warns every wallet on Stellar</h1>
-  <p><span class="ph-hide">A payment pauses only when the network says the recipient is risky. Ada can undo it, and her daughter Tolu can block it for everyone.</span><span class="ph-only">Ada pays from her phone. Her daughter Tolu is her guardian.</span></p>
-  <div class="live" id="live"><i></i><span id="live-txt">Live on <span class="long">Stellar </span>testnet<span class="long">: every button here is a real transaction</span></span></div>
+  <p><span class="ph-hide">Everyday payments go straight through. A risky one pauses. Ada can undo it, and her daughter Tolu can block it for everyone.</span><span class="ph-only">Ada pays from her phone. Her daughter Tolu is her guardian.</span></p>
+  <div class="live" id="live"><i></i><span id="live-txt">Live on <span class="long">Stellar </span>testnet<span class="long">: every payment here is a real transaction</span></span></div>
   <div class="bar">
     <button id="reset">Start over<span class="long"> with new accounts</span></button>
     <button id="use-wallet"><span class="long">Use my own wallet</span><span class="ph-only">My wallet</span></button>
@@ -91,7 +91,7 @@
       <div class="caps" id="caps" aria-live="polite"></div>
       <div class="cacts" id="cacts"></div>
     </div>
-    <div class="who"><h2><b>Hi, Ada</b></h2><span id="gname">Guardian: Tolu</span></div>
+    <div class="who"><h2><b>Hi, Ada</b></h2><span id="gname"></span></div>
     <div class="vault"><div class="vrow"><span class="lbl">Balance in Pause</span><span class="mark sm" aria-hidden="true"><i></i><i></i></span></div><div class="bal" id="bal">$0.00</div><div class="vfoot"><i></i><span id="vfoot-txt">Protected · risky payments wait</span></div></div>
     <div class="oslot" id="oslot"><div class="task" id="task" hidden></div><div id="holds"></div></div>
     <div class="lbl">Send to</div>

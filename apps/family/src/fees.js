@@ -63,7 +63,7 @@ export function feeOf(tx) {
 /** Does this signed transaction need someone else to carry its fee? */
 export const needsPayer = (tx) => feeOf(tx) > BigInt(tx.fee);
 
-export function bigFees({ TransactionBuilder, Operation, Keypair, rpc }, passphrase) {
+export function bigFees({ TransactionBuilder, Operation, Keypair, rpc, xdr }, passphrase) {
   /** The same call with a tiny fee of its own and `resourceFee` declared. It
    * is only valid inside a fee-bump. */
   function withResourceFee(tx, resourceFee) {
@@ -96,15 +96,24 @@ export function bigFees({ TransactionBuilder, Operation, Keypair, rpc }, passphr
   }
   class Server extends rpc.Server {
     async simulateTransaction(...args) { return setAside(await super.simulateTransaction(...args)); }
+    /** The SDK reports every failure here as "Account not found", a dropped
+     * connection or a busy server too. Say that only when testnet did answer,
+     * and has no such account. */
+    async getAccountEntry(address) {
+      const { entries } = await this.getLedgerEntries(xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(address).xdrPublicKey() })));
+      if (!entries.length) throw new Error(`Account not found: ${address}`);
+      return entries[0].val.value;
+    }
   }
 
   /** The throwaway account that pays big fees.
    *   key: its keypair · server: an RPC server
    *   fund(address): have Friendbot create an account
-   *   submit(tx): send a signed transaction and wait until it is in a ledger */
+   *   submit(tx): send a signed transaction and wait until it is in a ledger
+   *   behind(): seconds this device's clock is behind the ledger's */
   class Purse {
-    constructor({ key, server, fund, submit }) {
-      Object.assign(this, { key, server, fund, submit });
+    constructor({ key, server, fund, submit, behind = () => 0 }) {
+      Object.assign(this, { key, server, fund, submit, behind });
       this.promised = 0n; // offered by transactions still on their way
       this.line = Promise.resolve();
     }
@@ -130,7 +139,7 @@ export function bigFees({ TransactionBuilder, Operation, Keypair, rpc }, passphr
       if (n > MAX_REFILLS) throw new Error(`Testnet asked for an unusually high fee (about ${Math.round(Number(missing) / 1e7).toLocaleString("en")} test XLM more than this demo has), so nothing was sent.`);
       const extra = Array.from({ length: n }, () => Keypair.random());
       await Promise.all(extra.map((k) => this.fund(k.publicKey())));
-      const b = new TransactionBuilder(await this.server.getAccount(extra[0].publicKey()), { fee: INCLUSION_FEE, networkPassphrase: passphrase }).setTimeout(120);
+      const b = new TransactionBuilder(await this.server.getAccount(extra[0].publicKey()), { fee: INCLUSION_FEE, networkPassphrase: passphrase }).setTimeout(120 + this.behind());
       for (const k of extra) b.addOperation(Operation.accountMerge({ source: k.publicKey(), destination: this.key.publicKey() }));
       const tx = b.build();
       tx.sign(...extra);

@@ -7,7 +7,7 @@
 const { chromium } = require("playwright");
 const { source } = require("axe-core");
 const [url = "http://localhost:5201/", w = 390, h = 844, scheme = "light"] = process.argv.slice(2);
-const SCAM = "GAPKNLWFTBV2525RKHC67MLNZAADNQ3RBNQK4JI3UDPBRHNYOJ3YEJ22";
+const SCAM = require("../../../deployments/testnet.json").payees.scam.address;
 
 (async () => {
   const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "localhost,127.0.0.1" } : undefined;

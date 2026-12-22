@@ -9,7 +9,7 @@ import { INCLUSION_FEE, MAX_FEE, bigFees, feeOf, friendbot, needsPayer } from ".
 export const RPC = "https://soroban-testnet.stellar.org";
 
 export const PASS = Networks.TESTNET;
-export const { Purse, Server, bidFor, paidBy, setAside, withResourceFee } = bigFees({ TransactionBuilder, Operation, Keypair, rpc }, PASS);
+export const { Purse, Server, bidFor, paidBy, setAside, withResourceFee } = bigFees({ TransactionBuilder, Operation, Keypair, rpc, xdr }, PASS);
 export const EXPLORER = "https://stellar.expert/explorer/testnet";
 export const CONTRACTS = dep.contracts;
 // The smart-account code and passkey verifier on testnet that Ada's passkey
@@ -30,7 +30,7 @@ export async function pickPharmacy(ask = (to) => readOnly(CONTRACTS.firewall, "c
 // Named in the radar so an old flag never reads as a mystery account.
 export const RETIRED = Object.fromEntries((dep.retiredPayees || []).map((p) => [p.address, `${p.label} (retired demo account)`]));
 export const PARAMS = dep.params.vault; // testnet clocks
-export const UNIT = 1e7;
+const UNIT = 1e7;
 // The firewall keeps the newest 32 blocks per account (MAX_BLOCKS in
 // contracts/firewall), so 32 means "at least 32".
 export const MAX_FLAGS = 32;
@@ -43,16 +43,12 @@ export const warnsWallets = (flags, newToNetwork) => flags >= DANGER_FLAGS || fl
 // The wallets registered to write to the firewall, by name.
 export const WALLETS = Object.fromEntries([[dep.contracts.vault, "Pause"], [dep.contracts.pocket, "Pocket"]].filter(([id]) => id));
 export const families = (n) => (n >= MAX_FLAGS ? `${MAX_FLAGS}+ families` : n === 1 ? "1 family" : `${n} families`);
-// Reads are simulations and sign nothing, but need an existing account as
-// their source: use the public firewall council account.
-const READ_SOURCE = dep.admin.firewall;
-
 // A contract's interface (which values are addresses, numbers, text…) comes
 // from its code on the network. Trust that code only if its SHA-256 matches
 // the hash pinned in deployments/testnet.json: a lying RPC server must not be
 // able to retype a field and smuggle script into the page.
 const PINNED = Object.fromEntries(Object.entries(dep.wasmHashes).map(([name, h]) => [dep.contracts[name], h]));
-const wasms = new Map();
+const specs = new Map();
 export const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 export function checkWasm(contractId, wasm, digest) {
   if (!PINNED[contractId] || hex(digest) !== PINNED[contractId]) {
@@ -60,25 +56,25 @@ export function checkWasm(contractId, wasm, digest) {
   }
   return wasm;
 }
-function verifiedWasm(contractId) {
-  if (!wasms.has(contractId)) {
+function verifiedSpec(contractId) {
+  if (!specs.has(contractId)) {
     const p = (async () => {
       const wasm = await busyRetry(() => new rpc.Server(RPC).getContractWasmByContractId(contractId));
-      return checkWasm(contractId, wasm, await crypto.subtle.digest("SHA-256", wasm));
+      return contract.Spec.fromWasm(checkWasm(contractId, wasm, await crypto.subtle.digest("SHA-256", wasm)));
     })();
-    p.catch(() => wasms.delete(contractId)); // a network blip must not stick
-    wasms.set(contractId, p);
+    p.catch(() => specs.delete(contractId)); // a network blip must not stick
+    specs.set(contractId, p);
   }
-  return wasms.get(contractId);
+  return specs.get(contractId);
 }
 async function pinnedClient(contractId, opts) {
-  return contract.Client.fromWasm(await verifiedWasm(contractId), { contractId, networkPassphrase: PASS, rpcUrl: RPC, server: new Server(RPC), fee: INCLUSION_FEE, ...opts });
+  return new contract.Client(await verifiedSpec(contractId), { contractId, networkPassphrase: PASS, rpcUrl: RPC, server: new Server(RPC), fee: INCLUSION_FEE, ...opts });
 }
 
 const readers = new Map();
 export function reader(contractId) {
   if (!readers.has(contractId)) {
-    const p = pinnedClient(contractId, { publicKey: READ_SOURCE });
+    const p = pinnedClient(contractId); // a read is a simulation: no account, nothing signed
     p.catch(() => readers.delete(contractId)); // a network blip must not stick
     readers.set(contractId, p);
   }
@@ -96,11 +92,17 @@ const BUSY = /queue full|retry later|too many requests|\b(429|503)\b/i;
 export async function busyRetry(fn, tries = 4) {
   for (let i = 1; ; i++) {
     try { return await within(fn()); } catch (e) {
-      if (i >= tries || !BUSY.test(String(e?.message ?? e))) throw e;
+      const busy = BUSY.test(String(e?.message ?? e));
+      if (busy) busySince = Date.now();
+      if (i >= tries || !busy) throw e;
       await sleep(700 * i);
     }
   }
 }
+let busySince = -Infinity;
+/** Testnet said "too many requests" a moment ago. Then background refreshes
+ * wait: retrying them would ask more often, and keep the limit going. */
+export const testnetBusy = () => Date.now() - busySince < 12_000;
 
 /** A request with no answer must not leave the page waiting forever. */
 export class TimedOut extends Error {}
@@ -128,7 +130,7 @@ export function loadSession() {
 }
 export function validSession(s) {
   return typeof s === "object" && StrKey.isValidEd25519SecretSeed(s.mum) && StrKey.isValidEd25519SecretSeed(s.tolu) &&
-    Array.isArray(s.log) && typeof s.stage === "string" && (s.done === undefined || Array.isArray(s.done)) &&
+    Array.isArray(s.log) && s.log.every((x) => typeof x?.k === "string") && typeof s.stage === "string" && (s.done === undefined || Array.isArray(s.done)) && (s.off === undefined || (!!s.off && typeof s.off === "object")) &&
     (s.pharmacy === undefined || PHARMACIES.some((p) => p.address === s.pharmacy)) &&
     (s.passkey === undefined || validPasskey(s.passkey)) &&
     (s.wallet === undefined || (validWallet(s.wallet) && s.passkey === undefined));
@@ -169,6 +171,14 @@ export function saveSession(s) {
  * second or more apart); one that will land usually has by then. */
 const RESEND_EVERY = 10;
 
+/** How long a transaction stays valid, in seconds. */
+const VALID_FOR = 300;
+/** Set-up steps that follow at once on another, and how they are refused by a
+ * testnet node that is a ledger behind and doesn't know that one yet: ask
+ * again for a few seconds. (The faucet passes the vault's "no such account",
+ * number 1, on as it is, so it reads as the faucet's own number 1.) */
+const NOT_YET_KNOWN = { fund_vault: ["TooSoon"], propose: ["NoAccount"], accept_guardian: ["NoAccount", "NoChange"] };
+
 const fill = (address) => friendbot(address, (url) => within(fetch(url), 30_000));
 
 export class Chain {
@@ -178,6 +188,9 @@ export class Chain {
     this.tolu = Keypair.fromSecret(session.tolu);
     this.queues = new Map(); // one tx at a time per signer (sequence numbers)
     this.clients = new Map();
+    // Seconds this device's clock is behind the ledger's (see clockSkew). Time
+    // limits are written with this clock and judged by the ledger's.
+    this.behind = 0;
     // The visitor's own wallet, when Ada signs with it (see wallet.js).
     this.wallet = session.wallet ? makeWallet(session.wallet) : null;
   }
@@ -204,7 +217,9 @@ export class Chain {
   }
   /** Pays the fees that are too big for the signer's own transaction. */
   get purse() {
-    return (this._purse ||= new Purse({ key: this.tolu, server: (this.rpc ||= new Server(RPC)), fund: fill, submit: (tx) => this.submitSigned(tx) }));
+    // One request nobody answers must not hold up every later payment.
+    const server = (this.rpc ||= new Server(RPC)), ask = (what) => (address) => busyRetry(() => server[what](address));
+    return (this._purse ||= new Purse({ key: this.tolu, server: { getAccountEntry: ask("getAccountEntry"), getAccount: ask("getAccount") }, fund: fill, submit: (tx) => this.submitSigned(tx), behind: () => this.behind }));
   }
   get toluId() { return this.tolu.publicKey(); }
 
@@ -223,6 +238,17 @@ export class Chain {
     return this.clients.get(k);
   }
 
+  /** Build and simulate a call; nothing is signed. Throws what the contract refuses. */
+  async call(contractId, kp, method, args, source) {
+    for (let i = 1; ; i++) {
+      const tx = await busyRetry(async () => (await this.client(contractId, kp, source))[method](args, { timeoutInSeconds: VALID_FOR + this.behind }));
+      try { refused(tx, contractId); return tx; } catch (e) {
+        if (i >= 4 || !NOT_YET_KNOWN[method]?.includes(e.kind)) throw e;
+        await sleep(1500);
+      }
+    }
+  }
+
   /** Run `fn` after any earlier transaction by the same signer. */
   queue(kp, fn) {
     const k = kp.publicKey();
@@ -235,18 +261,15 @@ export class Chain {
   read(contractId, method, args) { return readOnly(contractId, method, args); }
 
   /** Sign and submit a call; resolves when it is in a ledger. If the
-   * ledger rejects it (e.g. a time-based rule flipped between simulation and
-   * execution, so it touched records the simulation didn't list), simulate
-   * again and retry. The usual cause is other families' paused payments
-   * landing in the same ledger: each takes the next pause number, so the one
-   * this simulation listed is gone. A short random wait spreads the retries. */
+   * ledger rejects it (a time-based rule flipped between simulation and
+   * execution, say, so it touched records the simulation didn't list),
+   * simulate again and retry after a short random wait. */
   write(contractId, kp, method, args) {
     if (this.signsWithPasskey(kp, method)) return this.queue(kp, () => this.passkeyWrite(contractId, method, args));
     if (this.wallet && kp === this.mum && OWNER_SIGNED.has(method)) return this.queue(kp, () => this.walletWrite(contractId, method, args));
     return this.queue(kp, async () => {
       for (let attempt = 1; ; attempt++) {
-        const tx = await busyRetry(async () => (await this.client(contractId, kp))[method](args));
-        refused(tx, contractId);
+        const tx = await this.call(contractId, kp, method, args);
         try { return await this.send(tx); } catch (e) {
           if (attempt >= WRITE_TRIES || !(e instanceof TxFailed)) throw e;
           console.warn(`${method} failed on the ledger; simulating again`);
@@ -261,11 +284,7 @@ export class Chain {
   /** Ada's call, approved in the visitor's own wallet. No automatic retry:
    * each try would be another prompt. */
   async walletWrite(contractId, method, args) {
-    try {
-      const tx = await busyRetry(async () => (await this.client(contractId, this.mum, this.mumId))[method](args));
-      refused(tx, contractId);
-      return await this.walletSend(tx);
-    } finally { this.wallet.disarm(); }
+    try { return await this.walletSend(await this.call(contractId, this.mum, method, args, this.mumId)); } finally { this.wallet.disarm(); }
   }
   /** Check the call before the wallet sees it, and check that what comes
    * back is the very same transaction (same hash), only signed. */
@@ -287,22 +306,33 @@ export class Chain {
   }
 
   async passkeyWrite(contractId, method, args) {
-    const tx = await busyRetry(async () => (await this.client(contractId, this.mum))[method](args));
-    refused(tx, contractId);
-    return this.passkeySend(tx);
+    return this.passkeySend(await this.call(contractId, this.mum, method, args));
   }
   /** Check the call is exactly what the app asked for and that the passkey
    * would authorise nothing else, then have the passkey sign only its
    * authorisation (one prompt). Re-simulate with that signature, add the
    * same resource margin as every other call, check everything again
-   * (including the fee), and send it with the fee key. No automatic retry:
-   * each try would be another prompt. */
+   * (including the fee), and send it with the fee key.
+   *
+   * If the ledger rejects it, send the same approval again. It works only
+   * once, but until then it is good, and public: with a second approval there
+   * would be two good ones, and whoever is paid could send the first too. So
+   * whatever goes wrong from there on carries `stillApproved`. */
   async passkeySend(tx) {
     const { contractId, method } = tx.options;
     checkBuilt(tx.built, contractId, method, this.mumId);
     const func = tx.built.operations[0].func;
     const auth = await (await this.passkey()).signAuth(tx);
-    return this.feeKeySend({ func, auth, contractId, method, check: (ready) => checkBuilt(ready, contractId, method, this.mumId), parse: (v) => tx.options.parseResultXdr(v) });
+    let sent = false;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.feeKeySend({ func, auth, contractId, method, check: (ready) => { checkBuilt(ready, contractId, method, this.mumId); sent = true; }, parse: (v) => tx.options.parseResultXdr(v) });
+      } catch (e) {
+        if (!(e instanceof TxFailed) || attempt >= WRITE_TRIES) throw sent ? Object.assign(e, { stillApproved: true }) : e;
+        console.warn(`${method} failed on the ledger; sending the same approval again`);
+        await sleep(300 + Math.random() * 1200);
+      }
+    }
   }
   /** Simulate a call whose authorisation is already signed, check it, and
    * send it from Ada's throwaway browser key, which only pays the fee. */
@@ -310,13 +340,13 @@ export class Chain {
     const server = (this.rpc ||= new Server(RPC));
     const raw = new TransactionBuilder(await busyRetry(() => server.getAccount(this.mum.publicKey())), { fee: INCLUSION_FEE, networkPassphrase: PASS })
       .addOperation(Operation.invokeHostFunction({ func, auth }))
-      .setTimeout(120).build();
+      .setTimeout(120 + this.behind).build();
     const sim = await busyRetry(() => server.simulateTransaction(raw));
     if (rpc.Api.isSimulationError(sim)) {
       const m = /Error\(Contract, #(\d+)\)/.exec(String(sim.error));
       throw m ? new ContractError(+m[1], contractId) : new Error(`Testnet couldn't run the signed call: ${String(sim.error).slice(0, 120)}`);
     }
-    padSim(sim, method);
+    padSim(sim);
     const ready = bidFor({ simulation: sim }, rpc.assembleTransaction(raw, sim).build());
     check(ready);
     ready.sign(this.mum);
@@ -354,9 +384,10 @@ export class Chain {
     for (let i = 0; ; i++) {
       // Resending the same signed transaction is safe: same hash, so the
       // network treats it as a duplicate, never as a second payment.
-      try { sub = await busyRetry(() => server.sendTransaction(signed)); } catch (e) {
-        // The connection dropped. It may have arrived all the same, so never
-        // say "not sent" (a second try could pay twice): resend, then look for it.
+      try { sub = await within(server.sendTransaction(signed)); } catch (e) {
+        // No answer, or an error from a server in between ("503" too: so no
+        // busyRetry here). It may have arrived all the same, so never say
+        // "not sent" (a second try could pay twice): resend, then look for it.
         console.warn("sendTransaction", e?.message);
         dropped = true;
         if (i < 3) { await sleep(1500); continue; }
@@ -375,6 +406,12 @@ export class Chain {
     if (sub.status === "ERROR" && /insufficient_?balance/i.test(plainText(sub.errorResult))) {
       throw new Error("not enough test XLM for the network fee");
     }
+    if (sub.status === "ERROR" && /too_?late/i.test(plainText(sub.errorResult))) {
+      // Approved too slowly, or this device's clock is wrong: with the ledger's
+      // time known, the next try is valid for long enough.
+      await this.clockSkew().catch(() => {});
+      throw new TooLate(`Transaction not accepted: too late (${hash})`);
+    }
     if (sub.status === "ERROR" || sub.status === "TRY_AGAIN_LATER") throw new TxFailed(`Transaction not accepted: ${sub.status.toLowerCase()} (${hash})`);
     const got = await this.await(hash, signed);
     if (!got) throw new Error(`Testnet hasn't confirmed ${hash.slice(0, 8)}… yet. It may still go through: check the balance in a minute before you try again.`);
@@ -389,12 +426,13 @@ export class Chain {
     return { hash, result, ledger: got.ledger };
   }
 
-  /** Ask about `hash` every second for 30 s, then every 2 s up to ~90 s.
-   * Returns the final response, or null if it never showed up. */
+  /** Ask about `hash` every second for 30 s, then every 2 s up to ~90 s, and a
+   * few times after that: a phone that slept has used up its time without
+   * looking. Returns the final response, or null if it never showed up. */
   async await(hash, signed) {
     const server = (this.rpc ||= new Server(RPC));
     const until = Date.now() + 90_000;
-    for (let i = 0; Date.now() < until; i++) {
+    for (let i = 0, extra = 3; Date.now() < until || extra-- > 0; i++) {
       await sleep(i < 30 ? 1000 : 2000);
       try {
         const r = await within(server.getTransaction(hash), 8000);
@@ -454,22 +492,30 @@ export class Chain {
   /** Simulate a payment: what the network would do, without sending. */
   async preview(to, amount) {
     return this.queue(this.mum, async () => {
-      const tx = await (await this.client(CONTRACTS.vault, this.mum, this.sourceOf(this.mum))).pay({ owner: this.mumId, to, amount: usd(amount) });
-      refused(tx, CONTRACTS.vault);
+      const tx = await this.call(CONTRACTS.vault, this.mum, "pay", { owner: this.mumId, to, amount: usd(amount) }, this.sourceOf(this.mum));
       return { tx, result: unwrap(tx.result) };
     });
   }
   /** Submit a previewed payment; if the ledger rejects it, pay again from
-   * a fresh simulation (the result is the same unless the network changed). */
-  submit(tx, to, amount) {
+   * a fresh simulation (the result is the same unless the network changed).
+   * An error after which this very payment could still be carried out has
+   * `mayLand`: making it again too soon could pay twice. */
+  async submit(tx, to, amount) {
+    try { return await this.pay(tx, to, amount); } catch (e) {
+      throw e.stillApproved || /hasn't confirmed/.test(e.message) ? Object.assign(e, { mayLand: true }) : e;
+    }
+  }
+  pay(tx, to, amount) {
     const first = this.queue(this.mum, () => (this.wallet ? this.walletSend(tx) : this.usesPasskey ? this.passkeySend(tx) : this.send(tx)));
     return first.catch((e) => {
       if (!(e instanceof TxFailed)) throw e;
-      // Usually another family's paused payment took the pause number this
-      // one was simulated with. Nothing moved; with a prompt, Ada is asked
-      // once more (onRetry lets the app say why). A wallet that opens its own
-      // tab can only do that after another tap, so there the visitor retries.
-      if (this.wallet && !this.wallet.asksWithoutTap) throw e;
+      // The network's answer changed after this one was simulated. Nothing
+      // moved, so ask again; a wallet that needs a prompt gets one more
+      // (onRetry lets the app say why). Two leave it to the visitor: a wallet
+      // that opens its own tab needs a tap for that, and a passkey's approval
+      // was sent three times already and stays good for a few minutes, so a
+      // second one could make two payments (see passkeySend).
+      if (this.usesPasskey || (this.wallet && !this.wallet.asksWithoutTap)) throw e;
       if (this.asksAda) this.onRetry?.();
       return this.write(CONTRACTS.vault, this.mum, "pay", { owner: this.mumId, to, amount: usd(amount) });
     });
@@ -483,8 +529,24 @@ export class Chain {
   // ---------------------------------------------------------------- reads
   account() { return this.read(CONTRACTS.vault, "account", { owner: this.mumId }); }
   holds() { return this.read(CONTRACTS.vault, "holds_of", { owner: this.mumId }); }
-  check(recipient, amount, typical, balance) {
-    return this.read(CONTRACTS.firewall, "check", { recipient, amount: usd(amount), typical, balance });
+  /** What would happen to this payment now? Ask the vault (a simulation):
+   * it adds its own 24-hour rule to the firewall's verdict. If the vault would
+   * refuse it (not enough money, say), the firewall still speaks for the payee. */
+  async check(recipient, amount) {
+    try { return (await this.read(CONTRACTS.vault, "pay", { owner: this.mumId, to: recipient, amount: usd(amount) })).verdict; } catch (e) {
+      if (!(e instanceof ContractError)) throw e;
+      return this.read(CONTRACTS.firewall, "check", { recipient, amount: usd(amount), typical: 0n, balance: 0n });
+    }
+  }
+  /** Seconds the ledger's clock is ahead of this device's (negative: the
+   * device's clock is fast). Asking for a transaction that doesn't exist is the
+   * smallest answer with the time in it: 0.3 KB, getLatestLedger is 800 KB. */
+  async clockSkew() {
+    const r = await busyRetry(() => (this.rpc ||= new Server(RPC)).getTransaction("0".repeat(64)));
+    const d = Number(r.latestLedgerCloseTime) - Date.now() / 1000;
+    if (!Number.isFinite(d)) return 0;
+    this.behind = Math.min(Math.max(0, Math.ceil(d)), 86_400); // a day at most: never sign something valid for years
+    return d;
   }
   radar() { return this.read(CONTRACTS.firewall, "radar", {}); }
 }
@@ -498,50 +560,25 @@ const plainText = (x) => { try { return JSON.stringify(x, (_, v) => (typeof v ==
  * doubles the wait. Declare a small margin, and pay for it: +1 KB written,
  * +10% CPU, and twice the resource fee plus 0.001 XLM. */
 export function pad(tx) {
-  tx.simulationTransactionData = padded(tx.simulationData.transactionData, tx.options?.method).build();
+  tx.simulationTransactionData = padded(tx.simulationData.transactionData).build();
 }
 /** The same margin for a raw simulation result (the passkey path), before
  * it is assembled into a transaction. */
-export function padSim(sim, method) {
-  const b = padded(sim.transactionData.build(), method);
+export function padSim(sim) {
+  const b = padded(sim.transactionData.build());
   sim.transactionData = b;
   const built = b.build();
   sim.minResourceFee = String(typeof built.resourceFee === "function" ? built.resourceFee() : built.resourceFee);
 }
-function padded(d, method) {
+function padded(d) {
   // Accept both forms: SDK plain objects (`resources` field) and XDR
   // objects (`resources()` method).
   const r = typeof d.resources === "function" ? d.resources() : d.resources;
   const get = (o, k, x) => (typeof o[k] === "function" ? Number(o[k]()) : Number(o[x ?? k]));
-  let fee = typeof d.resourceFee === "function" ? BigInt(d.resourceFee().toString()) : BigInt(d.resourceFee);
-  const b = new SorobanDataBuilder(d);
-  const spare = method === "pay" ? sparePauseNumbers(b.getReadWrite()) : [];
-  if (spare.length) { b.appendFootprint([], spare); fee += BigInt(spare.length) * 5_000n; }
-  // (Each extra name costs about 6,000 instructions to load.)
-  return b
-    .setResources(Math.ceil(get(r, "instructions") * 1.1) + spare.length * 20_000, get(r, "diskReadBytes"), get(r, "writeBytes") + 1024)
+  const fee = typeof d.resourceFee === "function" ? BigInt(d.resourceFee().toString()) : BigInt(d.resourceFee);
+  return new SorobanDataBuilder(d)
+    .setResources(Math.ceil(get(r, "instructions") * 1.1), get(r, "diskReadBytes"), get(r, "writeBytes") + 1024)
     .setResourceFee((fee * 2n + 10_000n).toString());
-}
-
-/** A transaction must name every record it may touch. The vault numbers
- * pauses with one shared counter, so a paused payment names the record of the
- * next number. If another family's payment pauses first, that number is gone
- * and the ledger rejects this one, which is likely while a person is still
- * approving it in their wallet. So name the following numbers too: whichever
- * is next when it lands, it fits. Unused names cost next to nothing. */
-export const SPARE_PAUSES = 16;
-export function sparePauseNumbers(readWrite) {
-  for (const k of readWrite) {
-    const d = JSON.parse(JSON.stringify(k, (_, v) => (typeof v === "bigint" ? v.toString() : v)))?.contract_data;
-    const [name, n] = d?.contract === CONTRACTS.vault ? d.key?.vec ?? [] : [];
-    if (name?.symbol !== "Hold" || n?.u64 === undefined) continue;
-    return Array.from({ length: SPARE_PAUSES }, (_, i) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
-      contract: new Address(CONTRACTS.vault).toScAddress(),
-      key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Hold"), xdr.ScVal.scvU64(BigInt(n.u64) + BigInt(i + 1))]),
-      durability: xdr.ContractDataDurability.persistent,
-    })));
-  }
-  return [];
 }
 
 /** Calls that need the vault owner's own authorisation. */
@@ -616,7 +653,7 @@ export function unwrap(v) {
 // these, so read the code from the simulation instead.
 const ERRORS = {
   [CONTRACTS.vault]: [, "NoAccount", "AccountExists", "BadAmount", "InsufficientFunds", "BadRecipient", "NoHold", "NotGuardian", "NotYet",
-    "TooManyHolds", "TooManyTrusted", "NoChange", "ChangePending", "GuardianIsRecipient", "BadGuardian", "StakeLocked", "GuardianTooNew"],
+    "TooManyHolds", "TooManyTrusted", "NoChange", "ChangePending", "GuardianIsRecipient", "BadGuardian", "StakeLocked", "GuardianTooNew", "ChangeDiffers"],
   [CONTRACTS.firewall]: [, "NotVault", "NotAttester", "AmountTooSmall", "NotPendingAdmin", "VerifiedByOther", "RoleRetiring"],
   [CONTRACTS.faucet]: [, "TooSoon", "CapReached"],
 };
@@ -637,4 +674,6 @@ export class ContractError extends Error {
   }
 }
 export class TxFailed extends Error {}
+/** Refused because its time limit had passed on the ledger's clock. */
+export class TooLate extends TxFailed {}
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

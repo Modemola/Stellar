@@ -4,29 +4,34 @@
 //   cd scripts && npm install && npm run deploy
 //   (first: `stellar contract build` in the repo root)
 //
-// A throwaway deployer key is made with Friendbot each run. Its secret is
-// written only to ../.stellar/deployer.json (git-ignored) so admin actions
-// (e.g. registering an attester) can be repeated later.
+// Every run starts from scratch, with new accounts and contracts; testnet.json
+// changes only at the very end, so a run that stops half-way leaves the old
+// deployment in use. Secrets go only to ../.stellar/ (git-ignored): the
+// deployer's, which is locked at the end and worthless afterwards, and the
+// three council keys, which are what a later admin action (e.g. registering
+// Pocket: `npm run pocket`) needs. An earlier deployment's council keys are
+// kept beside them, named after their account.
 import {
   Keypair, contract,
   Address, Asset, BASE_FEE, Operation, StrKey, TransactionBuilder, nativeToScVal, xdr,
 } from "@stellar/stellar-sdk";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { client, dollars, fundedKey, invoke, read, submitOps, EXPLORER, PASSPHRASE, RPC_URL } from "./lib.mjs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { built, client, dollars, fundedKey, invoke, read, submitOps, EXPLORER, PASSPHRASE, RPC_URL } from "./lib.mjs";
 import { renew, sharedEntries } from "./renew.mjs";
 
-const WASM = "../target/wasm32v1-none/release";
 const tb = { TransactionBuilder, BASE_FEE };
+// Read before anything is sent, so a missing build stops the run here.
+const WASM = Object.fromEntries(["firewall", "vault", "faucet"].map((name) => [name, built(name)]));
 
 // Every rule is on; only the clocks are scaled down so a judge can watch
 // the whole story in minutes. Realistic values (as in the contract tests):
 // 1h / 24h holds, 24h settings delay, a family's block counts only after
-// 2 payments + 7 days with $200 kept in the vault, and a new vault or
-// attester waits 7 days. The anti-smear limits are real-world values even
-// on testnet: a family warns the network at most 3 times and vouches for at
-// most 10 new recipients per 30 days, and its stake stays locked for 30 days
-// after a counted block.
+// 2 payments and 7 days with $200 in the vault without a break, and a new
+// vault, attester or vouch waits 7 days before it counts. The anti-smear
+// limits are real-world values even on testnet: a family warns the network
+// about at most 3 accounts and vouches for at most 10 new recipients per 30
+// days, and its stake stays locked for 30 days after a counted block.
 const VAULT_CONFIG = {
   hold_short: 120n,
   hold_long: 600n,
@@ -38,9 +43,12 @@ const VAULT_CONFIG = {
   max_vouches: 10,
   signal_window: 30n * 24n * 3600n,
 };
-const ROLE_DELAY = 60n;
+const ROLE_DELAY = 60n; // a new vault, attester or vouch counts only after this long
 const MIN_FLAG = dollars(50); // smallest payment that counts as a signal (a flag or a vouch)
-const FAUCET = { amount: dollars(2000), cooldown: 3600n, cap: dollars(2_000_000) }; // cap is per day
+// The cap is per day. Whoever drains it stops every new visitor until the next
+// day, so it must be out of reach: $2 million was 1,000 claims, 12 transactions
+// and about 420 free test XLM. This is a million claims, and the dollars are play money.
+const FAUCET = { amount: dollars(2000), cooldown: 3600n, cap: dollars(2_000_000_000) };
 
 const out = { network: "testnet", rpc: RPC_URL, deployedAt: new Date().toISOString(), txs: {} };
 const log = (k, hash) => {
@@ -63,7 +71,7 @@ log("token_sac", sac.hash);
 
 // 2. Upload and deploy each contract.
 async function deploy(name, args) {
-  const wasm = readFileSync(`${WASM}/${name}.wasm`);
+  const wasm = WASM[name];
   const up = await submitOps(admin, [Operation.uploadContractWasm({ wasm })], tb);
   log(`${name}_upload`, up.hash);
   const wasmHash = createHash("sha256").update(wasm).digest();
@@ -136,7 +144,11 @@ const ms = await submitOps(council, [
   Operation.setOptions({ masterWeight: 0, lowThreshold: 2, medThreshold: 2, highThreshold: 2 }),
 ], tb, { classic: true });
 log("council_multisig", ms.hash);
-members.forEach((m, i) => writeFileSync(`../.stellar/council-${i + 1}.json`, JSON.stringify({ account: council.publicKey(), secret: m.secret() }), { mode: 0o600 }));
+members.forEach((m, i) => {
+  const file = `../.stellar/council-${i + 1}.json`;
+  if (existsSync(file)) renameSync(file, `../.stellar/council-${JSON.parse(readFileSync(file, "utf8")).account.slice(0, 8)}-${i + 1}.json`);
+  writeFileSync(file, JSON.stringify({ account: council.publicKey(), secret: m.secret() }), { mode: 0o600 });
+});
 log("firewall_propose_admin", (await invoke(fw, "propose_admin", { new_admin: council.publicKey() })).hash);
 // Two of the three members sign the acceptance.
 const fwCouncil = await contract.Client.from({
@@ -165,10 +177,10 @@ Object.assign(out, {
     firewallMinFlagUsd: 50,
     firewallRoleDelaySecs: Number(ROLE_DELAY),
     faucetUsdPerClaim: 2000,
-    faucetUsdPerDay: 2_000_000,
+    faucetUsdPerDay: Number(FAUCET.cap) / 1e7,
     knownAfterFamilies: 3,
     knownCautionFamilies: 2, // a known recipient needs 2 families' blocks to be paused; a stranger 1
-    note: "Every rule is on; testnet clocks and amounts are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay (and a new guardian's settling-in time), a family's block counts after 2 payments + 7 days with $200 kept in the vault, 7-day delay for new vaults/attesters. Anti-smear limits are the real values: 3 counted blocks and 10 new vouches per family per 30 days, stake locked 30 days after a counted block; a recipient is 'known' after 3 established families with distinct guardians each paid it at least $50, and a known recipient is paused only after blocks from 2 distinct families (a stranger after 1). Vault rules are fixed at deploy (no admin, no upgrade).",
+    note: "Every rule is on; testnet clocks and amounts are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay (and a new guardian's settling-in time), a family's block counts after 2 payments and 7 days with $200 in the vault without a break, 7-day delay before a new vault, attester or vouch counts. Anti-smear limits are the real values: warnings about 3 accounts and 10 new vouches per family per 30 days, stake locked 30 days after a counted block; a recipient is 'known' after 3 established families with distinct guardians each paid it at least $50, and a known recipient is paused only after blocks from 2 distinct families (a stranger after 1). Vault rules are fixed at deploy (no admin, no upgrade).",
   },
 });
 mkdirSync("../deployments", { recursive: true });

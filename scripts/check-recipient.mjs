@@ -2,7 +2,10 @@
 // agents and scripts: read-only, no keys, no fees, one line of JSON out, and
 // the exit code is the decision.
 //
-//   npm run check-recipient -- <G… or C… address> [amount in dollars]
+//   npm run -s check-recipient -- <G… or C… address> [dollars; 100 if left out]
+//
+// (`-s` keeps npm's own lines out of the output.) Give the real amount: under
+// $50 a brand-new account isn't questioned.
 //
 //   exit 0  pay        (clear)
 //   exit 2  ask_human  (caution, or the answer couldn't be read)
@@ -26,7 +29,7 @@ function fail(error) {
   process.exit(EXIT.error);
 }
 
-const [recipient, amountArg = "20"] = process.argv.slice(2);
+const [recipient, amountArg = "100"] = process.argv.slice(2);
 if (!recipient || !(StrKey.isValidEd25519PublicKey(recipient) || StrKey.isValidContract(recipient))) {
   fail("Give a Stellar address (G… or C…, 56 characters), then an amount in dollars, e.g. 120.");
 }
@@ -42,8 +45,7 @@ try {
   const fw = await contract.Client.fromWasm(wasm, {
     contractId: firewall,
     networkPassphrase: PASSPHRASE,
-    rpcUrl: RPC_URL,
-    publicKey: dep.admin.firewall, // simulation only: nothing is signed
+    rpcUrl: RPC_URL, // no account needed: a read is a simulation, nothing is signed
   });
   const tx = await fw.check({ recipient, amount: BigInt(Math.round(amount * 1e7)), typical: 0n, balance: 0n });
   // Which registered wallets the blocks came from (names are extra; the
