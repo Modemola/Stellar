@@ -75,7 +75,7 @@ const url = process.argv[2] || "http://localhost:5201/";
 
   // Reload: the passkey wallet must reconnect from this browser's storage.
   await page.reload();
-  await page.waitForFunction(() => document.getElementById("setup").hidden && !/^\$0\.00$/.test(document.getElementById("bal").textContent.trim()), null, { timeout: 60000 });
+  await page.waitForFunction(() => document.getElementById("setup").hidden && /^\$[1-9]/.test(document.getElementById("bal").textContent.trim()), null, { timeout: 60000 });
   mark("reloaded; balance " + (await page.locator("#bal").textContent()));
   await page.click("#pay-scam"); await page.click("#amt-120");
   await page.waitForFunction(() => /waits/.test(document.getElementById("btn-send").textContent), null, { timeout: 20000 })

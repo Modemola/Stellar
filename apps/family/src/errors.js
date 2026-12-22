@@ -33,6 +33,13 @@ export function describe(e) {
   // A passkey prompt that was closed or ran out of time (WebAuthn says
   // "NotAllowedError ... timed out or was not allowed"): not a network fault.
   if (/NotAllowedError|not allowed|passkey request was cancelled/i.test(m)) return "The passkey request was cancelled or timed out. Nothing was sent.";
+  // Testnet is reset a few times a year; until Pause is deployed again its
+  // contracts aren't there.
+  if (/account not found|contract data not found|could not obtain contract (instance|wasm)/i.test(m)) return "This demo's accounts or contracts aren't on Stellar testnet right now. Stellar wipes testnet a few times a year, so please try again later.";
+  if (/too many requests|queue full|retry later|\b429\b/i.test(m)) return "Testnet is very busy right now. Wait a minute and try again.";
+  // A server error, or an answer that isn't testnet's at all (a hotel Wi-Fi
+  // login page, say). The technical text goes to the console, not the visitor.
+  if (e instanceof TypeError && !/fetch|network/i.test(m) || e instanceof SyntaxError || /status code 5\d\d|Bad Gateway|Service Unavailable/i.test(m)) return "Stellar testnet isn't answering properly right now. Check your connection, or try again in a minute.";
   if (/Failed to fetch|NetworkError|network|ERR_INTERNET|ECONNRESET|timed? ?out/i.test(m)) return OFFLINE;
   if (/friendbot/i.test(m)) return m;
   // A slow ledger isn't a failure: the payment may still land.

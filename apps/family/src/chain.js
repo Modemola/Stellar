@@ -4,6 +4,7 @@
 import { Address, Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, contract, rpc, xdr } from "@stellar/stellar-sdk";
 import dep from "../../../deployments/testnet.json";
 import { KINDS, WalletError, makeWallet } from "./wallet.js";
+import { INCLUSION_FEE, Server, feeOf, needsPayer, paidBy, withResourceFee } from "./fees.js";
 
 export const RPC = "https://soroban-testnet.stellar.org";
 
@@ -13,6 +14,15 @@ export const CONTRACTS = dep.contracts;
 export const PAYEES = dep.payees; // { pharmacy: {address,label}, scam: {address,label} }
 // Demo payees replaced after being flagged (see scripts/new-pharmacy.mjs).
 // Named in the radar so an old flag never reads as a mystery account.
+// Spares for the demo pharmacy. Two visitors who each block it put it under
+// caution for 30 days, by design; the story then uses the next clear one.
+export const PHARMACIES = [dep.payees.pharmacy, ...(dep.sparePharmacies || [])];
+/** The first demo pharmacy the network has no warning about. If none is
+ * clear, or testnet doesn't answer, the main one: the story copes with a pause. */
+export async function pickPharmacy(ask = (to) => readOnly(CONTRACTS.firewall, "check", { recipient: to, amount: usd(30), typical: 0n, balance: 0n })) {
+  try { for (const p of PHARMACIES) if (Number((await ask(p.address)).level) === 0) return p; } catch (e) { console.warn("pharmacy", e?.message); }
+  return PHARMACIES[0];
+}
 export const RETIRED = Object.fromEntries((dep.retiredPayees || []).map((p) => [p.address, `${p.label} (retired demo account)`]));
 export const PARAMS = dep.params.vault; // testnet clocks
 export const UNIT = 1e7;
@@ -57,7 +67,7 @@ function verifiedWasm(contractId) {
   return wasms.get(contractId);
 }
 async function pinnedClient(contractId, opts) {
-  return contract.Client.fromWasm(await verifiedWasm(contractId), { contractId, networkPassphrase: PASS, rpcUrl: RPC, ...opts });
+  return contract.Client.fromWasm(await verifiedWasm(contractId), { contractId, networkPassphrase: PASS, rpcUrl: RPC, server: new Server(RPC), fee: INCLUSION_FEE, ...opts });
 }
 
 const readers = new Map();
@@ -80,11 +90,18 @@ export async function readOnly(contractId, method, args) {
 const BUSY = /queue full|retry later|too many requests|\b(429|503)\b/i;
 export async function busyRetry(fn, tries = 4) {
   for (let i = 1; ; i++) {
-    try { return await fn(); } catch (e) {
+    try { return await within(fn()); } catch (e) {
       if (i >= tries || !BUSY.test(String(e?.message ?? e))) throw e;
       await sleep(700 * i);
     }
   }
+}
+
+/** A request with no answer must not leave the page waiting forever. */
+export class TimedOut extends Error {}
+export function within(promise, ms = 20_000) {
+  let t;
+  return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(new TimedOut("Testnet timed out")), ms); })]).finally(() => clearTimeout(t));
 }
 
 export const usd = (n) => BigInt(Math.round(n * UNIT));
@@ -107,6 +124,7 @@ export function loadSession() {
 export function validSession(s) {
   return typeof s === "object" && StrKey.isValidEd25519SecretSeed(s.mum) && StrKey.isValidEd25519SecretSeed(s.tolu) &&
     Array.isArray(s.log) && typeof s.stage === "string" && (s.done === undefined || Array.isArray(s.done)) &&
+    (s.pharmacy === undefined || PHARMACIES.some((p) => p.address === s.pharmacy)) &&
     (s.passkey === undefined || validPasskey(s.passkey)) &&
     (s.wallet === undefined || (validWallet(s.wallet) && s.passkey === undefined));
 }
@@ -141,6 +159,10 @@ function toluFor(address, fresh) {
 export function saveSession(s) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
 }
+
+/** Ask again for a transaction that hasn't landed after this many looks (a
+ * second or more apart); one that will land usually has by then. */
+const RESEND_EVERY = 10;
 
 export class Chain {
   constructor(session) {
@@ -236,9 +258,10 @@ export class Chain {
       pad(tx);
       await tx.sign({
         signTransaction: async (toSign) => {
-          checkBuilt(tx.built, contractId, method);
-          const signedTxXdr = await this.wallet.sign(toSign);
-          checkSigned(tx.built, signedTxXdr);
+          const asked = bidFor(tx, TransactionBuilder.fromXDR(toSign, PASS));
+          checkBuilt(asked, contractId, method);
+          const signedTxXdr = await this.wallet.sign(asked.toXDR());
+          checkSigned(asked, signedTxXdr);
           return { signedTxXdr };
         },
       });
@@ -262,8 +285,8 @@ export class Chain {
     checkBuilt(tx.built, contractId, method, this.mumId);
     const func = tx.built.operations[0].func;
     const auth = await (await this.passkey()).signAuth(tx);
-    const server = (this.rpc ||= new rpc.Server(RPC));
-    const raw = new TransactionBuilder(await busyRetry(() => server.getAccount(this.mum.publicKey())), { fee: "100", networkPassphrase: PASS })
+    const server = (this.rpc ||= new Server(RPC));
+    const raw = new TransactionBuilder(await busyRetry(() => server.getAccount(this.mum.publicKey())), { fee: INCLUSION_FEE, networkPassphrase: PASS })
       .addOperation(Operation.invokeHostFunction({ func, auth }))
       .setTimeout(120).build();
     const sim = await busyRetry(() => server.simulateTransaction(raw));
@@ -272,7 +295,7 @@ export class Chain {
       throw m ? new ContractError(+m[1], contractId) : new Error(`Testnet couldn't run the signed call: ${String(sim.error).slice(0, 120)}`);
     }
     padSim(sim, method);
-    const ready = rpc.assembleTransaction(raw, sim).build();
+    const ready = bidFor({ simulation: sim }, rpc.assembleTransaction(raw, sim).build());
     checkBuilt(ready, contractId, method, this.mumId);
     ready.sign(this.mum);
     return this.submitSigned(ready, (v) => tx.options.parseResultXdr(v));
@@ -283,20 +306,43 @@ export class Chain {
    * ~8 s. We check every second instead (one small read per second, only
    * while a transaction is in flight). */
   async send(tx) {
-    if (!tx.signed) { pad(tx); checkBuilt(tx.built, tx.options.contractId, tx.options.method); await tx.sign(); }
+    if (!tx.signed) {
+      const { contractId, method, signTransaction } = tx.options;
+      pad(tx); checkBuilt(tx.built, contractId, method);
+      await tx.sign(!tx.simulation?.bigFee ? {} : {
+        signTransaction: async (toSign, opts) => {
+          const asked = bidFor(tx, TransactionBuilder.fromXDR(toSign, PASS));
+          checkBuilt(asked, contractId, method);
+          return signTransaction(asked.toXDR(), opts);
+        },
+      });
+    }
     return this.submitSigned(tx.signed, (v) => tx.options.parseResultXdr(v));
   }
-  /** Send a signed transaction, wait for the ledger, decode its result. */
+  /** Send a signed transaction, wait for the ledger, decode its result. A fee
+   * too big for the signer's own transaction is paid by Tolu's throwaway key,
+   * which lives only in this browser and was filled by Friendbot. */
   async submitSigned(signed, parse) {
-    const server = (this.rpc ||= new rpc.Server(RPC));
-    let sub;
+    if (needsPayer(signed)) signed = paidBy(this.tolu, signed);
+    const server = (this.rpc ||= new Server(RPC));
+    let sub, dropped = false;
     for (let i = 0; ; i++) {
       // Resending the same signed transaction is safe: same hash, so the
       // network treats it as a duplicate, never as a second payment.
-      sub = await busyRetry(() => server.sendTransaction(signed));
+      try { sub = await busyRetry(() => server.sendTransaction(signed)); } catch (e) {
+        // The connection dropped. It may have arrived all the same, so never
+        // say "not sent" (a second try could pay twice): resend, then look for it.
+        console.warn("sendTransaction", e?.message);
+        dropped = true;
+        if (i < 3) { await sleep(1500); continue; }
+        sub = { status: "UNKNOWN" };
+      }
       if (sub.status !== "TRY_AGAIN_LATER" || i >= 4) break;
       await sleep(1000);
     }
+    // If an earlier try did arrive and has landed, the resend is refused as
+    // out of sequence. Only the ledger knows: look for the hash.
+    if (dropped && sub.status !== "PENDING") sub = { status: "UNKNOWN" };
     // The hash is ours to compute, never the server's to tell us: it ends up
     // in links on the page.
     const hash = hex(signed.hash());
@@ -305,8 +351,8 @@ export class Chain {
       throw new Error("not enough test XLM for the network fee");
     }
     if (sub.status === "ERROR" || sub.status === "TRY_AGAIN_LATER") throw new TxFailed(`Transaction not accepted: ${sub.status.toLowerCase()} (${hash})`);
-    const got = await this.await(hash);
-    if (!got) throw new Error(`Testnet hasn't confirmed ${hash.slice(0, 8)}… yet. Refresh in a minute to see if it went through.`);
+    const got = await this.await(hash, signed);
+    if (!got) throw new Error(`Testnet hasn't confirmed ${hash.slice(0, 8)}… yet. It may still go through: check the balance in a minute before you try again.`);
     if (got.status !== "SUCCESS") throw new TxFailed(`Transaction ${got.status.toLowerCase()} (${hash})`);
     // The tx is in a ledger. Decoding its return value occasionally fails in
     // the SDK; callers then read the facts from the contracts instead.
@@ -320,14 +366,19 @@ export class Chain {
 
   /** Ask about `hash` every second for 30 s, then every 2 s up to ~90 s.
    * Returns the final response, or null if it never showed up. */
-  async await(hash) {
-    const server = (this.rpc ||= new rpc.Server(RPC));
-    for (let i = 0; i < 60; i++) {
+  async await(hash, signed) {
+    const server = (this.rpc ||= new Server(RPC));
+    const until = Date.now() + 90_000;
+    for (let i = 0; Date.now() < until; i++) {
       await sleep(i < 30 ? 1000 : 2000);
       try {
-        const r = await server.getTransaction(hash);
+        const r = await within(server.getTransaction(hash), 8000);
         if (r.status !== "NOT_FOUND") return r;
       } catch (e) { console.warn("getTransaction", e?.message); }
+      // A busy network can drop a waiting transaction without a word. Sending
+      // the very same one again is safe (same hash, so it can't pay twice);
+      // the answer doesn't matter, only the ledger's does.
+      if (signed && i % RESEND_EVERY === RESEND_EVERY - 1) server.sendTransaction(signed).catch(() => {});
     }
     return null;
   }
@@ -339,15 +390,15 @@ export class Chain {
     if (this.wallet && !(await this.exists(this.mumId))) ours.push(this.mumId);
     await Promise.all(ours.map(async (a) => {
       for (let i = 0; i < 3; i++) {
-        const r = await fetch(`https://friendbot.stellar.org/?addr=${a}`);
+        const r = await within(fetch(`https://friendbot.stellar.org/?addr=${a}`), 30_000);
         if (r.ok || (await r.text()).includes("createAccountAlreadyExist")) return;
         await sleep(1500);
       }
-      throw new Error("Friendbot didn't fund the test account. Please try again.");
+      throw new Error("Stellar's Friendbot, which gives out test money, isn't answering right now. Please try again in a minute.");
     }));
   }
   async exists(address) {
-    const server = (this.rpc ||= new rpc.Server(RPC));
+    const server = (this.rpc ||= new Server(RPC));
     try { await busyRetry(() => server.getAccount(address)); return true; } catch (e) {
       if (/not found/i.test(String(e?.message))) return false;
       throw e;
@@ -428,6 +479,11 @@ const plainText = (x) => { try { return JSON.stringify(x, (_, v) => (typeof v ==
  * payments), it is rejected and has to be simulated and sent again, which
  * doubles the wait. Declare a small margin, and pay for it: +1 KB written,
  * +10% CPU, and twice the resource fee plus 0.001 XLM. */
+/** The transaction to sign: as assembled, or, when the fee was too big to
+ * assemble (see fees.js), with the real one written in. */
+export function bidFor({ simulation }, built) {
+  return simulation?.bigFee ? withResourceFee(built, simulation.bigFee * 2n + 10_000n) : built;
+}
 export function pad(tx) {
   tx.simulationTransactionData = padded(tx.simulationData.transactionData, tx.options?.method).build();
 }
@@ -486,11 +542,11 @@ const OWNER_SIGNED = new Set(["open", "propose", "pay", "cancel", "withdraw", "c
  * would sign must be for that wallet, for exactly this call with exactly
  * these arguments, and nothing nested inside it: a lying server can't slip
  * "and also transfer the tokens" past the passkey prompt. */
-// Usually far under 1 test XLM, but rent climbs steeply while all of testnet's
-// storage is over its target (it passed 7 GB on Dec 22, 2026, and opening a
-// vault went from 0.5 to 5.6 XLM in hours). Test XLM is free and each account
-// here starts with 10,000, so the limit only has to stop an absurd fee.
-export const MAX_FEE = 4_000_000_000n; // 400 test XLM; mainnet needs a tight one
+// Usually far under 1 test XLM, but rent can climb a thousandfold while all of
+// testnet's storage is over its target (see fees.js). Test XLM is free and
+// each account here starts with 10,000, so this only has to stop an absurd
+// fee. Mainnet would need a tight limit.
+export const MAX_FEE = 40_000_000_000n; // 4,000 test XLM
 export function checkBuilt(built, contractId, method, wallet) {
   // This SDK's XDR objects serialise to plain JSON, which is stable to check.
   const plain = (x) => JSON.parse(JSON.stringify(x, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
@@ -507,7 +563,7 @@ export function checkBuilt(built, contractId, method, wallet) {
   const ok = !!call && call.contract_address === contractId && call.function_name === method &&
     (wallet ? auth.length > 0 && auth.every(byWallet) : auth.every((a) => a.credentials === "source_account"));
   if (!ok) throw new Error("The transaction testnet prepared isn't the one this app asked for, so it wasn't signed.");
-  if (BigInt(built.fee) > MAX_FEE) throw new Error(`Testnet asked for an unusually high fee (${(Number(built.fee) / 1e7).toFixed(1)} test XLM), so this wasn't signed. Nothing was sent.`);
+  if (feeOf(built) > MAX_FEE) throw new Error(`Testnet asked for an unusually high fee (${(Number(feeOf(built)) / 1e7).toFixed(1)} test XLM), so this wasn't signed. Nothing was sent.`);
 }
 
 /** What the visitor's wallet hands back must be the transaction the app
