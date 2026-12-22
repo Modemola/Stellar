@@ -258,3 +258,23 @@ Found while costing mainnet. Contracts on Stellar pay rent for their storage. Ou
 | If a fee is ever over the cap, the app says so ("Testnet asked for an unusually high fee …, so this wasn't signed. Nothing was sent.") | Unit-tested |
 
 The contracts themselves are unchanged. On mainnet the same command is a scheduled job; see `docs/mainnet.md`.
+
+## Connect your own wallet (Dec 22)
+
+Until now every visitor used keys the app made. Now a visitor can sign for Ada with their own Stellar wallet: Freighter (browser extension) or Albedo (web wallet).
+
+| Check | Result |
+|---|---|
+| The real Albedo site (`node e2e/wallet-real.cjs`, Pixel 7 profile) | Passes: account made in its own page, vault opened, Tolu invited, pharmacy [paid](https://stellar.expert/explorer/testnet/tx/0a3ec991fe207d163e3680cac65e4d0c049e1286c22578416fdd7c730e8ed2a6), $900 [paused](https://stellar.expert/explorer/testnet/tx/50b6830561f265bb36bac335cb9e95d92780443949f2970a18811bb1c643d4d3) and blocked |
+| Stand-ins for both wallets (`node e2e/wallet.cjs`, extension at 1280 px, web at 320 px and 390 px) | Pass: not installed, wrong network, "no", closed window and changed transaction are each refused with the balance put back; then the story, a reload, an undo, coming back in the same browser (nothing to sign) and from another browser (new guardian after the wait) |
+| Unit tests | 13 new, 62 in all |
+| Everything else | Story, passkey and 8 paths pass on the same build |
+
+**Found on the way: the pause-number race, now fixed at its cause.** With six test runs going at once, two connected-wallet runs and the passkey run stopped at the $900 payment with "testnet was busy". We didn't look up those three on the ledger; we reproduced the likely cause on purpose instead (below). A transaction must name every record it will write, and a paused payment writes the record of the vault's next pause number. If another family pauses first, that number is gone. The longer someone takes to approve in a wallet, the likelier that is, and asking again only restarts the race. The app now names the next 16 numbers too.
+
+- On testnet, two other families took the numbers first, on purpose. Without the fix the payment was [rejected](https://stellar.expert/explorer/testnet/tx/5d6d5452300dc88150105715b7c09e5d65424c1bb989abcd5d4dc717100317de). With it, it [went through](https://stellar.expert/explorer/testnet/tx/96e82a2ca79edd98deb3f79ba8c3c0f780afead2b9f914c3ccba5e3b292a6925).
+- It adds about 0.002 XLM to the fee of a paused payment.
+- The first version also reserved numbers for undo, which doesn't need them, and that undo [failed](https://stellar.expert/explorer/testnet/tx/862ce93e0d1bbad39d02747c8cca2c48054ea9a1ad2c98e49f8992a5a4a4dc6c) for lack of declared CPU. Now only payments reserve, and the CPU is budgeted; both are unit-tested.
+- Six runs at once again (both wallet stand-ins, the real web wallet, the passkey, the story and the 8 paths): all passed, with no retry. The wallet test also had a fault of its own, now fixed: on a second try it read the first try's message.
+
+**Still weak:** the real Freighter extension has not been run, only a stand-in speaking its protocol. Safari has not been run.

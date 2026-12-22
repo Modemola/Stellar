@@ -22,6 +22,7 @@ Contract IDs and transactions are in [What's on testnet](#whats-on-testnet). `./
 **Live app: https://modemola.github.io/Stellar/** (open it on your phone; nothing to install). Your browser makes two throwaway testnet accounts, Ada and her daughter Tolu, so there's no wallet and no sign-up. Every step is a real testnet transaction with an explorer link.
 
 - **Passkeys:** during set-up, tap **"Or let Ada sign with a passkey"**. Her vault is then owned by a passkey smart account (Face ID, fingerprint or a security key), and every one of her actions asks for it.
+- **Your own Stellar wallet:** tap **"Use my own wallet"** and connect a browser-extension wallet (on a computer) or a web wallet (works on phones). Your account then owns the vault, and your wallet approves each of Ada's payments. Test money only.
 - **AI agents:** the partner page's **"An AI agent asks first"** shows an agent checking each recipient before it pays (clear: pay; caution: ask its human; danger: refuse). Agents can run the same check from the command line ([below](#for-ai-agents)).
 - **Locally:** `cd apps/family && npm ci && npm run dev`, then open http://localhost:5200.
 
@@ -62,7 +63,7 @@ Every claim links to a transaction. The highlights (all runs, with every transac
 Requirements: Rust (stable) with the `wasm32v1-none` target, [Stellar CLI](https://github.com/stellar/stellar-cli) 30+, Node 22+.
 
 ```sh
-./check.sh                  # every CI check, no testnet needed: contract format, lint, 106 tests, wasm build; app install, 49 unit tests, build
+./check.sh                  # every CI check, no testnet needed: contract format, lint, 106 tests, wasm build; app install, 62 unit tests, build
 ./check.sh --chain          # the same, plus: the deployed contracts run exactly this code
 
 cd scripts && npm ci
@@ -72,7 +73,7 @@ cd ../apps/family && npm ci
 npm run dev                 # the app, at http://localhost:5200
 ```
 
-The end-to-end browser tests (the story at phone and desktop sizes, passkeys, odd paths, a soak test), deploying your own copy and every other command: [`docs/running.md`](docs/running.md).
+The end-to-end browser tests (the story at phone and desktop sizes, passkeys, your own wallet, odd paths, a soak test), deploying your own copy and every other command: [`docs/running.md`](docs/running.md).
 
 ## Why it is hard to game
 

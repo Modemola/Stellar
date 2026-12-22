@@ -68,3 +68,14 @@ a{color:inherit}
 .setup #pk-go{margin-top:6px}
 .setup #pk-go[hidden],.linkish[hidden]{display:none}
 .g5 .setup .linkish{background:none;box-shadow:none;border-radius:0;padding:6px 0;justify-content:flex-start}
+
+/* Choosing your own wallet: a sheet over Ada's phone, above set-up. */
+.setup.pick{z-index:6}
+.setup.pick h2:focus{outline:none}
+.setup.pick .why{margin-top:0}
+#po{scroll-margin-top:12px}
+@media(max-width:760px){#po{scroll-margin-top:76px}}
+.wlist{display:grid;gap:10px}
+.g5 .setup .wlist button{display:grid;gap:2px;justify-items:start;text-align:left;min-height:64px;padding:12px 16px}
+.wlist span{font-size:14px;font-weight:500;color:var(--mute)}
+.wlist button[aria-busy=true]{opacity:.6}

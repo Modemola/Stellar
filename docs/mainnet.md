@@ -42,7 +42,7 @@ The contracts don't change: the token, clocks and amounts are set when they are 
 | A family's block counts after | 1 payment, 10 s, $100 kept in the vault | 2 payments, 7 days, $200 kept |
 | A new wallet's blocks count after | 1 min | 7 days, in public |
 | Firewall council (2 of 3 keys) | Three keys, one operator (us) | Three keys held by three separate organisations |
-| Who signs | A throwaway key in the browser, or a passkey | Passkey only, on Pause's own domain |
+| Who signs | A throwaway key in the browser, a passkey, or your own wallet | A passkey or your own wallet, on Pause's own domain |
 | Network connection | Stellar's free testnet server | A paid provider; Stellar runs no public one for mainnet ([docs](https://developers.stellar.org/docs/networks)) |
 | Contract review | Our own tests, and a review by separate AI agents ([review.md](review.md)) | An outside audit before any real money |
 
@@ -62,5 +62,5 @@ The firewall holds no money, so it can go first. The vault holds people's saving
 - **On day one the firewall is empty.** It has no warnings, and every recipient counts as "new to the network", so in the vault every payment of $50 or more would pause for an hour until recipients build a history. Two things help, and both are already in the contracts: a registered attester can verify known businesses and exchanges, which lifts that pause; and the verdict lists each signal separately, so a wallet can treat "new" as a note and pause only on real blocks. It still means the first wallets give more than they get. That is why we'd start with one wallet that has many users.
 - **The USDC issuer can freeze a balance** (`npm run mainnet-cost` shows the flag). All families' money sits in one vault contract, so a freeze would stop everyone at once. One vault per partner wallet would limit that.
 - **No upgrade path, on purpose.** A bug found after launch means deploying a new vault and asking families to move. That protects them from us, and it is why the audit comes before the vault.
-- **Pause numbers are shared by the whole vault,** so two payments paused in the same few seconds can collide. The app retries today. At mainnet volume the vault should number pauses per family, as Pocket already does. That is a contract change to make before the audit.
+- **Pause numbers are shared by the whole vault,** so two payments paused in the same few seconds can collide. The app reserves the next 16 numbers with each payment, and retries if even those are gone. At mainnet volume the vault should number pauses per family, as Pocket already does. That is a contract change to make before the audit.
 - **Nobody has asked for it yet.** No wallet has agreed to integrate Pause and no organisation has agreed to join the council. Those two conversations come before any deployment.

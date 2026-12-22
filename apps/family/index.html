@@ -30,6 +30,7 @@
   <div class="live"><i></i><span>Live on <span class="long">Stellar </span>testnet<span class="long">: every button here is a real transaction</span></span></div>
   <div class="bar">
     <button id="reset">Start over<span class="long"> with new accounts</span></button>
+    <button id="use-wallet"><span class="long">Use my own wallet</span><span class="ph-only">My wallet</span></button>
     <a class="btn" id="partner-link" href="./partner.html" target="_blank" rel="noopener"><span class="long">What another wallet sees ↗</span><span class="ph-only">Another wallet ↗</span></a>
   </div>
   <ol class="how" id="how" aria-label="How Pause works">
@@ -64,6 +65,17 @@
       <button class="send" id="pk-go" hidden></button>
       <div class="why" id="setup-why">No sign-up, no wallet, no secrets: the keys live only in this browser.</div>
       <button class="linkish" id="use-passkey" hidden>Or let Ada sign with a passkey (Face ID, fingerprint or a security key)</button>
+    </div>
+    <div class="setup pick" id="wallets" role="dialog" aria-labelledby="wallets-h" hidden>
+      <h2 id="wallets-h" tabindex="-1">Use your own Stellar wallet</h2>
+      <p>You play Ada, and your wallet signs for her: it owns her vault and approves each payment. Tolu still gets a test account in this browser. The story starts from the beginning.</p>
+      <div class="wlist">
+        <button id="w-extension"><b>Freighter</b><span>Browser extension, on a computer</span></button>
+        <button id="w-web"><b>Albedo</b><span>Opens in its own tab. Works on phones</span></button>
+      </div>
+      <div class="err" id="wallets-err" role="alert" hidden></div>
+      <div class="why"><b>Test money only.</b> Everything here happens on Stellar's test network. A signature made here can't move real money.</div>
+      <button class="linkish" id="wallets-back">Keep using the in-app wallet</button>
     </div>
     <div class="call" id="call" hidden>
       <div class="ctop"><span>Unknown caller ID</span></div>
