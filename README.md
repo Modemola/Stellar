@@ -105,7 +105,7 @@ It is read-only (no keys, no fees), checks the firewall's code against the hash 
 - **Vault and Pocket:** no admin and no upgrade path. Nobody, including us, can change the rules after deploy. Only the owner's signature moves money.
 - **Firewall:** its admin is a 2-of-3 multisig that **can't write flags**. A new wallet counts only after a public delay, and removing one voids its flags only after the same delay.
 - **The web app assumes the network could lie:** it pins each contract's code hash, checks every transaction before signing, and with a passkey checks exactly what the passkey authorises.
-- Separate AI review agents, which hadn't written the code, attacked the contracts and the app; [`docs/review.md`](docs/review.md) lists every finding with its fix and how we checked it, or the reason we kept it. There has been no outside human or professional audit yet ([`SECURITY.md`](SECURITY.md)). Details: [`docs/how-it-works.md`](docs/how-it-works.md#who-controls-what).
+- Separate AI review agents, which hadn't written the code, attacked the contracts and the app; [`docs/review.md`](docs/review.md) lists every finding with its fix and how we checked it, or the reason we kept it, and [`docs/audit-report.md`](docs/audit-report.md) is the last full audit, with before and after. There has been no outside human or professional audit yet ([`SECURITY.md`](SECURITY.md)). Details: [`docs/how-it-works.md`](docs/how-it-works.md#who-controls-what).
 
 **Accessibility and bad networks:** the whole story works with the keyboard alone, and an automatic accessibility scan of 16 states finds nothing. Offline, silent and broken networks each get a plain explanation, never a false "all is well". Tests: `e2e/a11y.cjs`, `e2e/errors.cjs`. No one has tried it with a real screen reader yet.
 
@@ -118,7 +118,7 @@ It is read-only (no keys, no fees), checks the firewall's code against the hash 
 - `scripts/`: deploy, on-chain story, deployment verification, `check-recipient` for agents
 - `spikes/passkey/`: passkey wallet tests on testnet
 - `prototype/`: the original clickable prototype
-- `docs/`: [how it works](docs/how-it-works.md), [proof](docs/proof.md), [running](docs/running.md), [performance](docs/performance.md), [path to mainnet](docs/mainnet.md), plan, threat model, review, spike notes
+- `docs/`: [how it works](docs/how-it-works.md), [proof](docs/proof.md), [running](docs/running.md), [performance](docs/performance.md), [full audit](docs/audit-report.md), [path to mainnet](docs/mainnet.md), plan, threat model, review, spike notes
 - Font: [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), © The Schibsted-Grotesk Project Authors, under the SIL Open Font License 1.1 ([`apps/family/src/fonts/OFL.txt`](apps/family/src/fonts/OFL.txt)); the built site serves the licence with the font.
 - Licence: Apache-2.0 ([`LICENSE`](LICENSE))
 
