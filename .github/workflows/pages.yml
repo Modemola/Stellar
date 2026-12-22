@@ -8,9 +8,10 @@ on:
 permissions:
   contents: read
 
+# A newer push waits for a publish that has started, rather than cutting it off.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -24,9 +25,10 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/family/package-lock.json
-      - name: Build the family app
+      - name: Test and build the family app
+        # If either fails nothing is published, and the site stays as it was.
         working-directory: apps/family
-        run: npm ci && npm run build
+        run: npm ci && npm test && npm run build
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: apps/family/dist

@@ -19,7 +19,7 @@ group("an agent's decision before it pays", () => {
     expect(d.reasons[0]).toBe("Blocked by 12 families in the last 30 days");
   });
   it("fails closed on an answer it can't read", () => {
-    for (const bad of [undefined, null, {}, { level: 7 }, { level: "2; drop" }, { level: -1 }, { level: 1.5 }]) {
+    for (const bad of [undefined, null, {}, { level: 7 }, { level: "2; drop" }, { level: -1 }, { level: 1.5 }, { level: null }, { level: "" }, { level: [] }, { level: false }]) {
       const d = agentDecision(bad);
       expect(d.decision).toBe("ask_human");
       expect(d.reasons[0]).toMatch(/wasn't readable/);

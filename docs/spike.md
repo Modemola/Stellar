@@ -34,9 +34,9 @@ Publish via `stellar-registry-cli` to the `unverified` namespace (testnet.rgstry
 **Timing:** wallet creation ~6 s; a passkey-signed contract call ~7 s end to end (sign, re-simulate, submit, wait for ledger). The app needs a designed "sending…" state.
 **Decision:** passkeys are in for real mode; demo mode keeps browser keys for one-screen speed.
 
-## Passkey wallet x vault: PASSED (Dec 20)
+## Passkey wallet x vault: PASSED (Dec 20, again on the final contracts Dec 22)
 `spikes/passkey/vault.html` (`node run.cjs vault.html`): a passkey smart account uses the real deployed vault (see `deployments/testnet-passkey.json` for every tx).
-- The faucet sends test dollars straight to the wallet's contract address (no trustline needed).
-- The passkey signs **open, deposit (with its nested token transfer), invite guardian, pay, withdraw**; the authenticator's sign count went to 6 (register + 5).
-- The $900 payment to a stranger was held at danger, the guardian (a plain key) blocked it, and the money came back: 1,140 = 1,240 - 100 withdrawn.
+- The faucet fills the vault itself, so the wallet needs no trustline and no second prompt. (On Dec 20 the passkey also signed a deposit with its nested token transfer; that worked too.)
+- The passkey signs **open, invite guardian, pay, withdraw**; the authenticator's sign count went to 5 (register + 4).
+- The $900 payment to a stranger was held at danger, the guardian (a plain key) blocked it, and the money came back: 1,900 = 2,000 - 100 withdrawn.
 - Each passkey action took 4-5 s end to end. The app must show the result optimistically and confirm when the ledger closes.

@@ -1,38 +1,35 @@
 .pstage{display:grid;grid-template-columns:repeat(2,minmax(0,520px));justify-content:center;gap:24px;padding:16px max(16px,4vw) 40px}
-.pcard{background:light-dark(#fff,#1d1c1a);border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 36px -24px light-dark(#0004,#000c)}
+.pcard{border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 36px -24px light-dark(#0004,#000c)}
 .pcard.wide{grid-column:1/-1}
 .pcard h2{margin:0;font-size:20px}
 .pcard label{font-size:14px;color:var(--mute)}
 .pcard input{font:inherit;min-height:48px;border-radius:14px;border:1px solid var(--line);background:light-dark(#f7f6f3,#24231f);color:inherit;padding:0 14px;font-family:ui-monospace,monospace;font-size:14px}
-.verdict{border-radius:18px;padding:0;font-size:15px}
+.verdict{font-size:15px}
 .verdict.on{padding:14px 16px}
-.verdict.l0{background:light-dark(#effaf4,#13231c)}
-.verdict.l1{background:light-dark(#fff7e0,#2a2414)}
-.verdict.l2{background:light-dark(#fff3f0,#2b1713)}
-.verdict b.big{display:block;font-size:22px;margin-bottom:4px}
-.verdict ul{margin:6px 0 0;padding-left:18px}
+.verdict b.big{margin-bottom:4px}
+.verdict ul{padding-left:18px}
 .rrow{cursor:pointer}
-pre{margin:0;overflow:auto;background:#0f1115;color:#e6e6e6;border-radius:16px;padding:16px;font-size:13px;line-height:1.5}
+pre{margin:0;overflow:auto;color:#e6e6e6;border-radius:16px;padding:16px;font-size:13px;line-height:1.5}
 @media(max-width:760px){.pstage{grid-template-columns:minmax(0,1fr)}}
-.g5 .verdict.on{animation:enter .35s cubic-bezier(.2,.9,.25,1) both}
-.g5 .verdict b.big{letter-spacing:-.02em}
-.g5 .pcard h2{letter-spacing:-.02em}
-/* ---------- g5 partner page ---------- */
-.g5 .pcard{background:light-dark(#fff,#1d1c1a)}
+.ui .verdict.on{animation:enter .35s cubic-bezier(.2,.9,.25,1) both}
+.ui .verdict b.big{letter-spacing:-.02em}
+.ui .pcard h2{letter-spacing:-.02em}
+/* ---------- the partner page ---------- */
+.ui .pcard{background:light-dark(#fff,#1d1c1a)}
 .try{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
 .try button{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;padding:0 12px;border-radius:999px}
 .try .d{width:9px;height:9px;border-radius:50%;background:var(--mute)}
 .try .d.bad{background:var(--bad)}.try .d.good{background:var(--good)}
 /* The verdict keeps one height (no page jumps) and says it three ways:
    colour, icon and a clear -> danger meter. */
-.g5 .verdict{min-height:212px;border-radius:20px;padding:16px;background:light-dark(#f7f6f3,#24231f);transition:opacity .2s}
-.g5 .verdict.asking{opacity:.45}
-.g5 .verdict:empty::before{content:"Pick an example above, or paste any Stellar address.";color:var(--mute);font-size:15px}
+.ui .verdict{min-height:212px;border-radius:20px;padding:16px;background:light-dark(#f7f6f3,#24231f);transition:opacity .2s}
+.ui .verdict.asking{opacity:.45}
+.ui .verdict:empty::before{content:"Pick an example above, or paste any Stellar address.";color:var(--mute);font-size:15px}
 .vtop{display:flex;align-items:center;gap:12px}
 .vic{flex:none;width:46px;height:46px;border-radius:15px;display:grid;place-items:center;color:#fff;background:var(--mute)}
 .vic svg{width:24px;height:24px}
 .l0 .vic{background:var(--good)}.l1 .vic{background:#d99a00}.l2 .vic{background:var(--bad)}
-.g5 .verdict b.big{display:block;font-size:19px;line-height:1.2;margin:0}
+.ui .verdict b.big{display:block;font-size:19px;line-height:1.2;margin:0}
 .vname{display:block;font-size:13.5px;color:var(--mute);margin-top:2px}
 .meter{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:14px 0 6px}
 .meter i{height:6px;border-radius:3px;background:light-dark(#00000014,#ffffff14)}
@@ -41,16 +38,16 @@ pre{margin:0;overflow:auto;background:#0f1115;color:#e6e6e6;border-radius:16px;p
 .l2 .meter i{background:var(--bad)}
 .meter span{position:absolute;top:-5px;left:calc((var(--x) + .5) * 33.33% - 8px);width:16px;height:16px;border-radius:50%;background:light-dark(#fff,#1d1c1a);box-shadow:0 0 0 3px currentColor,0 2px 6px #0003;color:var(--mute)}
 .l0 .meter span{color:var(--good)}.l1 .meter span{color:#d99a00}.l2 .meter span{color:var(--bad)}
-.g5 .verdict ul{margin:8px 0 0;font-size:14.5px}
+.ui .verdict ul{margin:8px 0 0;font-size:14.5px}
 .vmsg{font-size:15px}
-.g5 .verdict.on .vic{animation:pop .45s cubic-bezier(.2,1.5,.4,1) both}
-.g5 .verdict.on .meter span{animation:enter .45s .1s cubic-bezier(.2,.9,.25,1) both}
-.g5 .verdict.l0,.g5 .verdict.l1,.g5 .verdict.l2{background:light-dark(#fff,#1d1c1a)}
-.g5 .verdict.l0{box-shadow:0 0 0 2px light-dark(#cfe9dc,#1f4a3a) inset}
-.g5 .verdict.l1{box-shadow:0 0 0 2px light-dark(#f0dc9f,#4d4122) inset}
-.g5 .verdict.l2{box-shadow:0 0 0 2px light-dark(#f2c2b7,#5a2a21) inset}
-.g5 pre{background:#0f1115;box-shadow:0 0 0 1px #ffffff0f inset}
-.g5 .top .live{justify-self:start;width:max-content;max-width:100%}
+.ui .verdict.on .vic{animation:pop .45s cubic-bezier(.2,1.5,.4,1) both}
+.ui .verdict.on .meter span{animation:enter .45s .1s cubic-bezier(.2,.9,.25,1) both}
+.ui .verdict.l0,.ui .verdict.l1,.ui .verdict.l2{background:light-dark(#fff,#1d1c1a)}
+.ui .verdict.l0{box-shadow:0 0 0 2px light-dark(#cfe9dc,#1f4a3a) inset}
+.ui .verdict.l1{box-shadow:0 0 0 2px light-dark(#f0dc9f,#4d4122) inset}
+.ui .verdict.l2{box-shadow:0 0 0 2px light-dark(#f2c2b7,#5a2a21) inset}
+.ui pre{background:#0f1115;box-shadow:0 0 0 1px #ffffff0f inset}
+.ui .top .live{justify-self:start;width:max-content;max-width:100%}
 
 /* An AI agent asks first */
 .atasks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
@@ -67,3 +64,5 @@ pre{margin:0;overflow:auto;background:#0f1115;color:#e6e6e6;border-radius:16px;p
 .calm code{font-size:12.5px;background:light-dark(#f2f0ec,#2a2926);padding:1px 6px;border-radius:6px;word-break:break-word}
 @media(prefers-reduced-motion:reduce){.atasks li{transition:none}}
 @media(min-width:761px){#agent-run{align-self:flex-start;min-width:260px;padding:0 28px}}
+/* A link inside a sentence: a finger-sized tap area that moves no text. */
+.pcard p a,footer .note a{padding:14px 4px;margin:0 -4px}

@@ -3,8 +3,10 @@
 //   node e2e/story.cjs [url] [width] [height]
 //   PERF=1 ...  also throttles the CPU 4x (phone speed) and reports frame
 //               cost, long tasks, layout shift and tap-to-paint latency.
+//   AS=https://…  shows the build at `url` under that address, as it will be
+//               once published (for the picture in the README).
 const { chromium, devices } = require("playwright");
-const url = process.argv[2] || "http://localhost:5201/";
+const local = process.argv[2] || "http://localhost:5201/", url = process.env.AS || local;
 // DEVICE="Pixel 7" uses that phone's screen, pixel density, touch and mobile
 // browser mode (on Chromium; only Chromium is installed here).
 const dev = process.env.DEVICE ? (({ defaultBrowserType, ...d }) => d)(devices[process.env.DEVICE]) : null;
@@ -15,6 +17,7 @@ const shots = process.env.SHOTS || "";
   const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "localhost,127.0.0.1" } : undefined;
   const browser = await chromium.launch({ proxy });
   const ctx = await browser.newContext({ ...(dev || { viewport: { width: W, height: H }, deviceScaleFactor: Number(process.env.DSF) || 1 }), colorScheme: process.env.SCHEME || "light" });
+  if (process.env.AS) await ctx.route((u) => u.href.startsWith(url), async (r) => r.fulfill({ response: await r.fetch({ url: r.request().url().replace(url, local) }) }));
   const page = await ctx.newPage();
   const errors = [];
   const perf = !!process.env.PERF;
@@ -115,6 +118,11 @@ const shots = process.env.SHOTS || "";
   const hasShare = await page.locator("#g-share").count();
   if (!hasShare && !perf) throw new Error("no Share the warning button after the block");
   await page.waitForTimeout(3500); // the picture is drawn ahead, after the moment's animation
+  if (shots) { // Tolu's card alone, for the README's picture (e2e/og.cjs)
+    await page.evaluate(() => { scrollTo(0, 0); document.getElementById("gtoast").style.visibility = "hidden"; });
+    const box = await page.evaluate(() => { const w = document.querySelector("#pg .who").getBoundingClientRect(), a = document.getElementById("galert").getBoundingClientRect(); return { x: a.left - 21, y: w.top - 14, width: a.width + 42, height: a.bottom - w.top + 22 }; });
+    await page.screenshot({ path: `${shots}/tolu.png`, clip: box, fullPage: true });
+  }
   if (hasShare) {
   await click("#g-share");
   await page.waitForSelector("#sharebox:not([hidden]) img", { timeout: 10000 });

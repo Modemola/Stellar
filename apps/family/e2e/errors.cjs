@@ -6,7 +6,7 @@
 const { chromium } = require("playwright");
 const url = process.argv[2] || "http://localhost:5201/", shots = process.argv[3];
 const dep = require("../../../deployments/testnet.json");
-const SCAM = dep.payees.scam.address, SHOPS = [dep.payees.pharmacy, ...dep.sparePharmacies].map((p) => p.address);
+const SCAM = dep.payees.scam.address, SHOPS = [dep.payees.pharmacy, ...(dep.sparePharmacies ?? [])].map((p) => p.address);
 
 (async () => {
   const { Keypair } = await import("@stellar/stellar-sdk");

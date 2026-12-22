@@ -36,11 +36,16 @@ await Promise.all([
   check("demo accounts", async () => {
     const fw = await client(dep.contracts.firewall, Keypair.fromPublicKey(dep.admin.firewall));
     const level = async ({ address }) => Number((await read(fw, "check", { recipient: address, amount: dollars(30), typical: 0n, balance: 0n })).level);
-    const shops = await Promise.all([dep.payees.pharmacy, ...dep.sparePharmacies].map(level));
+    const shops = await Promise.all([dep.payees.pharmacy, ...(dep.sparePharmacies ?? [])].map(level));
     const clear = shops.filter((l) => l === 0).length;
     report(clear > 1 ? "OK" : clear ? "WARN" : "FAIL", `${clear} of ${shops.length} demo pharmacies are clear (make another: npm run new-pharmacy -- --spare)`);
     const scam = await level(dep.payees.scam);
     report(scam > 0 ? "OK" : "FAIL", `the demo scam account is ${scam > 0 ? "flagged" : "NOT flagged"} (level ${scam})`);
+  }),
+  check("test faucet", async () => {
+    const faucet = await client(dep.contracts.faucet, Keypair.fromPublicKey(dep.admin.firewall));
+    const used = Number(await read(faucet, "minted_today")) / 1e7 / dep.params.faucetUsdPerDay;
+    report(used < 0.5 ? "OK" : used < 0.95 ? "WARN" : "FAIL", `the test faucet has given out ${n(used * 100, 2)}% of today's limit (at 100% no new visitor can finish set-up; it starts again 24 hours after the day's first claim)`);
   }),
   check("fees", async () => {
     const [kp, s] = await Promise.all([fundedKey(), settings("configSettingLiveSorobanStateSizeWindow", "configSettingContractLedgerCostV0")]);

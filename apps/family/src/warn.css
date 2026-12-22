@@ -1,7 +1,7 @@
 /* The shared-warning page (warn.html). One card answers, live; the rest
    says what to do and why the page, not the sender, is to be trusted. */
-.wtop{max-width:640px}
-.g5 .wtop .brand{margin-bottom:0}
+.ui .wtop{display:block;max-width:640px} /* never the home page's two columns */
+.ui .wtop .brand{margin-bottom:0}
 .wkick{margin-left:auto;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .wstage{display:grid;gap:16px;max-width:640px;margin:0 auto;padding:12px max(16px,4vw) 32px}
 .wcard{position:relative;background:light-dark(#fff,#1d1c1a);border-radius:24px;padding:20px;box-shadow:0 16px 36px -24px light-dark(#0004,#000c)}
@@ -27,7 +27,7 @@
 .wbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .wbar .cta{margin-top:0}
 .wbar a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:14px;background:light-dark(#f2f0ec,#2a2926);color:inherit;text-decoration:none;font-weight:600}
-.whow p a{color:light-dark(#1d4fd6,#8fb4ff)}
+.whow p a{padding:13px 4px;margin:0 -4px;color:light-dark(#1d4fd6,#8fb4ff)}
 #wretry[hidden]{display:none}
 #wretry{margin-top:12px}
-.g5 #wcard:not(.wait){animation:enter .35s cubic-bezier(.2,.9,.25,1) both}
+.ui #wcard:not(.wait){animation:enter .35s cubic-bezier(.2,.9,.25,1) both}

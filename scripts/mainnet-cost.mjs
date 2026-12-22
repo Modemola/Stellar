@@ -6,7 +6,7 @@
 //   stellar contract build && cd scripts && npm ci && npm run mainnet-cost
 //   MAINNET_RPC_URL=https://… npm run mainnet-cost   # another RPC provider
 import { Account, Asset, BASE_FEE, Contract, Keypair, Networks, Operation, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
-import { readFileSync } from "node:fs";
+import { built } from "./lib.mjs";
 
 const URL_ = process.env.MAINNET_RPC_URL ?? "https://mainnet.sorobanrpc.com";
 const PASS = Networks.PUBLIC;
@@ -41,7 +41,7 @@ console.log(`Mainnet, protocol ${net.protocolVersion}. New contract code is paid
 console.log("Contract     Upload (incl. rent)   Rent per year after that");
 let once = 0, yearly = 0;
 for (const name of ["firewall", "vault"]) {
-  const wasm = readFileSync(new URL(`../target/wasm32v1-none/release/${name}.wasm`, import.meta.url));
+  const wasm = built(name);
   const quote = Number((await simulate(Operation.uploadContractWasm({ wasm }))).minResourceFee) / 1e7;
   // Nearly all of an upload's fee is rent for its first `minDays`.
   const year = (quote * 365) / minDays;

@@ -6,7 +6,7 @@ Keep this in sync with the README. Every claim here links to something a judge c
 
 ## Pause: one family's block warns every wallet on Stellar
 
-**One line:** A payment pauses only when the network says the recipient is risky. The owner can undo it, a guardian can block it, and every real block counts: one warns every wallet on Stellar about a new account, and two families' blocks pause even a known shop.
+**One line:** Payments go straight through unless there's a warning sign: an account other families blocked, a brand-new one, or an amount that's unusual for you. The owner can undo a paused payment, a guardian can block it, and every real block is shared: one warns every Stellar wallet that checks the firewall about a new account, and two families' blocks pause even a known shop.
 
 ### The problem
 
@@ -16,14 +16,14 @@ Regulators are already moving that loss onto payment firms. Since 7 October 2024
 
 ### What we built
 
-Three Soroban contracts and an app, live on testnet:
+Four Soroban contracts (the fourth is a faucet for test dollars) and an app, live on testnet:
 
 - **`firewall`**: a shared registry that any wallet can ask about a recipient before a payment. It answers *clear*, *caution* or *danger*; the strongest signal wins. Its signals are hard to fake:
   - how many distinct, established families blocked a real escrowed payment to that account in the last 30 days. One block warns about a stranger; an account families already pay needs blocks from two different families, so one person can't smear a business (shown on testnet: `npm run rule`, `deployments/testnet-rule.json`);
   - whether the account is new to the network (fewer than 3 established families, with different guardians, have paid it at least $50). A real amount to a new account always waits a short, undoable pause, so "send half now to this new account" can't go out instantly;
   - whether the amount is unusual for this payer.
 - **`vault`**: holds a family's money. Clear payments go at once. Risky ones wait (2 min / 10 min on testnet; 1 h / 24 h in the realistic settings the tests use). The owner can undo. The guardian can block or let it through. When a guardian blocks, the money comes back and the firewall is told. The vault has no admin and no upgrade path.
-- **`pocket`**: a second wallet on the same firewall. It's a separately written, one-person wallet that stands in for another wallet company and uses only the firewall's public interface. The council registered it like any partner wallet. Its payment to the scam account was paused because of blocks made in Pause, and its user's report was added to the same record, so the warning now says "through Pause and Pocket". Its own rule: it can only report an account the network already doubted, so it can't smear a clean shop. We wrote it and registered it ourselves; it shows that a differently designed wallet can plug in, not that another company has (`npm run pocket`, `deployments/testnet-pocket.json`).
+- **`pocket`**: a second wallet on the same firewall. It's a separately written, one-person wallet that stands in for another wallet company and uses only the firewall's public interface. The council registered it like any partner wallet. Its payment to the scam account was paused because of blocks made in Pause, and its user's [report](https://stellar.expert/explorer/testnet/tx/cc71dd67d64030aafce911997503c2095d44a30fa0bcfa5ed078a53d875313a4) was added to the same record, so the live warning says "through Pause and Pocket". Its own rule: it can only report an account the network already doubted, so it can't smear a clean shop. We wrote it and registered it ourselves; it shows that a differently designed wallet can plug in, not that another company has (`npm run pocket`, `deployments/testnet-pocket.json`).
 - **The family app**: the full story with zero setup, in your browser.
   - While it sets up, a live card reads the shared firewall: the scam account in the story is already flagged, and any wallet that asks is told *Danger*.
   - Ada pays her pharmacy; it goes straight through.
@@ -38,11 +38,13 @@ Three Soroban contracts and an app, live on testnet:
 
 ### What's new
 
-Holds and guardians alone are not the idea. The idea is the **network signal**: a block in one family's vault becomes a warning in every wallet, and it is built so a scammer can't cheaply fake it or wash it away.
+Holds and guardians alone are not the idea. The idea is the **network signal**: a block in one family's vault becomes a warning in every wallet that asks, and it is built so a scammer can't cheaply fake it or wash it away.
 
 - Only real, escrowed, blocked payments create flags, and only from established families with money at stake.
-- One family counts once. So does one guardian, even one who guards many sock-puppet families.
-- Faking costs real money and is limited: a family can warn the network at most 3 times a month, and each counted block locks its stake for 30 days. Making a scam account look "known" takes 3 established families, not a dust payment.
+- One person counts once, as a family or as a guardian, even one who guards many sock-puppet families.
+- A warning counts at once, but trust has to age: a block cancels good words that haven't aged, so a scammer can't buy a warning off, and people who were tricked into paying don't make them look trusted.
+- Splitting doesn't help: payments to one stranger add up over a day.
+- Faking costs real money and is limited: a family can warn the network about at most 3 accounts a month, and each counted block locks its stake for 30 days. Making a scam account look "known" takes 3 established families, not a dust payment.
 - Flags only ever pause a payment, never block it. A wrongly flagged business can be verified, which caps it at a short caution pause.
 - The shared registry stores hashes of families and guardians, not addresses.
 - The firewall admin is a 2-of-3 multisig. It can't write flags. A new vault only counts after a public delay. Removing a vault voids every flag it wrote, after the same public delay, so even a captured admin can't silently clear a scammer.
@@ -50,30 +52,30 @@ Holds and guardians alone are not the idea. The idea is the **network signal**: 
 
 Any Stellar wallet can enforce the signal with about 10 lines of code. The partner page in the app shows them.
 
-**AI agents too.** An agent that pays on its own can be talked into paying a scammer by a web page or a message. `npm run check-recipient -- <address> <amount>` gives it the same signal: read-only, one line of JSON, and the exit code is the decision (pay, ask its human, or refuse). The partner page runs the same rule live.
+**AI agents too.** An agent that pays on its own can be talked into paying a scammer by a web page or a message. `npm run -s check-recipient -- <address> <amount>` gives it the same signal: read-only, one line of JSON, and the exit code is the decision (pay, ask its human, or refuse). The partner page runs the same rule live.
 
 ### Proof (all checkable)
 
-- **The demo's pharmacy and its "Bank Security Team" scam account are testnet accounts our own deploy script created** ([pharmacy](https://stellar.expert/explorer/testnet/tx/764b7b5b5cac645a7aad9a01d5d28e750c7c434a8335f888e95c8034d0af91a8), [scam account](https://stellar.expert/explorer/testnet/tx/b07e77e32719efca24d10ffea6299c927d2d33355a3d0bc979c0e5deb6cc1eae)). They only receive money, and their keys were thrown away once they were set up, so no one can move money out of them. On Dec 21 our own soak test blocked a payment to the first demo pharmacy, and that one block paused it for every visitor. That led to the two-family rule below and a fresh deployment on Dec 22.
+- **The demo's pharmacy and its "Bank Security Team" scam account are testnet accounts our own deploy script created** ([pharmacy](https://stellar.expert/explorer/testnet/tx/b2642a92c45ad5951c938be0d64c372f2cffdfe71ac643982a1ca65bb4a40e58), [scam account](https://stellar.expert/explorer/testnet/tx/53441318a929457bc3307e69bd651b4236b4c9440ca5cebb312d1dbae1994770)). They only receive money, and their keys were thrown away once they were set up, so no one can move money out of them. On Dec 21 our own soak test blocked a payment to the first demo pharmacy, and that one block paused it for every visitor. That led to the two-family rule above and a fresh deployment on Dec 22.
 
-- Contract IDs: firewall `CC54KJDQYPTRLTI3DXWBROGSOK6N775A4ENOPT7XN3XGWHXOCKAF4XMN`, vault `CCXUJAH2AG5QIZSFHOXZQT44QQNRKOPEJRKODGENQ6OBCNQ7IN2BVM3S`, faucet `CDSEC5F2R4HQ3QMTZONP4DYMC6O2R6MK5AF4JSS6JOZX7C53IIQJ5JVZ`, pocket (the second wallet) `CDY6U2R52FGFDQRK7B4TXCKXLWLR7TNCKUEJKNFWRHCOUXU5VMPLBLZ7`. Explorer links and deployment transactions are in the README and `deployments/testnet.json`.
-- `npm run verify` reads the chain and confirms:
+- Contract IDs: firewall `CA753T5RGICWS6BAS4X7XXU2KHXRY7CXZZAIDFL5HZGSVIYUHA2SONLJ`, vault `CDT64T6FRVMOTJB4XAZHKM56LKAOHKPG4FXTB235P3IOQG3ASYB2ILZX`, faucet `CCD4C6A22Y4XF3C2LCV5GMZSMFW64USNO3MUBCWOKOPWFI467A22CY6E`, pocket (the second wallet) `CCMRGES2TNKYUQHYAQXN5SXQWCVSKOAIKJWM2WLQFWTRRRKANNAAKD7M`. Explorer links and deployment transactions are in the README and `deployments/testnet.json`.
+- `npm run verify` (after `stellar contract build`) reads the chain and confirms:
   - the deployed wasm matches this repo;
   - the admin is a 2-of-3 multisig;
   - the token issuer is locked;
   - both wallets are registered, and storage rent is prepaid.
 - `npm run smoke` replays the whole story with fresh accounts. Its transactions are in `deployments/testnet-smoke.json`.
-- Passkeys in the app: `node e2e/passkey.cjs` plays set-up, a payment, the scam pause and block, a reload and an undo with a passkey wallet on testnet (7 passkey signatures, counted by the authenticator). The earlier standalone test: `deployments/testnet-passkey.json`.
+- Passkeys in the app: `node e2e/passkey.cjs` plays set-up, a payment, the scam pause and block, a reload and an undo with a passkey wallet on testnet (7 passkey prompts, counted by the authenticator). A standalone test: `deployments/testnet-passkey.json`.
 - Your own wallet in the app: `node e2e/wallet-real.cjs` plays the story signed by a real, independent web wallet on testnet (transactions in `docs/proof.md`). The extension wallet was tested with a stand-in that speaks its protocol, not with the real extension.
-- `cargo test`: 106 contract tests. They include property-based tests: 256 random sequences of up to 80 steps by owners, guardians, strangers and the clock. After every step they check the token ledger: the vault owes exactly what it holds; only the owner spends; only the current, settled-in guardian lets money through; pauses never end early; settings wait the delay. Nine bugs planted on purpose were each caught by these tests alone, and 41 safety rules broken one at a time were each caught by the suite.
-- A review and a security pass (contracts, web app, keys and CI) by separate AI agents that hadn't written the code, and a soak test with bots on testnet: every finding, fix and test is in `docs/review.md`. There has been no outside human or professional audit yet. Money moves only with the owner's signature; the web app checks every transaction before signing and trusts contract code only if it matches pinned hashes.
+- `cargo test`: 201 contract tests. They include property-based tests: 160 random sequences of up to 80 steps by owners, guardians, strangers and the clock. After every step they check the token ledger: the vault owes exactly what it holds; only the owner spends; only the current, settled-in guardian lets money through; pauses never end early; what leaves at once stays under the limits; settings wait the delay. Nine bugs planted on purpose, listed in `docs/how-it-works.md`, were each caught by these tests alone. (Planted by hand: there is no script that repeats it.)
+- A review and a security pass (contracts, web app, keys and CI) by separate AI agents that hadn't written the code, and a soak test with bots on testnet: every finding is in `docs/review.md` and `docs/audit-report.md`, with its fix and how we checked it, or the reason we kept it. There has been no outside human or professional audit yet. Money moves only with the owner's signature; the web app checks every transaction before signing and trusts contract code only if it matches pinned hashes.
 - The app has end-to-end tests on testnet:
   - the main story;
   - undo, approve, reload (also mid-set-up and mid-call), offline, keyboard only, and the pause running out (also while offline);
-  - screens from 320 px to 1440 px;
+  - every screen and state on nine sizes, from 320 to 1920 px (`e2e/screens.cjs`), and 26 situations testnet can't be told to produce, on a stand-in network (`e2e/states.cjs`);
   - accessibility: the story with the keyboard alone and an automatic scan of 16 states (`e2e/a11y.cjs`);
   - broken networks, a wiped testnet, odd input and no JavaScript (`e2e/errors.cjs`).
-- Performance at phone CPU speed: a typical tap paints in under 50 ms, the slowest in under 100 ms, and about 1% of frames are slow (`docs/performance.md`).
+- Performance at phone CPU speed: a typical tap paints in under 50 ms, the slowest in under 100 ms, and fewer than 1% of frames are slow (`docs/performance.md`).
 
 ### Run it
 
@@ -81,7 +83,7 @@ Any Stellar wallet can enforce the signal with about 10 lines of code. The partn
 cd apps/family && npm ci && npm run dev    # open http://localhost:5200
 ```
 
-**Live app:** https://modemola.github.io/Stellar/ (and what another wallet sees: https://modemola.github.io/Stellar/partner.html). Built from `main` by `.github/workflows/pages.yml`; the end-to-end tests pass against it.
+**Live app:** https://modemola.github.io/Stellar/ (and what another wallet sees: https://modemola.github.io/Stellar/partner.html). Built from `main` by `.github/workflows/pages.yml`; every end-to-end test takes the live address too (`node e2e/story.cjs https://modemola.github.io/Stellar/`).
 
 ### Who would use it, and why they'd pay
 
@@ -91,7 +93,7 @@ cd apps/family && npm ci && npm run dev    # open http://localhost:5200
 
 **Adopting it is cheap.** Reading a verdict is one contract call, run as a free simulation, with no fee and no signature. The [partner page](https://modemola.github.io/Stellar/partner.html) shows the ~10 lines a wallet needs, and AI agents can use `check-recipient`. A wallet that also runs vaults for its users adds their blocks to the shared signal, so each wallet that joins makes the warnings better for every other wallet.
 
-**Path to mainnet.** We're on testnet by choice for now. Uploading is cheap: mainnet itself quotes about 61 XLM for the firewall and vault, and about 186 XLM a year in storage rent (`npm run mainnet-cost`, read-only). A safe launch isn't: the vault would hold family savings, so it needs an outside audit first, and we have no funding for one yet. We plan to apply to the Stellar Community Fund, whose funded projects can also apply for a subsidised audit; we haven't applied yet. The contracts stay the same; the money becomes USDC and the clocks become the realistic ones the tests already use. The firewall holds no money, so it goes first with a council of three organisations; the vault goes last, after an outside audit. `docs/mainnet.md` also lists what could go wrong, including the empty registry on day one.
+**Path to mainnet.** We're on testnet by choice for now. Uploading is cheap: mainnet itself quotes about 68 XLM for the firewall and vault, and about 206 XLM a year in storage rent (`npm run mainnet-cost`, read-only). A safe launch isn't: the vault would hold family savings, so it needs an outside audit first, and we have no funding for one yet. We plan to apply to the Stellar Community Fund, whose funded projects can also apply for a subsidised audit; we haven't applied yet. The contracts stay the same; the money becomes USDC and the clocks become the realistic ones the tests already use. The firewall holds no money, so it goes first with a council of three organisations; the vault goes last, after an outside audit. `docs/mainnet.md` also lists what could go wrong, including the empty registry on day one.
 
 **Not proven yet:** no wallet or payment firm has integrated Pause, and no one outside the team has tested it yet.
 

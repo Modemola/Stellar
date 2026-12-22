@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shareText, warningUrl } from "./share.js";
+import { cardWord, shareText, warningUrl } from "./share.js";
 
 const SCAM = "GDIA7RDPVJ2X27UQJ3OZE4MYSRYI7JV3T6YCJCA3AW77UTU3XT35IHWO";
 const HASH = "ab".repeat(32);
@@ -19,6 +19,12 @@ describe("warning link", () => {
   });
 });
 
+describe("share picture", () => {
+  it("says what the warning page will say, never more", () => {
+    expect([1, 2, 3, 32].map(cardWord)).toEqual(["CAUTION", "CAUTION", "DANGER", "DANGER"]);
+  });
+});
+
 describe("share text", () => {
   it("says what happened, that it's a testnet demo, and ends with the link", () => {
     const t = shareText({ amount: 900, scam: true, flags: 40 }, "https://x.test/warn.html?a=G");
@@ -30,6 +36,11 @@ describe("share text", () => {
   it("doesn't call a payment a scam unless it was the story's scam", () => {
     const t = shareText({ amount: 120, scam: false, flags: 1 }, "u");
     expect(t).not.toContain("scam");
-    expect(t).toContain("1 family");
+    expect(t).toContain("My block is the first,");
+  });
+  it("doesn't join a family that isn't there yet", () => {
+    const say = (flags) => shareText({ amount: 900, scam: true, flags }, "u");
+    expect(say(1)).toContain("My block is the first, and now every wallet"); // was "My block joins 1 family"
+    expect(say(2)).toContain("My block joins 2 families, and now every wallet");
   });
 });

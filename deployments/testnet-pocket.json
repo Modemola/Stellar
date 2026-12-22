@@ -1,8 +1,8 @@
 {
-  "ranAt": "2026-12-22T06:50:23.800Z",
+  "ranAt": "2026-12-22T21:22:54.129Z",
   "purpose": "A second, separately written wallet (contracts/pocket) registered by the firewall council: it reads the warnings Pause families wrote, and its own report is added to the same record.",
-  "pocket": "CDY6U2R52FGFDQRK7B4TXCKXLWLR7TNCKUEJKNFWRHCOUXU5VMPLBLZ7",
-  "wasmHash": "d6463848229013b15a53c260038dfd043722cdac68f4aa51a7f028189b961147",
+  "pocket": "CCMRGES2TNKYUQHYAQXN5SXQWCVSKOAIKJWM2WLQFWTRRRKANNAAKD7M",
+  "wasmHash": "7996f4e048c3d493c06c9db1f6187a720748071393efd207b472367f73628b47",
   "config": {
     "hold_long": 600,
     "hold_short": 120,
@@ -12,58 +12,58 @@
     "min_stake": 1000000000,
     "signal_window": 2592000
   },
-  "scam": "GAPKNLWFTBV2525RKHC67MLNZAADNQ3RBNQK4JI3UDPBRHNYOJ3YEJ22",
-  "flagsBefore": 20,
-  "flagsAfter": 21,
+  "scam": "GC42GCN2BPSPWHKE2GQBXXPQYD2VCKVS2PI4H52U7HVVHHWQKMX5JGNG",
+  "flagsBefore": 6,
+  "flagsAfter": 7,
   "wallets": [
-    "CCXUJAH2AG5QIZSFHOXZQT44QQNRKOPEJRKODGENQ6OBCNQ7IN2BVM3S",
-    "CDY6U2R52FGFDQRK7B4TXCKXLWLR7TNCKUEJKNFWRHCOUXU5VMPLBLZ7"
+    "CDT64T6FRVMOTJB4XAZHKM56LKAOHKPG4FXTB235P3IOQG3ASYB2ILZX",
+    "CCMRGES2TNKYUQHYAQXN5SXQWCVSKOAIKJWM2WLQFWTRRRKANNAAKD7M"
   ],
   "steps": [
     {
       "what": "Pocket's code uploaded",
-      "tx": "ee78affced3f7141e74e532aee7b1b0af56f4d768958d244c8df71943caa9f60"
+      "tx": "8b8c0edf9c092c9dcced384468713e5db1c31ba9437a381b5e92dc54e39b48a4"
     },
     {
-      "what": "Pocket deployed: CDY6U2R52FGFDQRK7B4TXCKXLWLR7TNCKUEJKNFWRHCOUXU5VMPLBLZ7",
-      "tx": "7cf9304e297fe8dc8612cf54c39822af74d88e14dc72346633fb51f467e76eb5"
+      "what": "Pocket deployed: CCMRGES2TNKYUQHYAQXN5SXQWCVSKOAIKJWM2WLQFWTRRRKANNAAKD7M",
+      "tx": "80f5000f0f1cf9d52793ce1b91822f4efe727f2f303a9128946103b778e2815f"
     },
     {
       "what": "the council (2 of 3 signatures) registers Pocket with the firewall",
-      "tx": "e7406d7cc852bdffbc097c6fe06485d6c8b91367c947ad74e140217a9f3e3ade"
+      "tx": "5cda0c777e9bdcd61ed023ec660b188dcfe26f8b12e51a0e91f6d9bb8c148b45"
     },
     {
       "what": "Bola claims $2,000 test dollars",
-      "tx": "e850491fe4e6d4ecae4608b0c07fed2645896b73f62f983262395c1f272cb0f0"
+      "tx": "afa4515da4be62304cc4be0041144998be25569253faa3b039a29744831a0f16"
     },
     {
       "what": "Bola opens a Pocket",
-      "tx": "f47d2d2b11afc33daa247939e9b218ec2c5b4b1bc74a3e4c18abc5ba59d5b020"
+      "tx": "d0d7b8557424499821c3dc1082e13730f7afb60cc8fe44b21bb30d90012e955d"
     },
     {
       "what": "Bola puts $2,000 in it",
-      "tx": "74eecf5daa88c950fa0a6b82d8f9254e3af77252fdcef612717a734794a2b79a"
+      "tx": "4481a6e08ab81ece1e0c72737c95ce6e97a8506d6e0ac9fec747f7f698d96aac"
     },
     {
       "what": "Bola pays the pharmacy $30: sent at once (Pocket reads the same firewall)",
-      "tx": "fc08b9a8a0cf42c3854e6063fffe5460a6ccd7d734e986c1a2ada7d56d3a6f88"
+      "tx": "66877a5dd57e7e24fdd1a578541baee36114a9dbfe34b37e20e97721db1c5567"
     },
     {
-      "what": "Bola sends $900 to \"Bank Security Team\": paused as danger, because of 20 blocks made in the Pause app",
-      "tx": "69bc73c4c69ef37114efe7504862b46326c17670af88663f08642f636a2317dc"
+      "what": "Bola sends $900 to \"Bank Security Team\": paused as danger, because of 6 families' blocks already on the firewall",
+      "tx": "ba77d5f7a7ed12781fea2fccaca93b6ecc10255c6f82adb678b61a0a6cdad54d"
     },
     {
       "what": "Bola reports it: money back, and the firewall now holds blocks from 2 wallets",
-      "tx": "94d5a9acb28d54ad4d3b92fea206ab41b0835ba9ef063e01bfe9c771d1a02ee2",
-      "note": "21 families"
+      "tx": "cc71dd67d64030aafce911997503c2095d44a30fa0bcfa5ed078a53d875313a4",
+      "note": "families: 7"
     },
     {
       "what": "Bola sends the pharmacy $1,500: paused, but only because it is most of her money",
-      "tx": "bf06d321585d9c8d2840d0598360ad57a15904dd2e09eff25ea3060e73958f64"
+      "tx": "87aae1870289e9b2e34bb25c4769d5baaa7ef5a580ffe70a8a4aab01984ac020"
     },
     {
       "what": "Bola reports it anyway: money back, nobody warned, the pharmacy is still clear",
-      "tx": "c1c0b670905b51a2637ecf5c600bc70d50d6aa1cd8da142d51527629252209a2"
+      "tx": "c655c74032d88f972216ab588b710f63554bd3e9178c90d2d6f2b78c78cbf0cd"
     }
   ]
 }

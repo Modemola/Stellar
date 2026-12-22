@@ -3,7 +3,8 @@
 // opened (warn.html), so a forwarded warning can't be faked or go stale,
 // plus a picture of it for chats that show images.
 
-import { families } from "./chain.js";
+import { DANGER_FLAGS, families } from "./chain.js";
+import { wholeDollars } from "./format.js";
 
 const F = '"Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif';
 const W = 1080, H = 1350; // 4:5 portrait: fills a phone chat and most feeds
@@ -17,14 +18,18 @@ export function warningUrl(addr, hash, base = location.href) {
   return u.href;
 }
 
-const dollars = (n) => "$" + Math.round(n).toLocaleString("en-US");
 const short = (a) => a.slice(0, 4) + "…" + a.slice(-4);
 
 /** The words that go with a share. First person: it's the visitor who blocked. */
 export function shareText({ amount, scam, flags }, url) {
-  const what = scam ? `a ${dollars(amount)} fake-bank scam` : `a ${dollars(amount)} payment the network didn't trust`;
-  return `I just stopped ${what} in Pause, a Stellar testnet demo. My block joins ${families(flags)}, and now every wallet that checks the network is warned. Check it live: ${url}`;
+  const what = scam ? `a ${wholeDollars(amount)} fake-bank scam` : `a ${wholeDollars(amount)} payment the network didn't trust`;
+  const mine = flags > 1 ? `joins ${families(flags)}` : "is the first";
+  return `I just stopped ${what} in Pause, a Stellar testnet demo. My block ${mine}, and now every wallet that checks the network is warned. Check it live: ${url}`;
 }
+
+/** The picture's verdict: the word the warning page itself says when the link
+ * is opened. One or two families' blocks are a caution, not yet a danger. */
+export const cardWord = (flags) => (flags >= DANGER_FLAGS ? "DANGER" : "CAUTION");
 
 function wrap(x, text, maxW) {
   const words = text.split(" "), lines = [];
@@ -71,7 +76,8 @@ export async function drawCard({ name, addr, amount, flags, scam, url }) {
 
   // The verdict.
   let y = 250;
-  pill(x, 80, y, 64, "DANGER", "#d2412f", "#fff", `800 32px ${F}`);
+  const word = cardWord(flags);
+  pill(x, 80, y, 64, word, word === "DANGER" ? "#d2412f" : "#a86400", "#fff", `800 32px ${F}`);
   y += 64 + 96;
   x.fillStyle = "#ffffff"; x.font = `800 92px ${F}`;
   for (const l of wrap(x, `Don’t pay ${name ? `“${name}”` : short(addr)}`, W - 160).slice(0, 3)) { x.fillText(l, 80, y); y += 100; }
@@ -108,7 +114,7 @@ export async function drawCard({ name, addr, amount, flags, scam, url }) {
   // What happened.
   y = H - 270;
   x.fillStyle = "#f2efe9"; x.font = `700 44px ${F}`;
-  x.fillText(scam ? `A ${dollars(amount)} fake-bank scam, stopped.` : `A ${dollars(amount)} payment, stopped.`, 80, y);
+  x.fillText(scam ? `A ${wholeDollars(amount)} fake-bank scam, stopped.` : `A ${wholeDollars(amount)} payment, stopped.`, 80, y);
   x.fillStyle = "#a9a59c"; x.font = `500 34px ${F}`;
   x.fillText("The money went back to Mum’s vault.", 80, y + 52);
 

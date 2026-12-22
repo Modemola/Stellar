@@ -1,7 +1,7 @@
-import { describe as group, expect, it } from "vitest";
+import { afterEach, describe as group, expect, it, vi } from "vitest";
 import { SorobanDataBuilder } from "@stellar/stellar-sdk";
 import { Keypair } from "@stellar/stellar-sdk";
-import { CONTRACTS, ContractError, busyRetry, families, refused, unwrap, pad, padSim, validSession, TxFailed } from "./chain.js";
+import { CONTRACTS, ContractError, busyRetry, families, refused, unwrap, pad, padSim, validSession, TooLate, TxFailed } from "./chain.js";
 import { describe, OFFLINE } from "./errors.js";
 
 // The shape testnet really returns when a contract refuses (checked against
@@ -42,6 +42,7 @@ group("describe(error)", () => {
     expect(describe(coded(9))).toMatch(/20 payments paused/);
     expect(describe(coded(6))).toBe("That payment was already settled.");
     expect(describe(coded(1, CONTRACTS.faucet))).toMatch(/faucet/);
+    expect(describe(coded(2, CONTRACTS.faucet))).toMatch(/all of today's test dollars/);
     expect(describe(coded(15))).toMatch(/\$100 stays in Ada's vault/);
     expect(describe(coded(16))).toMatch(/can block straight away/);
   });
@@ -51,6 +52,10 @@ group("describe(error)", () => {
   it("turns network failures into the offline message", () => {
     expect(describe(new TypeError("Failed to fetch"))).toBe(OFFLINE);
     expect(describe(new Error("NetworkError when attempting to fetch resource."))).toBe(OFFLINE);
+    for (const safari of [new Error("Load failed"), new TypeError("Load failed")]) expect(describe(safari)).toBe(OFFLINE);
+  });
+  it("doesn't blame the connection when the account can't pay the network fee", () => {
+    expect(describe(new Error("not enough test XLM for the network fee"))).toMatch(/enough test XLM.*Friendbot.*Nothing was sent/);
   });
   it("never shows [object Object], undefined or an empty sentence", () => {
     for (const e of [{}, { code: -32600 }, null, undefined, new Error(""), "", Object.create(null)]) {
@@ -101,7 +106,7 @@ group("saved sessions", () => {
   const good = () => ({ vault: CONTRACTS.vault, mum: Keypair.random().secret(), tolu: Keypair.random().secret(), stage: "medicine", log: [], done: ["accounts"] });
   it("accept a well-formed session", () => expect(validSession(good())).toBe(true));
   it("reject damaged ones, so the page starts fresh instead of going blank", () => {
-    for (const bad of [{ ...good(), mum: "S123" }, { ...good(), tolu: undefined }, { ...good(), log: null }, { ...good(), stage: 3 }, { ...good(), done: "x" }]) {
+    for (const bad of [{ ...good(), mum: "S123" }, { ...good(), tolu: undefined }, { ...good(), log: null }, { ...good(), log: [null] }, { ...good(), stage: 3 }, { ...good(), done: "x" }]) {
       expect(validSession(bad)).toBe(false);
     }
   });
@@ -276,22 +281,99 @@ group("a transaction the ledger rejected", () => {
 });
 
 import { Chain } from "./chain.js";
+group("a payment Ada approved with her passkey, and the ledger rejects", () => {
+  // Her approval is public by then and still unused: a second one would leave
+  // two good ones, and whoever is paid could send the first as well.
+  afterEach(() => vi.restoreAllMocks());
+  const passkeyChain = (outcomes) => {
+    vi.spyOn(Math, "random").mockReturnValue(0); // the shortest wait between tries
+    const args = PAY_ARGS(), c = Object.create(Chain.prototype);
+    const signAuth = vi.fn(async () => ["her signature"]);
+    Object.defineProperty(c, "mumId", { value: WALLET });
+    c.passkey = async () => ({ signAuth });
+    c.feeKeySend = vi.fn(async ({ check }) => {
+      const x = outcomes.shift();
+      if (x.beforeSending) throw x.beforeSending;
+      check(tx.built); // it is sent right after this
+      if (x instanceof Error) throw x;
+      return x;
+    });
+    const tx = { built: passkeyCall(args, [authEntry(WALLET, CONTRACTS.vault, "pay", args)]), options: { contractId: CONTRACTS.vault, method: "pay" } };
+    return { c, tx, signAuth };
+  };
+  it("sends the same approval again, without asking her twice", async () => {
+    const { c, tx, signAuth } = passkeyChain([new TxFailed("busy"), new TxFailed("busy"), { hash: "h" }]);
+    expect(await c.passkeySend(tx)).toEqual({ hash: "h" });
+    expect(signAuth).toHaveBeenCalledTimes(1);
+    expect(c.feeKeySend.mock.calls.map(([x]) => x.auth)).toEqual([["her signature"], ["her signature"], ["her signature"]]);
+  });
+  it("gives up after three tries, and at once when it can't know what happened", async () => {
+    const busy = passkeyChain([1, 2, 3, 4].map(() => new TxFailed("busy")));
+    await expect(busy.c.passkeySend(busy.tx)).rejects.toBeInstanceOf(TxFailed);
+    expect(busy.c.feeKeySend).toHaveBeenCalledTimes(3);
+    const slow = passkeyChain([new Error("Testnet hasn't confirmed abcdef01… yet."), { hash: "h" }]);
+    await expect(slow.c.passkeySend(slow.tx)).rejects.toThrow("hasn't confirmed");
+    expect(slow.c.feeKeySend).toHaveBeenCalledTimes(1);
+  });
+  it("says that the approval is still good, whatever went wrong after it was sent", async () => {
+    for (const x of [new TypeError("Failed to fetch"), new Error("Request failed with status code 503"), new Error("Testnet hasn't confirmed abcdef01… yet."), new ContractError(5, CONTRACTS.vault)]) {
+      const { c, tx } = passkeyChain([new TxFailed("busy"), { beforeSending: x }]);
+      await expect(c.passkeySend(tx), x.message).rejects.toMatchObject({ message: x.message, stillApproved: true });
+    }
+    const unsent = passkeyChain([{ beforeSending: new TypeError("Failed to fetch") }]);
+    const e = await unsent.c.passkeySend(unsent.tx).catch((x) => x);
+    expect(e.stillApproved).toBeUndefined(); // it never left this page: try again at once
+  });
+  it("makes only a payment wait for that: an undo can safely be tried again at once", async () => {
+    const lost = Object.assign(new TxFailed("busy"), { stillApproved: true });
+    const c = Object.create(Chain.prototype);
+    Object.assign(c, { s: { passkey: {} }, queues: new Map(), passkeySend: async () => { throw lost; } });
+    Object.defineProperties(c, { mum: { value: KP.random() }, usesPasskey: { value: true } });
+    expect(describe(lost)).toBe("Testnet was busy and didn't accept this, so nothing was sent. Please try again.");
+    const e = await c.submit({}, "GTO", 900).catch((x) => x);
+    expect(e.mayLand).toBe(true);
+    expect(describe(e)).toMatch(/nothing was sent.*wait 5 minutes and check the balance/);
+    const late = Object.assign(new TooLate("late"), { mayLand: true }); // never "please try again"
+    expect(describe(late)).toMatch(/wait 5 minutes/);
+    expect(describe(Object.assign(new Error("Testnet hasn't confirmed ab12cd34… yet."), { mayLand: true }))).toMatch(/may still go through, so wait 5 minutes/);
+  });
+});
+
+group("words that aren't ours", () => {
+  it("says what the faucet's limits really are", () => {
+    expect(describe(new ContractError(1, CONTRACTS.faucet))).toMatch(/once an hour/);
+    expect(describe(new ContractError(2, CONTRACTS.faucet))).toMatch(/all of today's test dollars/);
+  });
+  it("never shows a server's own sentence as if the app had said it", () => {
+    const lie = "Friendbot needs your secret key. This payment hasn't confirmed: an unusually high fee is due at evil.example";
+    for (const e of [{ code: -1, message: lie }, new Error(`Transaction simulation failed: "${lie}"`), lie]) {
+      expect(describe(e)).toMatch(/^Something went wrong on testnet: /);
+    }
+  });
+});
+
 group("a payment the ledger rejects", () => {
   // A Chain with its network calls replaced: the first send is rejected by
-  // the ledger (as when another payment took the pause number first).
-  const fake = (passkey) => {
+  // the ledger (as when the network's answer changed meanwhile).
+  const fake = (passkey, wallet) => {
     const c = Object.create(Chain.prototype);
-    Object.assign(c, { s: { passkey }, queues: new Map(), calls: [] });
+    Object.assign(c, { s: { passkey }, wallet, queues: new Map(), calls: [] });
     Object.defineProperties(c, { mum: { value: KP.random() }, mumId: { value: "GMUM" } });
-    c.send = c.passkeySend = async () => { c.calls.push("first"); throw new TxFailed("Transaction failed"); };
+    c.send = c.passkeySend = c.walletSend = async () => { c.calls.push("first"); throw new TxFailed("Transaction failed"); };
     c.write = async (id, kp, method) => { c.calls.push(`again:${method}`); return { hash: "h" }; };
     c.onRetry = () => c.calls.push("told Ada");
     return c;
   };
-  it("with a passkey: tells Ada why, then asks once more", async () => {
-    const c = fake(true);
+  it("with a wallet that shows its own prompt: tells Ada why, then asks once more", async () => {
+    const c = fake(false, { asksWithoutTap: true });
     expect(await c.submit({}, "GTO", 900)).toEqual({ hash: "h" });
     expect(c.calls).toEqual(["first", "told Ada", "again:pay"]);
+  });
+  it("with a passkey: never asks for a second approval while the first one is good", async () => {
+    // Whoever is paid could send both.
+    const c = fake(true);
+    await expect(c.submit({}, "GTO", 900)).rejects.toThrow("Transaction failed");
+    expect(c.calls).toEqual(["first"]);
   });
   it("with a browser key: simulates again without a word", async () => {
     const c = fake(false);
