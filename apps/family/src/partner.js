@@ -19,6 +19,7 @@ const firewall = await contract.Client.from({
   networkPassphrase: Networks.TESTNET,
   rpcUrl: "https://soroban-testnet.stellar.org",
 });
+// amount: dollars x 10,000,000 (the token has 7 decimals)
 const { result: v } = await firewall.check({ recipient, amount, typical: 0n, balance: 0n });
 if (v.level > 0) pauseAndWarn(v); // 1 = caution, 2 = danger; v.flags = families who blocked`;
 $("fw").href = acctUrl(CONTRACTS.firewall);

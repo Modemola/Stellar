@@ -93,3 +93,52 @@ New test `apps/family/e2e/screens.cjs` walks the real story and checks every sta
 | S7 | A balance of $987,654,321 printed over the next column on Tolu's card. | `app.js` `renderSlot` | Short form ($988M) from $100,000 | |
 | S8 | "Tolu is accepting…" flipped to "No guardian yet" while her acceptance was in flight. | `app.js` `refresh` | Keeps saying she is accepting | |
 | S9 | The "Live on Stellar testnet" pill stretched across the column on desktop. | `v5.css` | Hugs its text | |
+
+### Speed
+
+Measured on the production build at phone size with the CPU slowed 4×, medians of five starts, old and new build side by side.
+
+| | Before | After |
+|---|---|---|
+| Longest single task while starting | 276 ms | 103 ms |
+| Time the page was blocked while starting | 279 ms | 114 ms |
+| First live answer from the network | 1,302 ms | 1,034 ms |
+
+What did it: money and times are written by hand (`format.js`) because the browser's own formatter loads its whole language table on first use, a freeze of over 100 ms; start-up is split into short steps; a contract's interface is parsed once, not per page; reads no longer look up an account first, which halves their requests. Commit `cf6c9b9`.
+
+### Contracts
+
+An independent reviewer attacked the deployed firewall and vault: 47 attack tests, 12,000 random steps, 5,500 verdict combinations. **No way was found to move money without the owner's signature, to send it to someone they didn't choose, to lose it or to lock it.** The weak parts were the network's signals, and how much can leave without a pause. All of these are fixed in the contracts now deployed, and each has a test in `contracts/*/src/attacks.rs` that passes only while the attack fails.
+
+| # | Severity | What an attacker could do | Rule now |
+|---|---|---|---|
+| C1 | High | A scammer's three friends could vouch for the account and wash off the first family's warning within minutes. | A warning counts at once, a vouch only after a public delay; a block cancels vouches that haven't aged, and a flagged account earns none. |
+| C2 | High | The same $250, passed from vault to vault, made any number of accounts "known". | The stake must have stayed in the vault for the whole minimum age. |
+| C3 | Medium | Half the savings could go to one stranger in $49 pieces without a pause. | Small payments to the same stranger add up. |
+| C4 | Medium | Blocking a "send everything to the safe account" scam warned nobody: the vault looked empty. | The stake is judged after the money is back. |
+| C5 | Medium | One hacked partner wallet could push every other wallet's warnings off the record. | A wallet can only add or renew its own signals. |
+| C6 | Medium | A couple guarding each other counted as two families. | One person counts once, as family or guardian, in any wallet. |
+| C7 | Medium | Victims who let a dangerous payment run out gave the scammer good standing. | Only a danger payment the guardian approved counts as a vouch. |
+| C8 | Medium | 75% of the money could leave within a second at the edge of the 24-hour window. | What left fades evenly over 24 hours; there is no edge. |
+| C9 | Low | One scammer trying three times used up a family's warnings for the month. | A repeat about the same account renews the first one. |
+| C10 | Low | A payment to an account that was flagged while it waited still went out. | It waits again, and the guardian is told. |
+| C11 | Low | $4 after a $1 test payment was "danger" for 24 hours. | "Three times her usual" starts at $50. |
+| C12 | Low | A guardian could approve trusting themselves, or approve a change that had been swapped. | Refused; the approval names the change. |
+| C13 | Low | After a vault was replaced, its families couldn't vouch for the same shops again; a removed attester's event had the wrong time. | Fixed. |
+
+### The app's logic
+
+A second reviewer ran the unchanged app on a stand-in network that can do what testnet can't be told to: two devices at once, a node that is behind, a refused transaction, a request nobody answers, a wrong phone clock. It stays in the repo as `apps/family/e2e/states.cjs`.
+
+| # | Severity | Problem | Now |
+|---|---|---|---|
+| D1 | High | A payment blocked in another tab, or just before a reload, was shown as "Sent". | Told apart by the balance from before the pause ended. |
+| D2 | High | With two pauses, Tolu's "Block it" stopped the harmless one, not the scam she had just been told about. | The most dangerous pause is first on both phones; a tap that lands as one replaces another does nothing. |
+| D3 | High | After an undone first payment, the "Call back" card was hidden and the story stopped. | The card shows. |
+| D4 | Medium | The story ended ("You've seen the whole story") although the scam payment was refused and never sent; or said "Press Send" with nothing selected. | The step stays, with the payment ready again. |
+| D5 | Medium | Both phones claimed actions nobody took ("Undoing…" while the payment was being sent). | Each button names what is running. |
+| D6 | Medium | "Send now", then paused anyway: the preview didn't know the vault's 24-hour rule. | The preview asks the vault itself. |
+| D7 | Medium | Wrong reasons on screen ("her account is too new", "6% of her balance"). | One tested function per rule (`why.js`). |
+| D8 | Medium | A request that is never answered left Send stuck until a reload. | 20-second limit and a retry, like every other request. |
+| D9 | Medium | A phone clock 15 minutes off broke the countdown. | Uses the ledger's clock. |
+| D10 | Low | A pause could stay at 0:00; a node that is behind could bring a settled pause back; stale answers on the partner and warning pages; a coin flying in the corner on phones; keyboard focus lost on the radar; a link twice in shared text. | All fixed. |

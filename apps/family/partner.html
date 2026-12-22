@@ -38,7 +38,7 @@
   </section>
   <section class="pcard">
     <h2>Scam radar</h2>
-    <p class="calm">Every account families blocked in the last 30 days, in any registered wallet. Tap one to check it.</p>
+    <p class="calm">The accounts families blocked most recently (up to 20, from the last 30 days), in any registered wallet. Tap one to check it.</p>
     <div id="rrows"><div class="empty">Loading from testnet…</div></div>
   </section>
   <section class="pcard wide" id="agent" aria-labelledby="agent-h">
@@ -46,7 +46,7 @@
     <p class="calm">An agent that pays on its own can be talked into paying a scammer by a web page or a message. Before each payment, this agent asks the same firewall and follows one rule: <b>clear</b>, pay; <b>caution</b>, ask its human; <b>danger</b>, refuse. It only decides; nothing is paid here.</p>
     <ol class="atasks" id="atasks" role="list" aria-live="polite"></ol>
     <button class="send" id="agent-run">Run the agent</button>
-    <p class="calm small">An agent can run the same check as a tool: <code>cd scripts &amp;&amp; npm run check-recipient -- &lt;address&gt; 120</code> prints one line of JSON, and the exit code is the decision (0 pay, 2 ask a human, 3 refuse, 1 couldn't check: don't pay).</p>
+    <p class="calm small">An agent can run the same check as a tool: <code>cd scripts &amp;&amp; npm run -s check-recipient -- &lt;address&gt; 120</code> prints one line of JSON, and the exit code is the decision (0 pay, 2 ask a human, 3 refuse, 1 couldn't check: don't pay).</p>
   </section>
   <section class="pcard wide">
     <h2>Add it to any Stellar wallet</h2>
