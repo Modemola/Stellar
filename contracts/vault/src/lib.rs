@@ -9,9 +9,10 @@
 //!   can block (money returns to the owner) or approve early.
 //!
 //! Nobody acting means the payment goes through when the timer ends: the
-//! owner stays in charge of their own money. One exception: if another
-//! family's block warned about the recipient while the payment waited, it
-//! waits once more, under what the network knows now.
+//! owner stays in charge of their own money. One exception: if the network
+//! first warned about the recipient while the payment waited, or now calls
+//! them a danger, it waits again under what the network knows now (at most
+//! twice, whatever happens).
 //!
 //! When a guardian blocks a real payment from an established family, the
 //! vault reports it to the firewall, so every wallet on Stellar is warned.
@@ -25,11 +26,11 @@
 //!   so "move it to a safe account" scams don't bypass the pause. "Large" is
 //!   judged on what already left too, and that fades over 24 hours, so
 //!   splitting it into halves doesn't help;
-//! * small payments to a stranger add up over a day, so sending a large sum
-//!   in many small pieces doesn't skip the pause either;
+//! * small payments to one stranger add up over a day, so sending them a
+//!   large sum in many small pieces doesn't skip the pause either;
 //! * only an established family's blocks and payments tell the network
 //!   anything: it has completed payments, and has kept `min_stake` in the
-//!   vault for `min_age`, so a borrowed stake doesn't work;
+//!   vault for `min_age`, so money borrowed for a moment doesn't work;
 //! * a family's blocks warn the network about at most `max_reports` accounts
 //!   per `signal_window`, and each counted block keeps `min_stake` locked in
 //!   the vault for that window: smearing honest recipients ties up one real
@@ -156,7 +157,8 @@ pub struct Config {
     pub hold_short: u64,
     /// Seconds a danger payment or large withdrawal waits.
     pub hold_long: u64,
-    /// Seconds a weakening settings change waits while there is a guardian.
+    /// Seconds a weakening settings change waits while there is a guardian,
+    /// and a new trusted payee always waits.
     pub settings_delay: u64,
     /// An owner is "established" (their guardian's blocks create network
     /// flags) after this many completed payments...
@@ -216,7 +218,8 @@ pub struct Account {
 
 /// Money that left lately, as counted at `at`. It counts in full at first and
 /// fades evenly to nothing over 24 hours, so no waiting for the right minute
-/// makes room for more.
+/// makes room for more. When more leaves, what is left of the old and the new
+/// fade together over the next 24 hours.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Recent {
@@ -662,9 +665,10 @@ impl VaultContract {
 
     // ------------------------------------------------------------ settings
 
-    /// Propose a settings change. With no guardian it applies at once
-    /// (except a new guardian, who must accept). With a guardian, weakening
-    /// changes wait `settings_delay` and the guardian is alerted by event.
+    /// Propose a settings change. With no guardian it applies at once, except
+    /// a new guardian (who must accept) and a trusted payee (who always waits
+    /// `settings_delay`). With a guardian, weakening changes wait
+    /// `settings_delay` too, and the guardian is alerted by event.
     pub fn propose(env: Env, owner: Address, change: Change) -> Result<(), Error> {
         owner.require_auth();
         let acct = Self::load(&env, &owner)?;

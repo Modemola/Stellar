@@ -283,6 +283,22 @@ fn pocket_cannot_smear_a_clean_known_shop() {
     t.assert_solvent();
 }
 
+/// A pause made while a shop was new, kept until families know the shop, is
+/// no way around the rule above.
+#[test]
+fn an_old_pause_cannot_smear_a_shop_that_is_known_by_now() {
+    let t = setup();
+    let shop = t.addr();
+    let (a, b) = (t.established(), t.established());
+    let old = [&a, &b].map(|o| (o.clone(), t.pocket.pay(o, &shop, &50).hold));
+    t.known(&shop);
+    for (o, hold) in old {
+        assert_eq!(t.pocket.report(&o, &hold), 0, "nobody is warned");
+    }
+    assert_eq!(t.fw.check(&shop, &30, &0, &0).level, firewall::Level::Clear);
+    t.assert_solvent();
+}
+
 #[test]
 fn a_flagged_account_can_be_reported_again_by_another_owner() {
     let t = setup();
