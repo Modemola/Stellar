@@ -13,7 +13,7 @@ This page lists every real finding, the fix, and the test that now guards it.
 ## How to rerun the checks
 
 ```sh
-cargo test                                          # 79 contract tests (51 before the review, 65 before the security audit)
+cargo test                                          # 79 contract tests (51 before the review, 65 before the security pass)
 cd apps/family && npm test                          # 19 unit tests
 node e2e/paths.cjs                                  # 8 user paths on testnet, 3 of them new
 node e2e/paths.cjs http://localhost:5201/ releaseoffline

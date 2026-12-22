@@ -49,7 +49,7 @@ The tests check each of these (`contracts/*/src/test.rs`):
   - a guardian is replaced or a payee trusted only after the public delay, or early with the current guardian's agreement.
 
   A fixed-seed test proves the random runs reach blocks, approvals, objections and guardian swaps, not only refusals. Nine bugs were planted in the vault one at a time (no signature, early release, a brand-new guardian approving, anyone blocking, danger paid at once, an undo losing money, settings skipping the delay, anyone undoing, a guardian paying themselves), and these tests alone caught every one. More runs: `PROPTEST_CASES=5000 cargo test -p vault props`.
-- **The tests catch real mistakes.** 41 safety rules were each broken on purpose, one at a time, and a test failed every time: 16 earlier, 12 from the review fixes and 13 from the security audit (see [`docs/review.md`](review.md)). The property-based tests above caught their 9 planted bugs on their own too.
+- **The tests catch real mistakes.** 41 safety rules were each broken on purpose, one at a time, and a test failed every time: 16 earlier, 12 from the review fixes and 13 from the security pass (see [`docs/review.md`](review.md)). The property-based tests above caught their 9 planted bugs on their own too.
 
 ## Who controls what
 
