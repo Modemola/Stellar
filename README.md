@@ -8,7 +8,7 @@ When a scammer talks someone into sending money, Pause holds the payment, a fami
 
 **The 60-second tour**
 
-1. Open **https://modemola.github.io/Stellar/**. Within about 2 seconds a card reads the shared firewall live and shows the verdict, **DANGER**: "Bank Security Team" is flagged by every family that has blocked it, about 20 on Dec 22, all from our own test runs (the count grows with each run).
+1. Open **https://modemola.github.io/Stellar/**. Within about 2 seconds a card reads the shared firewall live and shows the verdict, **DANGER**: "Bank Security Team" is flagged by every family that has blocked it, shown as "32+" since Dec 22, because the firewall keeps the latest 32; almost all are from our own test runs.
 2. Play Ada's story (under a minute): press **Send** for the pharmacy (already filled in; it goes at once), answer the fake bank's call, send $900 (it pauses), then tap **Go to Tolu's phone** and **Block**.
 3. Tap **Share the warning**. You get a link and a picture for any chat. Whoever opens the link sees the network's live answer, not the sender's word: [open one now](https://modemola.github.io/Stellar/warn.html?a=GAPKNLWFTBV2525RKHC67MLNZAADNQ3RBNQK4JI3UDPBRHNYOJ3YEJ22).
 4. Tap **What another wallet sees**: a wallet that never met Ada checks the same account and gets the warning, and sees that the blocks came through two wallets, Pause and Pocket.
@@ -32,6 +32,7 @@ The full walkthrough, step by step: [`docs/how-it-works.md`](docs/how-it-works.m
 - **Families** use it for free. An older parent keeps their own money, and a grown-up child is their guardian.
 - **Wallets and payment apps on Stellar are the buyers.** When a customer is scammed, the firm pays in refunds, support and lost trust, and regulators are moving that cost onto firms: since 7 October 2024, UK firms must refund bank-transfer scam victims up to £85,000, **split 50:50 between the sending and receiving firm** ([Payment Systems Regulator](https://www.psr.org.uk/news-and-updates/latest-news/news/psr-confirms-its-decision-on-app-scams-reimbursement/)). That rule covers bank transfers, not crypto, but it shows where the cost is heading.
 - **Adopting it is cheap.** Reading a verdict is one free, read-only contract call: the [partner page](https://modemola.github.io/Stellar/partner.html) shows the ~10 lines a wallet needs. A wallet that also writes its users' blocks makes the warnings better for every other wallet.
+- **Mainnet is costed, not deployed.** Mainnet quotes about 61 XLM to upload the firewall and vault (`npm run mainnet-cost` asks it live). The firewall holds no money, so it would go first; the vault waits for an outside audit. The order, the changes and the risks: [`docs/mainnet.md`](docs/mainnet.md).
 - **Not proven yet:** no wallet or payment firm has integrated Pause, and no one outside the team has tested it yet.
 
 ## What's on testnet
@@ -43,7 +44,7 @@ The full walkthrough, step by step: [`docs/how-it-works.md`](docs/how-it-works.m
 | `pocket` | **A second wallet on the same firewall.** A separately written, one-person wallet (no guardian) that stands in for another wallet company. It calls only the firewall's public `check` and `record_block`, with its own rules: it can only report an account the network already doubted, so it can't smear a clean shop. The council registered it like any partner wallet. | [`CDY6U2R5…VMPLBLZ7`](https://stellar.expert/explorer/testnet/contract/CDY6U2R52FGFDQRK7B4TXCKXLWLR7TNCKUEJKNFWRHCOUXU5VMPLBLZ7) |
 | `faucet` | Test dollars (USDP) for anyone. `fund_vault` puts them straight into a vault in one transaction. It is the token's only minter: the issuer account is locked. | [`CDSEC5F2…IIQJ5JVZ`](https://stellar.expert/explorer/testnet/contract/CDSEC5F2R4HQ3QMTZONP4DYMC6O2R6MK5AF4JSS6JOZX7C53IIQJ5JVZ) |
 
-`cd scripts && npm ci && npm run verify` reads the chain and confirms that each contract runs exactly the code built from this repo, the firewall admin is a 2-of-3 multisig, the token issuer is locked, and both wallets are registered. All IDs are in [`deployments/testnet.json`](deployments/testnet.json).
+`cd scripts && npm ci && npm run verify` reads the chain and confirms that each contract runs exactly the code built from this repo, the firewall admin is a 2-of-3 multisig, the token issuer is locked, both wallets are registered, and storage rent is prepaid. All IDs are in [`deployments/testnet.json`](deployments/testnet.json).
 
 ### Proof
 
@@ -101,7 +102,7 @@ It is read-only (no keys, no fees), checks the firewall's code against the hash 
 - **Vault and Pocket:** no admin and no upgrade path. Nobody, including us, can change the rules after deploy. Only the owner's signature moves money.
 - **Firewall:** its admin is a 2-of-3 multisig that **can't write flags**. A new wallet counts only after a public delay, and removing one voids its flags only after the same delay.
 - **The web app assumes the network could lie:** it pins each contract's code hash, checks every transaction before signing, and with a passkey checks exactly what the passkey authorises.
-- An independent review attacked the contracts and the app; every finding is fixed and tested: [`docs/review.md`](docs/review.md), [`SECURITY.md`](SECURITY.md). Details: [`docs/how-it-works.md`](docs/how-it-works.md#who-controls-what).
+- Separate AI review agents, which hadn't written the code, attacked the contracts and the app; every finding is fixed and tested. There has been no outside human or professional audit yet: [`docs/review.md`](docs/review.md), [`SECURITY.md`](SECURITY.md). Details: [`docs/how-it-works.md`](docs/how-it-works.md#who-controls-what).
 
 **Speed:** measured through the whole story at phone CPU speed; taps paint in 17–39 ms, with no layout shift. The main animations (network ping, warning wave, pause card, coin) were each measured on their own and drop no frames. [`docs/performance.md`](docs/performance.md).
 
@@ -112,7 +113,7 @@ It is read-only (no keys, no fees), checks the firewall's code against the hash 
 - `scripts/`: deploy, on-chain story, deployment verification, `check-recipient` for agents
 - `spikes/passkey/`: passkey wallet tests on testnet
 - `prototype/`: the original clickable prototype
-- `docs/`: [how it works](docs/how-it-works.md), [proof](docs/proof.md), [running](docs/running.md), [performance](docs/performance.md), plan, threat model, review, spike notes
+- `docs/`: [how it works](docs/how-it-works.md), [proof](docs/proof.md), [running](docs/running.md), [performance](docs/performance.md), [path to mainnet](docs/mainnet.md), plan, threat model, review, spike notes
 - Font: [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), © The Schibsted-Grotesk Project Authors, under the SIL Open Font License 1.1 ([`apps/family/src/fonts/OFL.txt`](apps/family/src/fonts/OFL.txt)); the built site serves the licence with the font.
 - Licence: Apache-2.0 ([`LICENSE`](LICENSE))
 

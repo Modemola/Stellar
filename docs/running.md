@@ -7,7 +7,7 @@ Requirements: Rust (stable) with the `wasm32v1-none` target, [Stellar CLI](https
 
 ```sh
 cargo test                        # 106 contract tests, including the property-based ones
-stellar contract build            # the three .wasm files
+stellar contract build            # the four .wasm files
 
 cd scripts && npm ci
 npm run verify                    # the deployment matches this repo (see above)
@@ -17,6 +17,8 @@ npm run seed                      # then: give the pharmacy its good standing
 npm run pocket                    # a second wallet (Pocket) registered by the council writes to the same firewall (~2 min)
 npm run rule                      # shows on testnet that one family's block can't pause a known shop (~4 min)
 npm run new-pharmacy -- "<why>"   # only if the demo pharmacy gets flagged: a fresh one (then seed again)
+npm run renew                     # prepays the contracts' storage rent for ~180 days (test XLM; skips what is already paid)
+npm run mainnet-cost              # read-only: what mainnet would charge for these contracts (see mainnet.md)
 npm run check-recipient -- <G… or C…> 120   # what an AI agent runs before paying (JSON; exit 0 pay, 2 ask, 3 refuse)
 
 cd ../apps/family && npm ci
