@@ -82,7 +82,7 @@ function sign(xdr) {
     }
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(e.message));
-    page.on("console", (m) => { if (m.type() === "error" && !/You said no|returned something other|another network|was closed|isn't in this browser/.test(m.text())) errors.push(m.text().slice(0, 300)); });
+    page.on("console", (m) => { if (m.type() === "error" && !m.location().url.includes("friendbot") && !/You said no|returned something other|another network|was closed|isn't in this browser/.test(m.text())) errors.push(m.text().slice(0, 300)); });
     page.on("dialog", (d) => d.accept());
     return { ctx, page };
   }

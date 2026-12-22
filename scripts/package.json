@@ -14,6 +14,7 @@
     "rule": "node rule.mjs",
     "pocket": "node pocket.mjs",
     "renew": "node renew.mjs",
+    "health": "node health.mjs",
     "mainnet-cost": "node mainnet-cost.mjs"
   },
   "dependencies": {

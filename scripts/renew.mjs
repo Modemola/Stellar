@@ -2,8 +2,8 @@
 //
 // Every contract here tops up its own storage when it is called, and the
 // caller pays for the days since the last top-up. For contract code that is a
-// few XLM a day at testnet's current rate: after two idle days, opening a
-// vault would cost more than the 5 XLM the app agrees to sign for. Extending
+// few XLM a day at testnet's usual rate, and thousands of times that when the
+// network's storage is over its target (docs/review.md, Dec 22). Extending
 // everything shared to the network's maximum (about 180 days) means no
 // visitor pays that top-up for about 120 days.
 //
@@ -12,7 +12,7 @@
 import { Address, BASE_FEE, Operation, SorobanDataBuilder, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { PASSPHRASE, fundedKey, server } from "./lib.mjs";
+import { fundedKey, server, submitOps } from "./lib.mjs";
 
 const DAY_LEDGERS = 17_280;
 /** The network's limit is 3,110,400 ledgers including the current one. */
@@ -58,27 +58,18 @@ export async function daysLeft(entries) {
 }
 
 /** Extend each entry that isn't already near the maximum, one transaction
- *  each (the fee field can't hold the rent of several pieces of code). */
+ *  each, so a failure never loses the ones already done. */
 export async function renew(entries, kp) {
   let paid = 0;
   const left = new Map(await daysLeft(entries));
   for (const [label, key] of entries) {
     if (left.get(label) === null) throw new Error(`${label} isn't on the ledger`);
     if (left.get(label) > FULL_DAYS) continue;
-    const tx = await server.prepareTransaction(
-      new TransactionBuilder(await server.getAccount(kp.publicKey()), { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
-        .addOperation(Operation.extendFootprintTtl({ extendTo: MAX_TTL }))
-        .setSorobanData(new SorobanDataBuilder().setReadOnly([key]).build())
-        .setTimeout(60).build(),
-    );
-    tx.sign(kp);
-    const sent = await server.sendTransaction(tx);
-    if (sent.status === "ERROR") throw new Error(`${label}: ${JSON.stringify(sent.errorResult)}`);
-    const got = await server.pollTransaction(sent.hash, { attempts: 40 });
-    if (got.status !== "SUCCESS") throw new Error(`${label}: ${got.status} ${sent.hash}`);
+    const { hash, got } = await submitOps(kp, [Operation.extendFootprintTtl({ extendTo: MAX_TTL })], { TransactionBuilder, BASE_FEE },
+      { data: new SorobanDataBuilder().setReadOnly([key]).build() }).catch((e) => { throw new Error(`${label}: ${e.message}`); });
     const fee = Number(got.resultXdr.feeCharged) / 1e7;
     paid += fee;
-    console.log(`${label.padEnd(18)} ${fee.toFixed(3).padStart(9)} XLM  ${sent.hash}`);
+    console.log(`${label.padEnd(18)} ${fee.toFixed(3).padStart(9)} XLM  ${hash}`);
   }
   return paid;
 }
