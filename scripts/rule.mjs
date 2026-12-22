@@ -5,10 +5,10 @@
 // then does pause it. Uses its own shop, never the demo pharmacy.
 // Writes every transaction hash to ../deployments/testnet-rule.json.
 //
-//   cd scripts && npm run rule      (~4 minutes: it waits out one short pause)
+//   cd scripts && npm run rule      (~6 minutes: it waits out one short pause)
 import { readFileSync, writeFileSync } from "node:fs";
 import { Asset, BASE_FEE, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { client, dollars, fundedKey, invoke, read, submitOps, EXPLORER } from "./lib.mjs";
+import { client, dollars, fundedKey, invoke, read, submitOps, untilKnown, EXPLORER } from "./lib.mjs";
 
 const dep = JSON.parse(readFileSync("../deployments/testnet.json", "utf8"));
 const { vault, faucet, firewall } = dep.contracts;
@@ -54,8 +54,7 @@ if (held.length) {
   for (const { f, id } of held) step(`family ${f.n}: pause over, payment released (vouches for the shop)`, (await invoke(f.vm, "release", { hold_id: id })).hash);
 }
 const fw = await client(firewall, shopKey); // read-only
-const v = await read(fw, "check", { recipient: shop, amount: dollars(30), typical: 0n, balance: 0n });
-must(!v.new_to_network, "the shop should be known to the network now");
+must(await untilKnown(fw, shop, dep.params.firewallRoleDelaySecs), "the shop should be known to the network now");
 
 // 2. Family 4 sends it an unusual $900; its guardian blocks: one flag.
 const blockBy = async (f) => {

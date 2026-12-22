@@ -2,11 +2,17 @@
 # Every check CI runs, in one command (none of them touch testnet):
 #   ./check.sh           contracts (format, lint, tests, wasm build) and the app (install, unit tests, build)
 #   ./check.sh --chain   also reads testnet and confirms the deployed contracts run exactly this code
-# Needs Rust with the wasm32v1-none target, the Stellar CLI 30+ and Node 22+ (see the README).
+#                        (CI compares the built files' hashes with deployments/testnet.json instead)
+# Needs Rust (through rustup, which picks the right version by itself), the Stellar CLI 30+ and
+# Node 22+ (see the README). The first run builds everything: allow 10 to 15 minutes.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 step() { printf '\n== %s\n' "$*"; }
+
+for tool in cargo stellar node; do
+  command -v "$tool" > /dev/null || { echo "Missing: $tool. The README says how to install it."; exit 1; }
+done
 
 step "Contracts: format, lint, tests"
 cargo fmt --all -- --check

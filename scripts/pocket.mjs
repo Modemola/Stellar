@@ -12,15 +12,21 @@
 //      firewall now lists blocks from two different wallets;
 //   4. shows Pocket can't smear the demo pharmacy: a large payment to it is
 //      paused for Bola's sake, but her report warns nobody.
-// Writes deployments/testnet-pocket.json and adds Pocket to testnet.json.
 //
-//   stellar contract build && cd scripts && npm run pocket      (~2 minutes)
+//   cd scripts && npm run pocket      (~2 minutes)
+//
+// The deployment in this repo already has its Pocket, so here this replays
+// steps 3 and 4 and writes no files: anyone can, it needs no keys of ours.
+// Without one (your own `npm run deploy`), or with `npm run pocket -- --new`,
+// it does all four. That needs the contracts built (`stellar contract build`)
+// and two of the council's keys, which only whoever ran the deploy has. It
+// then adds Pocket to testnet.json and writes deployments/testnet-pocket.json.
 import {
   Address, Asset, BASE_FEE, Keypair, Operation, StrKey, TransactionBuilder, contract, nativeToScVal, xdr,
 } from "@stellar/stellar-sdk";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-import { client, dollars, fundedKey, invoke, read, submitOps, EXPLORER, PASSPHRASE, RPC_URL } from "./lib.mjs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { built, client, dollars, fundedKey, invoke, read, submitOps, EXPLORER, PASSPHRASE, RPC_URL } from "./lib.mjs";
 import { renew, sharedEntries } from "./renew.mjs";
 
 const DEP = "../deployments/testnet.json";
@@ -43,48 +49,65 @@ const CONFIG = {
   min_stake: dollars(100), signal_window: 30n * 24n * 3600n,
 };
 
-// 1. Deploy.
-const deployer = await fundedKey();
-const wasm = readFileSync("../target/wasm32v1-none/release/pocket.wasm");
-const wasmHash = createHash("sha256").update(wasm).digest();
-step("Pocket's code uploaded", (await submitOps(deployer, [Operation.uploadContractWasm({ wasm })], tb)).hash);
-const u32 = (v) => nativeToScVal(v, { type: "u32" }), u64 = (v) => nativeToScVal(v, { type: "u64" }), i128 = (v) => nativeToScVal(v, { type: "i128" });
-const cfg = xdr.ScVal.scvMap(Object.entries({
-  hold_long: u64(CONFIG.hold_long), hold_short: u64(CONFIG.hold_short), max_reports: u32(CONFIG.max_reports),
-  min_age: u64(CONFIG.min_age), min_payments: u32(CONFIG.min_payments), min_stake: i128(CONFIG.min_stake),
-  signal_window: u64(CONFIG.signal_window),
-}).map(([k, val]) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val })));
-const created = await submitOps(deployer, [Operation.createCustomContract({
-  address: new Address(deployer.publicKey()),
-  wasmHash,
-  constructorArgs: [new Address(firewall).toScVal(), new Address(token).toScVal(), cfg],
-  salt: createHash("sha256").update("pocket" + Date.now()).digest(),
-})], tb);
-const pocket = StrKey.encodeContract(Address.fromScVal(created.got.returnValue).toBuffer());
-step(`Pocket deployed: ${pocket}`, created.hash);
+const isNew = process.argv.includes("--new") || !dep.contracts.pocket;
+const { pocket, wasmHash } = isNew ? await addPocket() : { pocket: dep.contracts.pocket };
 
-// 2. The council registers it: two of its three members sign.
-const members = [1, 2].map((n) => JSON.parse(readFileSync(`../.stellar/council-${n}.json`, "utf8")));
-const councilId = members[0].account;
-must(councilId === dep.admin.firewall, "council files don't match the deployment");
-const fwCouncil = await contract.Client.from({
-  contractId: firewall, networkPassphrase: PASSPHRASE, rpcUrl: RPC_URL, publicKey: councilId,
-  signTransaction: async (txXdr) => {
-    const tx = TransactionBuilder.fromXDR(txXdr, PASSPHRASE);
-    tx.sign(...members.map((m) => Keypair.fromSecret(m.secret)));
-    return { signedTxXdr: tx.toXDR() };
-  },
-});
-const reg = await invoke(fwCouncil, "set_vault", { vault: pocket, allowed: true });
-step("the council (2 of 3 signatures) registers Pocket with the firewall", reg.hash);
-const fw = await client(firewall, deployer); // reads only
-process.stdout.write(`    (waiting ${dep.params.firewallRoleDelaySecs}s: a new wallet counts only after a public delay)`);
-while (!(await read(fw, "is_vault", { vault: pocket }))) await sleep(5);
-console.log(" active");
+// Steps 1 and 2. What can be missing is looked for before anything is sent.
+async function addPocket() {
+  const wasm = built("pocket");
+  const council = dep.admin.firewall;
+  // deploy.mjs renames the keys of an earlier deployment after their account.
+  const members = [1, 2].map((n) => [`../.stellar/council-${n}.json`, `../.stellar/council-${council.slice(0, 8)}-${n}.json`]
+    .filter((file) => existsSync(file)).map((file) => JSON.parse(readFileSync(file, "utf8"))).find((key) => key.account === council));
+  must(members.every(Boolean), "Adding a wallet needs two of the firewall council's keys, and they aren't in ../.stellar. Only whoever ran `npm run deploy` for this deployment has them: run your own first.");
+
+  // 1. Deploy.
+  const deployer = await fundedKey();
+  const wasmHash = createHash("sha256").update(wasm).digest();
+  step("Pocket's code uploaded", (await submitOps(deployer, [Operation.uploadContractWasm({ wasm })], tb)).hash);
+  const u32 = (v) => nativeToScVal(v, { type: "u32" }), u64 = (v) => nativeToScVal(v, { type: "u64" }), i128 = (v) => nativeToScVal(v, { type: "i128" });
+  const cfg = xdr.ScVal.scvMap(Object.entries({
+    hold_long: u64(CONFIG.hold_long), hold_short: u64(CONFIG.hold_short), max_reports: u32(CONFIG.max_reports),
+    min_age: u64(CONFIG.min_age), min_payments: u32(CONFIG.min_payments), min_stake: i128(CONFIG.min_stake),
+    signal_window: u64(CONFIG.signal_window),
+  }).map(([k, val]) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val })));
+  const created = await submitOps(deployer, [Operation.createCustomContract({
+    address: new Address(deployer.publicKey()),
+    wasmHash,
+    constructorArgs: [new Address(firewall).toScVal(), new Address(token).toScVal(), cfg],
+    salt: createHash("sha256").update("pocket" + Date.now()).digest(),
+  })], tb);
+  const pocket = StrKey.encodeContract(Address.fromScVal(created.got.returnValue).toBuffer());
+  step(`Pocket deployed: ${pocket}`, created.hash);
+
+  // 2. The council registers it: two of its three members sign.
+  const fwCouncil = await contract.Client.from({
+    contractId: firewall, networkPassphrase: PASSPHRASE, rpcUrl: RPC_URL, publicKey: council,
+    signTransaction: async (txXdr) => {
+      const tx = TransactionBuilder.fromXDR(txXdr, PASSPHRASE);
+      tx.sign(...members.map((m) => Keypair.fromSecret(m.secret)));
+      return { signedTxXdr: tx.toXDR() };
+    },
+  });
+  const reg = await invoke(fwCouncil, "set_vault", { vault: pocket, allowed: true });
+  step("the council (2 of 3 signatures) registers Pocket with the firewall", reg.hash);
+  // On record at once: a registered wallet must never be missing from testnet.json.
+  dep.contracts.pocket = pocket;
+  dep.wasmHashes.pocket = wasmHash.toString("hex");
+  dep.txs.pocket_deploy = created.hash;
+  dep.txs.pocket_register = reg.hash;
+  writeFileSync(DEP, JSON.stringify(dep, null, 2) + "\n");
+  process.stdout.write(`    (waiting ${dep.params.firewallRoleDelaySecs}s: a new wallet counts only after a public delay)`);
+  const reads = await client(firewall, deployer);
+  while (!(await read(reads, "is_vault", { vault: pocket }))) await sleep(5);
+  console.log(" active");
+  return { pocket, wasmHash };
+}
 
 // 3. Bola uses Pocket.
 const bola = await fundedKey();
 const me = bola.publicKey();
+const fw = await client(firewall, bola); // reads only
 await submitOps(bola, [Operation.changeTrust({ asset: new Asset(dep.token.code, dep.token.issuer) })], tb, { classic: true });
 step("Bola claims $2,000 test dollars", (await invoke(await client(faucet, bola), "claim", { to: me })).hash);
 const pk = await client(pocket, bola);
@@ -99,18 +122,20 @@ const writers = async () => {
   return { flags: rec.blocks.length, wallets: new Set(rec.blocks.map((b) => b.vault)) };
 };
 const before = await writers();
-must(!before.wallets.has(pocket), "Pocket can't have written yet");
+must(!isNew || !before.wallets.has(pocket), "a new Pocket can't have written yet");
 r = await invoke(pk, "pay", { owner: me, to: SCAM, amount: dollars(900) });
-must(!r.result.sent && r.result.verdict.level === 2, "the scam payment should be paused as danger");
-step(`Bola sends $900 to "Bank Security Team": paused as danger, because of ${r.result.verdict.flags} blocks made in the Pause app`, r.hash);
+// On a brand-new deployment nobody has blocked the scam account yet.
+const { level, flags } = r.result.verdict;
+must(!r.result.sent && (level === 2 || flags < 3), "the scam payment should be paused");
+step(`Bola sends $900 to "Bank Security Team": paused as ${level === 2 ? "danger" : "caution"}, because ${flags ? `of ${flags} families' blocks already on the firewall` : "it is new to the network"}`, r.hash);
 const scamHold = r.result.hold;
 
 await sleep(Number(CONFIG.min_age) + 2); // Bola's report counts once her Pocket is established
 const rep = await invoke(pk, "report", { owner: me, hold: scamHold });
 must(rep.result > 0, "Bola's report should warn the network");
 const after = await writers();
-must(after.wallets.has(pocket) && after.wallets.has(dep.contracts.vault), "the firewall should list both wallets");
-step(`Bola reports it: money back, and the firewall now holds blocks from ${after.wallets.size} wallets`, rep.hash, `${after.flags} families`);
+must(after.wallets.has(pocket), "the firewall should list Pocket's block");
+step(`Bola reports it: money back, and the firewall now holds blocks from ${after.wallets.size} wallet${after.wallets.size > 1 ? "s" : ""}`, rep.hash, `families: ${after.flags}`);
 
 // 4. Pocket can't smear the pharmacy.
 r = await invoke(pk, "pay", { owner: me, to: PHARMACY, amount: dollars(1500) });
@@ -122,18 +147,15 @@ const pharm = await read(fw, "check", { recipient: PHARMACY, amount: dollars(30)
 must(pharm.level === 0 && pharm.flags === 0, "the pharmacy must stay clear");
 step("Bola reports it anyway: money back, nobody warned, the pharmacy is still clear", rep2.hash);
 
-// Record it.
-writeFileSync("../deployments/testnet-pocket.json", JSON.stringify({
-  ranAt: new Date().toISOString(),
-  purpose: "A second, separately written wallet (contracts/pocket) registered by the firewall council: it reads the warnings Pause families wrote, and its own report is added to the same record.",
-  pocket, wasmHash: wasmHash.toString("hex"), config: Object.fromEntries(Object.entries(CONFIG).map(([k, v]) => [k, Number(v)])),
-  scam: SCAM, flagsBefore: before.flags, flagsAfter: after.flags, wallets: [...after.wallets], steps,
-}, null, 2) + "\n");
-dep.contracts.pocket = pocket;
-dep.wasmHashes.pocket = wasmHash.toString("hex");
-dep.txs.pocket_deploy = created.hash;
-dep.txs.pocket_register = reg.hash;
-writeFileSync(DEP, JSON.stringify(dep, null, 2) + "\n");
-console.log("\nStorage rent, prepaid to the network's maximum:");
-await renew(sharedEntries(dep), await fundedKey());
+if (isNew) {
+  // Record it.
+  writeFileSync("../deployments/testnet-pocket.json", JSON.stringify({
+    ranAt: new Date().toISOString(),
+    purpose: "A second, separately written wallet (contracts/pocket) registered by the firewall council: it reads the warnings Pause families wrote, and its own report is added to the same record.",
+    pocket, wasmHash: wasmHash.toString("hex"), config: Object.fromEntries(Object.entries(CONFIG).map(([k, v]) => [k, Number(v)])),
+    scam: SCAM, flagsBefore: before.flags, flagsAfter: after.flags, wallets: [...after.wallets], steps,
+  }, null, 2) + "\n");
+  console.log("\nStorage rent, prepaid to the network's maximum:");
+  await renew(sharedEntries(dep), await fundedKey());
+}
 console.log("\nTwo wallets, one firewall.");

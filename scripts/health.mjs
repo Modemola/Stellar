@@ -36,7 +36,7 @@ await Promise.all([
   check("demo accounts", async () => {
     const fw = await client(dep.contracts.firewall, Keypair.fromPublicKey(dep.admin.firewall));
     const level = async ({ address }) => Number((await read(fw, "check", { recipient: address, amount: dollars(30), typical: 0n, balance: 0n })).level);
-    const shops = await Promise.all([dep.payees.pharmacy, ...dep.sparePharmacies].map(level));
+    const shops = await Promise.all([dep.payees.pharmacy, ...(dep.sparePharmacies ?? [])].map(level));
     const clear = shops.filter((l) => l === 0).length;
     report(clear > 1 ? "OK" : clear ? "WARN" : "FAIL", `${clear} of ${shops.length} demo pharmacies are clear (make another: npm run new-pharmacy -- --spare)`);
     const scam = await level(dep.payees.scam);
