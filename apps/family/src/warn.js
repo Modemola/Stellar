@@ -4,7 +4,8 @@
 // and a stale one corrects itself.
 import "./guard.js";
 import { describe } from "./errors.js";
-import { CONTRACTS, PAYEES, RETIRED, acctUrl, families, readOnly, txUrl, usd } from "./chain.js";
+import { CONTRACTS, PAYEES, RETIRED, WALLETS, acctUrl, readOnly, txUrl, usd } from "./chain.js";
+import { blockedBy, writersOf } from "./agent.js";
 import { createNet } from "./net.js";
 import { StrKey } from "@stellar/stellar-sdk";
 
@@ -52,10 +53,15 @@ async function ask() {
   $("wretry").hidden = true;
   $("wlive").textContent = "Asking the network…";
   try {
-    const v = await readOnly(CONTRACTS.firewall, "check", { recipient: addr, amount: usd(ASK), typical: 0n, balance: 0n });
+    // The verdict, and whose blocks are behind it (the record lists the
+    // wallet each block came from). The names are extra: no answer, no names.
+    const [v, rec] = await Promise.all([
+      readOnly(CONTRACTS.firewall, "check", { recipient: addr, amount: usd(ASK), typical: 0n, balance: 0n }),
+      readOnly(CONTRACTS.firewall, "recipient", { recipient: addr }).catch(() => null),
+    ]);
     const L = Math.min(2, Math.max(0, Number(v.level) | 0)), flags = Number(v.flags) || 0;
     const facts = [];
-    if (flags > 0) facts.push(`Blocked by ${families(flags)} using Pause in the last 30 days.`);
+    if (flags > 0) facts.push(`${blockedBy(flags, writersOf(rec?.blocks, WALLETS, Date.now() / 1000))}.`);
     if (v.new_to_network) facts.push("New to the network: not yet paid by 3 established families.");
     if (v.verified) facts.push("Verified by a registered attester (so the most it can get is caution).");
     if (L === 0) facts.push("The link you opened may have called it dangerous; the network doesn't, right now. No warning is not the same as safe: check the address is the one you meant to pay.");

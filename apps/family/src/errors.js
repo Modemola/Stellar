@@ -1,6 +1,6 @@
 // Turn anything a Stellar call can throw into one sentence a visitor
 // understands. Pure (no DOM), so it is unit-tested in errors.test.js.
-import { ContractError } from "./chain.js";
+import { ContractError, TxFailed } from "./chain.js";
 
 const REFUSED = {
   InsufficientFunds: "Ada's vault doesn't have enough for that right now.",
@@ -19,6 +19,9 @@ export const OFFLINE = "Can't reach Stellar testnet right now. Check your connec
 
 export function describe(e) {
   if (e instanceof ContractError) return REFUSED[e.kind] || `The contract refused this (${e.kind || e.message}).`;
+  // The ledger rejected it: nothing moved. Usually testnet was busy (another
+  // payment landed in the same ledger first).
+  if (e instanceof TxFailed) return "Testnet was busy and didn't accept this, so nothing was sent. Please try again.";
   let m = typeof e === "string" ? e : e?.message;
   if (typeof m !== "string" || !m.trim()) {
     // A plain object or an empty error: never show "[object Object]".

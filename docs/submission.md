@@ -23,6 +23,7 @@ Two Soroban contracts and an app, live on testnet:
   - whether the account is new to the network (fewer than 3 established families, with different guardians, have paid it at least $50). A real amount to a new account always waits a short, undoable pause, so "send half now to this new account" can't go out instantly;
   - whether the amount is unusual for this payer.
 - **`vault`**: holds a family's money. Clear payments go at once. Risky ones wait (2 min / 10 min on testnet; 1 h / 24 h in the realistic settings the tests use). The owner can undo. The guardian can block or let it through. When a guardian blocks, the money comes back and the firewall is told. The vault has no admin and no upgrade path.
+- **`pocket`**: a second wallet on the same firewall. It's a separately written, one-person wallet that stands in for another wallet company and uses only the firewall's public interface. The council registered it like any partner wallet. Its payment to the scam account was paused because of blocks made in Pause, and its user's report was added to the same record, so the warning now says "through Pause and Pocket". Its own rule: it can only report an account the network already doubted, so it can't smear a clean shop. We wrote it and registered it ourselves; it shows that a differently designed wallet can plug in, not that another company has (`npm run pocket`, `deployments/testnet-pocket.json`).
 - **The family app**: the full story with zero setup, in your browser.
   - While it sets up, a live card reads the shared firewall: the scam account in the story is already flagged, and any wallet that asks is told *Danger*.
   - Ada pays her pharmacy; it goes straight through.
@@ -54,7 +55,7 @@ Any Stellar wallet can enforce the signal with about 10 lines of code. The partn
 
 - **The demo's pharmacy and its "Bank Security Team" scam account are testnet accounts our own deploy script created** ([pharmacy](https://stellar.expert/explorer/testnet/tx/764b7b5b5cac645a7aad9a01d5d28e750c7c434a8335f888e95c8034d0af91a8), [scam account](https://stellar.expert/explorer/testnet/tx/b07e77e32719efca24d10ffea6299c927d2d33355a3d0bc979c0e5deb6cc1eae)). They only receive money, and their keys were thrown away once they were set up, so no one can move money out of them. On Dec 21 our own soak test blocked a payment to the first demo pharmacy, and that one block paused it for every visitor. That led to the two-family rule below and a fresh deployment on Dec 22.
 
-- Contract IDs: firewall `CC54KJDQYPTRLTI3DXWBROGSOK6N775A4ENOPT7XN3XGWHXOCKAF4XMN`, vault `CCXUJAH2AG5QIZSFHOXZQT44QQNRKOPEJRKODGENQ6OBCNQ7IN2BVM3S`, faucet `CDSEC5F2R4HQ3QMTZONP4DYMC6O2R6MK5AF4JSS6JOZX7C53IIQJ5JVZ`. Explorer links and deployment transactions are in the README and `deployments/testnet.json`.
+- Contract IDs: firewall `CC54KJDQYPTRLTI3DXWBROGSOK6N775A4ENOPT7XN3XGWHXOCKAF4XMN`, vault `CCXUJAH2AG5QIZSFHOXZQT44QQNRKOPEJRKODGENQ6OBCNQ7IN2BVM3S`, faucet `CDSEC5F2R4HQ3QMTZONP4DYMC6O2R6MK5AF4JSS6JOZX7C53IIQJ5JVZ`, pocket (the second wallet) `CDY6U2R52FGFDQRK7B4TXCKXLWLR7TNCKUEJKNFWRHCOUXU5VMPLBLZ7`. Explorer links and deployment transactions are in the README and `deployments/testnet.json`.
 - `npm run verify` reads the chain and confirms:
   - the deployed wasm matches this repo;
   - the admin is a 2-of-3 multisig;
