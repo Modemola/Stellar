@@ -30,7 +30,7 @@ export async function pickPharmacy(ask = (to) => readOnly(CONTRACTS.firewall, "c
 // Named in the radar so an old flag never reads as a mystery account.
 export const RETIRED = Object.fromEntries((dep.retiredPayees || []).map((p) => [p.address, `${p.label} (retired demo account)`]));
 export const PARAMS = dep.params.vault; // testnet clocks
-export const UNIT = 1e7;
+const UNIT = 1e7;
 // The firewall keeps the newest 32 blocks per account (MAX_BLOCKS in
 // contracts/firewall), so 32 means "at least 32".
 export const MAX_FLAGS = 32;

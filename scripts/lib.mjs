@@ -54,7 +54,8 @@ async function submit(tx) {
   }
   if (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER") throw new Error(`send failed: ${sent.status} ${JSON.stringify(sent.errorResult ?? "")}`);
   for (let i = 0; i < 40; i++) {
-    const got = await server.getTransaction(sent.hash);
+    // One look that fails says nothing about the transaction: look again.
+    const got = await server.getTransaction(sent.hash).catch(() => ({}));
     if (got.status === "SUCCESS") return { hash: sent.hash, got };
     if (got.status === "FAILED") throw new Error(`tx ${sent.hash} failed`);
     await new Promise((r) => setTimeout(r, 1000));

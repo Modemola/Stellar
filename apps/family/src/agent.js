@@ -10,7 +10,7 @@
 // An agent can be talked into a payment by a web page, an email or another
 // agent. A family has a guardian for that moment; an agent has this rule.
 
-export const DECISION = Object.freeze({ PAY: "pay", ASK: "ask_human", REFUSE: "refuse" });
+const DECISION = Object.freeze({ PAY: "pay", ASK: "ask_human", REFUSE: "refuse" });
 /** Process exit codes for the command-line check (0 means "go ahead"). */
 export const EXIT = Object.freeze({ pay: 0, error: 1, ask_human: 2, refuse: 3 });
 const LEVELS = ["clear", "caution", "danger"];
