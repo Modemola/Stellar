@@ -18,7 +18,7 @@ async function open(browser, size = [1280, 900], name = current) {
   await page.addInitScript(() => new MutationObserver((ms) => ms.forEach((m) => m.target.classList?.contains("toast") && window.__toast(m.target.textContent))).observe(document, { subtree: true, characterData: true, childList: true }));
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
-  page.on("console", (m) => { if (m.type() === "error") page.errors.push(m.text().slice(0, 300)); });
+  page.on("console", (m) => { if (m.type() === "error" && !m.location().url.includes("friendbot")) page.errors.push(m.text().slice(0, 300)); });
   return { ctx, page };
 }
 let current = "";

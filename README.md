@@ -63,7 +63,7 @@ Every claim links to a transaction. The highlights (all runs, with every transac
 Requirements: Rust (stable) with the `wasm32v1-none` target, [Stellar CLI](https://github.com/stellar/stellar-cli) 30+, Node 22+.
 
 ```sh
-./check.sh                  # every CI check, no testnet needed: contract format, lint, 106 tests, wasm build; app install, 76 unit tests, build
+./check.sh                  # every CI check, no testnet needed: contract format, lint, 106 tests, wasm build; app install, 85 unit tests, build
 ./check.sh --chain          # the same, plus: the deployed contracts run exactly this code
 
 cd scripts && npm ci
