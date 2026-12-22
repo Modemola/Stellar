@@ -1,0 +1,33 @@
+# Running everything
+
+
+Requirements: Rust (stable) with the `wasm32v1-none` target, [Stellar CLI](https://github.com/stellar/stellar-cli) 30+, Node 22+.
+
+**One command:** `./check.sh` runs every check CI runs, without touching testnet: the contracts' format, lint, 106 tests and wasm build, then the app's install, 49 unit tests and build. `./check.sh --chain` also confirms the deployed contracts run exactly this code. Step by step:
+
+```sh
+cargo test                        # 106 contract tests, including the property-based ones
+stellar contract build            # the three .wasm files
+
+cd scripts && npm ci
+npm run verify                    # the deployment matches this repo (see above)
+npm run smoke                     # replays the story on testnet (~1 min)
+npm run deploy                    # optional: deploy your own copy
+npm run seed                      # then: give the pharmacy its good standing
+npm run pocket                    # a second wallet (Pocket) registered by the council writes to the same firewall (~2 min)
+npm run rule                      # shows on testnet that one family's block can't pause a known shop (~4 min)
+npm run new-pharmacy -- "<why>"   # only if the demo pharmacy gets flagged: a fresh one (then seed again)
+npm run check-recipient -- <G… or C…> 120   # what an AI agent runs before paying (JSON; exit 0 pay, 2 ask, 3 refuse)
+
+cd ../apps/family && npm ci
+npm test                          # 49 unit tests: error messages, signing checks (key and passkey), pinned code, saved sessions, the agent rule, share links, the flag rule
+npm run dev                       # the app, at http://localhost:5200
+npm run build && npm run preview  # production build, at http://localhost:5201
+npm i -g playwright && npx playwright install chromium   # once, for the e2e scripts below
+node e2e/story.cjs                # end-to-end on testnet (needs the preview running)
+PERF=1 node e2e/story.cjs http://localhost:5201/ 390 844   # same, at phone CPU speed, with frame and tap timings
+node e2e/paths.cjs                # undo, approve, reload, offline, screen sizes
+node e2e/passkey.cjs              # Ada signs with a passkey (virtual authenticator): set-up, pay, block, reload, undo
+node e2e/paths.cjs http://localhost:5201/ release   # the 10-minute pause running out (about 11 min)
+node e2e/soak.cjs http://localhost:5201/ 8          # 3 bots use every screen at random for 8 min: errors, stuck buttons, memory
+```
