@@ -334,17 +334,34 @@ const TASKS = {
 function stage() {
   // Have the step's payment ready, so it is one tap, not three (also after a
   // reload, and when it could not be sent: see again()).
-  const ready = READY[session.stage];
+  const ready = !session.paying && READY[session.stage];
   if (ready && S.prefilled !== session.stage && !S.busy && !S.sel && !S.amt) { S.prefilled = session.stage; [S.sel, S.amt] = ready; setTimeout(preview); }
   const t = $("task"), html = TASKS[session.stage === "ringing" && session.slow ? (session.slow === "amount" ? "ringingAmount" : "ringingSlow") : session.stage] || "";
   if (t._h !== html) { setHTML(t, html); t._h = html; }
+  // The task card must not keep saying "Press Send" while testnet confirms.
+  const hint = session.paying && session.stage === "medicine" && t.querySelector(".hint");
+  if (hint) { hint.textContent = "Sending… Stellar confirms it in a few seconds"; hint.classList.add("busy"); }
   renderPayees(); renderHolds();
 }
 
 const READY = { medicine: ["pharm", 30], scam: ["scam", 900] };
 const again = () => { S.prefilled = null; stage(); };
 /** The scam payment is on the ledger (paused): the guided story is over. */
-function storyDone() { if (session.stage === "scam") { session.stage = "free"; saveSession(session); stage(); } }
+function storyDone() {
+  if (session.stage !== "scam") return;
+  if (S.sel === "scam" && S.amt === 900) S.sel = S.amt = null; // got ready again by a reload
+  session.stage = "free"; saveSession(session); stage();
+}
+/** Step 1's payment is on its way. Kept over a reload, so that a refresh in
+ * those seconds waits for it instead of offering the same $30 again. */
+function paying(on) { if (on) session.paying = { n: Number(S.acct?.payments ?? 0), at: Date.now() }; else { delete session.paying; $("task")._h = null; } saveSession(session); }
+function paidBeforeReload(acct) {
+  if (!session.paying || S.sending) return;
+  const landed = acct.payments > session.paying.n;
+  if (!landed && Math.abs(Date.now() - session.paying.at) < 40_000) return;
+  paying(false);
+  if (landed && session.stage === "medicine") afterMedicine(); else again();
+}
 
 function afterMedicine() {
   session.stage = "ringing"; saveSession(session); stage();
@@ -852,13 +869,15 @@ async function refresh() {
         // Reads that began before the hold was confirmed can't see it, and
         // one RPC node can lag another by a ledger or two: only believe it is
         // gone when two fresh reads in a row agree.
-        if (justPaused(h, started) || (h.miss = (h.miss || 0) + 1) < 2) { h.was ??= S.bal; continue; } // S.bal is about to include a refund
+        h.miss = (h.miss || 0) + 1;
+        if (h.miss < 2 || justPaused(h, started)) { h.was ??= S.bal; continue; } // S.bal is about to include a refund
         // Gone from chain without our action in this tab: the pause ended.
         S.holds.delete(id);
         if (!S.receipts.has(id)) settledElsewhere(id, h, acct);
       }
       if (!S.busy && !pendingCount()) { S.bal = dollars(acct.balance); }
       if ([...S.holds.values()].some((h) => !h.pending && h.to === SCAM.address)) storyDone();
+      paidBeforeReload(acct);
       renderAll();
       if (first) { preview(); learnClock(); } // a payment may have been picked while loading
     } catch (e) {
@@ -913,19 +932,17 @@ async function send() {
   if (r.sent) {
     renderPayees(); renderBal(true);
     toast("otoast", `Sending ${money(amt)} to ${p.label}…${howToSign() ? ` ${howToSign()}.` : ""}`);
-    // The task card must not keep saying "tap…" while testnet confirms.
     const step1 = session.stage === "medicine" && p.id === "pharm";
-    const hint = step1 && $("task").querySelector(".hint");
-    if (hint) { hint.textContent = "Sending… Stellar confirms it in a few seconds"; hint.classList.add("busy"); }
+    if (step1) { paying(true); stage(); }
     S.sending++;
     try {
-      const { hash, result } = await chain.submit(pre.tx, p.address, amt);
+      const { hash, result } = await chain.submit(pre.tx, p.address, amt).finally(() => step1 && paying(false));
       // A second try can end in a pause: the network may have learned something in between.
       const sent = result?.sent !== false;
       addFeed("o", `${money(amt)} to ${p.label}`, ...(sent ? ["Sent instantly", "instant", hash] : ["Paused", "undone", hash, String(result.hold_id)]));
       toast("otoast", sent ? `Sent ${money(amt)} to ${p.label}. The network said: clear.` : `The network's answer changed, so ${money(amt)} to ${p.label} is paused instead.`);
-      if (sent && step1) afterMedicine(); else if (session.stage === "scam") again();
-    } catch (e) { S.bal += amt; renderBal(true); problem("otoast", e); $("task")._h = null; again(); }
+      if (sent && step1) afterMedicine(); else if (session.stage === "scam") again(); else stage();
+    } catch (e) { S.bal += amt; renderBal(true); problem("otoast", e); again(); }
     finally { S.sending--; }
     refresh();
     return;
@@ -960,7 +977,7 @@ async function send() {
     if (real === undefined) {
       try {
         const mine = (await chain.holds()).filter((x) => x.to === p.address && x.amount === h.amount);
-        real = mine.length ? mine.reduce((a, b) => (b.id > a.id ? b : a)).id : r.hold_id;
+        real = mine.length ? mine.reduce((a, b) => (b.created_at > a.created_at ? b : a)).id : r.hold_id;
       } catch (e) { console.warn("holds after pay", e); real = r.hold_id; } // the payment itself landed
     }
     if (String(real) !== id) {
@@ -1060,6 +1077,8 @@ function settled(id, h, status, hash, flags = 0, bal) {
   for (const rc of S.receipts.values()) rc.show = false;
   S.receipts.set(id, rec);
   S.gdone = rec;
+  // In the middle of the story the next step's card comes back after a while.
+  setTimeout(() => { if (rec.show && TASKS[session.stage]) { rec.show = false; again(); } }, 8000);
   const label = { undone: "Undone by Ada", blocked: "Blocked by Tolu", approved: "Let through by Tolu", released: "Sent after the pause", returned: "Returned to Ada" }[status];
   addFeed("o", `${money(amount)} to ${nameOf(h.to)}`, label, status, hash, id);
   addFeed("g", `${money(amount)} to ${nameOf(h.to)}`, { undone: "Mum undid it", blocked: "You blocked it", approved: "You let it through", released: "Sent after the pause", returned: "Returned to Mum" }[status], status, hash, id);

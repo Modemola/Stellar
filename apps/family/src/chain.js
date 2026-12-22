@@ -231,11 +231,9 @@ export class Chain {
   read(contractId, method, args) { return readOnly(contractId, method, args); }
 
   /** Sign and submit a call; resolves when it is in a ledger. If the
-   * ledger rejects it (e.g. a time-based rule flipped between simulation and
-   * execution, so it touched records the simulation didn't list), simulate
-   * again and retry. The usual cause is other families' paused payments
-   * landing in the same ledger: each takes the next pause number, so the one
-   * this simulation listed is gone. A short random wait spreads the retries. */
+   * ledger rejects it (a time-based rule flipped between simulation and
+   * execution, say, so it touched records the simulation didn't list),
+   * simulate again and retry after a short random wait. */
   write(contractId, kp, method, args) {
     if (this.signsWithPasskey(kp, method)) return this.queue(kp, () => this.passkeyWrite(contractId, method, args));
     if (this.wallet && kp === this.mum && OWNER_SIGNED.has(method)) return this.queue(kp, () => this.walletWrite(contractId, method, args));
@@ -312,7 +310,7 @@ export class Chain {
       const m = /Error\(Contract, #(\d+)\)/.exec(String(sim.error));
       throw m ? new ContractError(+m[1], contractId) : new Error(`Testnet couldn't run the signed call: ${String(sim.error).slice(0, 120)}`);
     }
-    padSim(sim, method);
+    padSim(sim);
     const ready = bidFor({ simulation: sim }, rpc.assembleTransaction(raw, sim).build());
     check(ready);
     ready.sign(this.mum);
@@ -462,9 +460,9 @@ export class Chain {
     const first = this.queue(this.mum, () => (this.wallet ? this.walletSend(tx) : this.usesPasskey ? this.passkeySend(tx) : this.send(tx)));
     return first.catch((e) => {
       if (!(e instanceof TxFailed)) throw e;
-      // Usually another family's paused payment took the pause number this
-      // one was simulated with. Nothing moved; with a prompt, Ada is asked
-      // once more (onRetry lets the app say why). A wallet that opens its own
+      // The network's answer changed after this one was simulated. Nothing
+      // moved; with a prompt, Ada is asked once more (onRetry lets the app
+      // say why). A wallet that opens its own
       // tab can only do that after another tap, so there the visitor retries.
       if (this.wallet && !this.wallet.asksWithoutTap) throw e;
       if (this.asksAda) this.onRetry?.();
@@ -509,50 +507,25 @@ const plainText = (x) => { try { return JSON.stringify(x, (_, v) => (typeof v ==
  * doubles the wait. Declare a small margin, and pay for it: +1 KB written,
  * +10% CPU, and twice the resource fee plus 0.001 XLM. */
 export function pad(tx) {
-  tx.simulationTransactionData = padded(tx.simulationData.transactionData, tx.options?.method).build();
+  tx.simulationTransactionData = padded(tx.simulationData.transactionData).build();
 }
 /** The same margin for a raw simulation result (the passkey path), before
  * it is assembled into a transaction. */
-export function padSim(sim, method) {
-  const b = padded(sim.transactionData.build(), method);
+export function padSim(sim) {
+  const b = padded(sim.transactionData.build());
   sim.transactionData = b;
   const built = b.build();
   sim.minResourceFee = String(typeof built.resourceFee === "function" ? built.resourceFee() : built.resourceFee);
 }
-function padded(d, method) {
+function padded(d) {
   // Accept both forms: SDK plain objects (`resources` field) and XDR
   // objects (`resources()` method).
   const r = typeof d.resources === "function" ? d.resources() : d.resources;
   const get = (o, k, x) => (typeof o[k] === "function" ? Number(o[k]()) : Number(o[x ?? k]));
-  let fee = typeof d.resourceFee === "function" ? BigInt(d.resourceFee().toString()) : BigInt(d.resourceFee);
-  const b = new SorobanDataBuilder(d);
-  const spare = method === "pay" ? sparePauseNumbers(b.getReadWrite()) : [];
-  if (spare.length) { b.appendFootprint([], spare); fee += BigInt(spare.length) * 5_000n; }
-  // (Each extra name costs about 6,000 instructions to load.)
-  return b
-    .setResources(Math.ceil(get(r, "instructions") * 1.1) + spare.length * 20_000, get(r, "diskReadBytes"), get(r, "writeBytes") + 1024)
+  const fee = typeof d.resourceFee === "function" ? BigInt(d.resourceFee().toString()) : BigInt(d.resourceFee);
+  return new SorobanDataBuilder(d)
+    .setResources(Math.ceil(get(r, "instructions") * 1.1), get(r, "diskReadBytes"), get(r, "writeBytes") + 1024)
     .setResourceFee((fee * 2n + 10_000n).toString());
-}
-
-/** A transaction must name every record it may touch. The vault numbers
- * pauses with one shared counter, so a paused payment names the record of the
- * next number. If another family's payment pauses first, that number is gone
- * and the ledger rejects this one, which is likely while a person is still
- * approving it in their wallet. So name the following numbers too: whichever
- * is next when it lands, it fits. Unused names cost next to nothing. */
-export const SPARE_PAUSES = 16;
-export function sparePauseNumbers(readWrite) {
-  for (const k of readWrite) {
-    const d = JSON.parse(JSON.stringify(k, (_, v) => (typeof v === "bigint" ? v.toString() : v)))?.contract_data;
-    const [name, n] = d?.contract === CONTRACTS.vault ? d.key?.vec ?? [] : [];
-    if (name?.symbol !== "Hold" || n?.u64 === undefined) continue;
-    return Array.from({ length: SPARE_PAUSES }, (_, i) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
-      contract: new Address(CONTRACTS.vault).toScAddress(),
-      key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Hold"), xdr.ScVal.scvU64(BigInt(n.u64) + BigInt(i + 1))]),
-      durability: xdr.ContractDataDurability.persistent,
-    })));
-  }
-  return [];
 }
 
 /** Calls that need the vault owner's own authorisation. */

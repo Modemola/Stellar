@@ -32,4 +32,9 @@ describe("share text", () => {
     expect(t).not.toContain("scam");
     expect(t).toContain("My block is the first,");
   });
+  it("doesn't join a family that isn't there yet", () => {
+    const say = (flags) => shareText({ amount: 900, scam: true, flags }, "u");
+    expect(say(1)).toContain("My block is the first, and now every wallet"); // was "My block joins 1 family"
+    expect(say(2)).toContain("My block joins 2 families, and now every wallet");
+  });
 });
