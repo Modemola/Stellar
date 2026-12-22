@@ -1,8 +1,9 @@
 // Everything the app does on Stellar testnet. No secrets ship with the app:
 // each visitor's browser makes its own throwaway testnet keys for "Mum"
 // and "Tolu" (funded by Friendbot) and keeps them in localStorage.
-import { Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, contract, rpc } from "@stellar/stellar-sdk";
+import { Address, Keypair, Networks, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, contract, rpc, xdr } from "@stellar/stellar-sdk";
 import dep from "../../../deployments/testnet.json";
+import { KINDS, WalletError, makeWallet } from "./wallet.js";
 
 export const RPC = "https://soroban-testnet.stellar.org";
 
@@ -106,20 +107,36 @@ export function loadSession() {
 export function validSession(s) {
   return typeof s === "object" && StrKey.isValidEd25519SecretSeed(s.mum) && StrKey.isValidEd25519SecretSeed(s.tolu) &&
     Array.isArray(s.log) && typeof s.stage === "string" && (s.done === undefined || Array.isArray(s.done)) &&
-    (s.passkey === undefined || validPasskey(s.passkey));
+    (s.passkey === undefined || validPasskey(s.passkey)) &&
+    (s.wallet === undefined || (validWallet(s.wallet) && s.passkey === undefined));
 }
+const validWallet = (w) => !!w && typeof w === "object" && Object.hasOwn(KINDS, w.kind) && StrKey.isValidEd25519PublicKey(String(w.address));
 /** `{}` while Ada's passkey is still to be made, then her wallet's ids. */
 function validPasskey(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) return false;
   if (p.contractId === undefined && p.credentialId === undefined) return true;
   return StrKey.isValidContract(String(p.contractId)) && typeof p.credentialId === "string" && /^[A-Za-z0-9_-]{16,1024}$/.test(p.credentialId);
 }
-/** A new Ada and Tolu. With `passkey`, Ada will sign with a passkey. */
-export function newSession({ passkey = false } = {}) {
+/** A new Ada and Tolu. With `passkey`, Ada will sign with a passkey; with
+ * `wallet` ({ kind, address }), with the visitor's own Stellar wallet. That
+ * account and its vault outlive this session, so the Tolu who guards it is
+ * remembered too: starting over must not leave it guarded by a lost key. */
+export function newSession({ passkey = false, wallet } = {}) {
   const s = { vault: CONTRACTS.vault, mum: Keypair.random().secret(), tolu: Keypair.random().secret(), stage: "new", log: [] };
   if (passkey) s.passkey = {};
+  if (wallet) { s.wallet = wallet; s.tolu = toluFor(wallet.address, s.tolu); }
   saveSession(s);
   return s;
+}
+const TOLUS = "pause.tolu.v1";
+/** The Tolu key this browser already uses for `address`, or `fresh`. */
+function toluFor(address, fresh) {
+  const k = `${CONTRACTS.vault}:${address}`;
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem(TOLUS) || "{}") || {}; } catch {}
+  if (StrKey.isValidEd25519SecretSeed(String(all[k]))) return all[k];
+  try { localStorage.setItem(TOLUS, JSON.stringify({ ...all, [k]: fresh })); } catch {}
+  return fresh;
 }
 export function saveSession(s) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
@@ -132,12 +149,16 @@ export class Chain {
     this.tolu = Keypair.fromSecret(session.tolu);
     this.queues = new Map(); // one tx at a time per signer (sequence numbers)
     this.clients = new Map();
+    // The visitor's own wallet, when Ada signs with it (see wallet.js).
+    this.wallet = session.wallet ? makeWallet(session.wallet) : null;
   }
-  /** Ada's address as the vault knows her: her passkey wallet (C…) when she
-   * uses one, otherwise her browser key (G…). Her browser key always pays
-   * the fees. */
-  get mumId() { return this.s.passkey?.contractId || this.mum.publicKey(); }
+  /** Ada's address as the vault knows her: the visitor's own wallet, or her
+   * passkey wallet (C…), or her browser key (G…). Her browser key pays the
+   * fees, except when her own wallet signs: that account pays its own. */
+  get mumId() { return this.s.wallet?.address || this.s.passkey?.contractId || this.mum.publicKey(); }
   get usesPasskey() { return !!this.s.passkey; }
+  /** Does each of Ada's own actions put a prompt in front of the visitor? */
+  get asksAda() { return this.usesPasskey || !!this.wallet; }
   /** The passkey helper, loaded on first use. */
   passkey() {
     return (this.pk ||= import("./passkey.js").then(({ Passkey }) => new Passkey(this.mum, this.s.passkey)));
@@ -148,10 +169,15 @@ export class Chain {
   }
   get toluId() { return this.tolu.publicKey(); }
 
-  async client(contractId, kp) {
-    const k = contractId + kp.publicKey();
+  /** Whose account a call by `kp` runs from: Ada's own calls run from the
+   * visitor's wallet when she uses one. */
+  sourceOf(kp) { return this.wallet && kp === this.mum ? this.mumId : kp.publicKey(); }
+  async client(contractId, kp, source = kp.publicKey()) {
+    const k = contractId + source;
     if (!this.clients.has(k)) {
-      const p = pinnedClient(contractId, { publicKey: kp.publicKey(), ...contract.basicNodeSigner(kp, PASS) });
+      // The visitor's wallet signs through walletSend only: no signer here.
+      const signer = source === kp.publicKey() ? contract.basicNodeSigner(kp, PASS) : {};
+      const p = pinnedClient(contractId, { publicKey: source, ...signer });
       p.catch(() => this.clients.delete(k)); // a network blip must not stick
       this.clients.set(k, p);
     }
@@ -177,6 +203,7 @@ export class Chain {
    * this simulation listed is gone. A short random wait spreads the retries. */
   write(contractId, kp, method, args) {
     if (this.signsWithPasskey(kp, method)) return this.queue(kp, () => this.passkeyWrite(contractId, method, args));
+    if (this.wallet && kp === this.mum && OWNER_SIGNED.has(method)) return this.queue(kp, () => this.walletWrite(contractId, method, args));
     return this.queue(kp, async () => {
       for (let attempt = 1; ; attempt++) {
         const tx = await busyRetry(async () => (await this.client(contractId, kp))[method](args));
@@ -191,6 +218,33 @@ export class Chain {
   }
   /** Calls Ada authorises herself; with a passkey those need her passkey. */
   signsWithPasskey(kp, method) { return this.usesPasskey && kp === this.mum && OWNER_SIGNED.has(method); }
+
+  /** Ada's call, approved in the visitor's own wallet. No automatic retry:
+   * each try would be another prompt. */
+  async walletWrite(contractId, method, args) {
+    try {
+      const tx = await busyRetry(async () => (await this.client(contractId, this.mum, this.mumId))[method](args));
+      refused(tx, contractId);
+      return await this.walletSend(tx);
+    } finally { this.wallet.disarm(); }
+  }
+  /** Check the call before the wallet sees it, and check that what comes
+   * back is the very same transaction (same hash), only signed. */
+  async walletSend(tx) {
+    const { contractId, method } = tx.options;
+    try {
+      pad(tx);
+      await tx.sign({
+        signTransaction: async (toSign) => {
+          checkBuilt(tx.built, contractId, method);
+          const signedTxXdr = await this.wallet.sign(toSign);
+          checkSigned(tx.built, signedTxXdr);
+          return { signedTxXdr };
+        },
+      });
+    } finally { this.wallet.disarm(); } // never leave the wallet's tab open behind an error
+    return this.submitSigned(tx.signed, (v) => tx.options.parseResultXdr(v));
+  }
 
   async passkeyWrite(contractId, method, args) {
     const tx = await busyRetry(async () => (await this.client(contractId, this.mum))[method](args));
@@ -217,7 +271,7 @@ export class Chain {
       const m = /Error\(Contract, #(\d+)\)/.exec(String(sim.error));
       throw m ? new ContractError(+m[1], contractId) : new Error(`Testnet couldn't run the signed call: ${String(sim.error).slice(0, 120)}`);
     }
-    padSim(sim);
+    padSim(sim, method);
     const ready = rpc.assembleTransaction(raw, sim).build();
     checkBuilt(ready, contractId, method, this.mumId);
     ready.sign(this.mum);
@@ -247,6 +301,9 @@ export class Chain {
     // in links on the page.
     const hash = hex(signed.hash());
     if (sub.hash && sub.hash !== hash) throw new Error("Testnet answered about a different transaction. Nothing more was sent.");
+    if (sub.status === "ERROR" && /insufficient_?balance/i.test(plainText(sub.errorResult))) {
+      throw new Error("not enough test XLM for the network fee");
+    }
     if (sub.status === "ERROR" || sub.status === "TRY_AGAIN_LATER") throw new TxFailed(`Transaction not accepted: ${sub.status.toLowerCase()} (${hash})`);
     const got = await this.await(hash);
     if (!got) throw new Error(`Testnet hasn't confirmed ${hash.slice(0, 8)}… yet. Refresh in a minute to see if it went through.`);
@@ -277,7 +334,10 @@ export class Chain {
 
   // ------------------------------------------------------------- set-up
   async fund() {
-    await Promise.all([this.mumId, this.toluId].map(async (a) => {
+    const ours = [this.mum.publicKey(), this.toluId];
+    // The visitor's own account only gets test XLM if testnet has none for it.
+    if (this.wallet && !(await this.exists(this.mumId))) ours.push(this.mumId);
+    await Promise.all(ours.map(async (a) => {
       for (let i = 0; i < 3; i++) {
         const r = await fetch(`https://friendbot.stellar.org/?addr=${a}`);
         if (r.ok || (await r.text()).includes("createAccountAlreadyExist")) return;
@@ -286,6 +346,34 @@ export class Chain {
       throw new Error("Friendbot didn't fund the test account. Please try again.");
     }));
   }
+  async exists(address) {
+    const server = (this.rpc ||= new rpc.Server(RPC));
+    try { await busyRetry(() => server.getAccount(address)); return true; } catch (e) {
+      if (/not found/i.test(String(e?.message))) return false;
+      throw e;
+    }
+  }
+  /** What a returning wallet still needs. Its vault may be open already, be
+   * guarded by a Tolu from another browser, or have such an invitation
+   * waiting: only ask the visitor to sign what is really missing. */
+  async vaultState() {
+    let acct;
+    try { acct = await this.account(); } catch (e) {
+      if (e instanceof ContractError && e.kind === "NoAccount") return { open: false };
+      throw e;
+    }
+    const pending = await this.read(CONTRACTS.vault, "pending_change", { owner: this.mumId });
+    const invited = pending?.change?.tag === "Guardian" ? pending.change.values?.[0] : undefined;
+    return {
+      open: true,
+      guarded: acct.guardian === this.toluId,
+      replaces: !!acct.guardian && acct.guardian !== this.toluId,
+      invited: !!pending && invited === this.toluId,
+      stale: !!pending && invited !== this.toluId,
+      readyAt: pending ? Number(pending.ready_at) : 0,
+    };
+  }
+  cancelChange() { return this.write(CONTRACTS.vault, this.mum, "cancel_change", { owner: this.mumId }); }
   open() { return this.write(CONTRACTS.vault, this.mum, "open", { owner: this.mumId }); }
   faucet() { return this.write(CONTRACTS.faucet, this.tolu, "fund_vault", { owner: this.mumId }); }
   invite() {
@@ -297,7 +385,7 @@ export class Chain {
   /** Simulate a payment: what the network would do, without sending. */
   async preview(to, amount) {
     return this.queue(this.mum, async () => {
-      const tx = await (await this.client(CONTRACTS.vault, this.mum)).pay({ owner: this.mumId, to, amount: usd(amount) });
+      const tx = await (await this.client(CONTRACTS.vault, this.mum, this.sourceOf(this.mum))).pay({ owner: this.mumId, to, amount: usd(amount) });
       refused(tx, CONTRACTS.vault);
       return { tx, result: unwrap(tx.result) };
     });
@@ -305,13 +393,15 @@ export class Chain {
   /** Submit a previewed payment; if the ledger rejects it, pay again from
    * a fresh simulation (the result is the same unless the network changed). */
   submit(tx, to, amount) {
-    const first = this.usesPasskey ? this.queue(this.mum, () => this.passkeySend(tx)) : this.queue(this.mum, () => this.send(tx));
+    const first = this.queue(this.mum, () => (this.wallet ? this.walletSend(tx) : this.usesPasskey ? this.passkeySend(tx) : this.send(tx)));
     return first.catch((e) => {
       if (!(e instanceof TxFailed)) throw e;
       // Usually another family's paused payment took the pause number this
-      // one was simulated with. Nothing moved; with a passkey, Ada is asked
-      // once more (onRetry lets the app say why).
-      if (this.usesPasskey) this.onRetry?.();
+      // one was simulated with. Nothing moved; with a prompt, Ada is asked
+      // once more (onRetry lets the app say why). A wallet that opens its own
+      // tab can only do that after another tap, so there the visitor retries.
+      if (this.wallet && !this.wallet.asksWithoutTap) throw e;
+      if (this.asksAda) this.onRetry?.();
       return this.write(CONTRACTS.vault, this.mum, "pay", { owner: this.mumId, to, amount: usd(amount) });
     });
   }
@@ -330,6 +420,8 @@ export class Chain {
   radar() { return this.read(CONTRACTS.firewall, "radar", {}); }
 }
 
+const plainText = (x) => { try { return JSON.stringify(x, (_, v) => (typeof v === "bigint" ? String(v) : v)) ?? ""; } catch { return ""; } };
+
 /** A transaction declares the resources its simulation measured, exactly.
  * When the real run writes a few more bytes (the ledger said "byte-write
  * resources exceeds amount specified: 756 vs 716" on about half of our test
@@ -337,25 +429,50 @@ export class Chain {
  * doubles the wait. Declare a small margin, and pay for it: +1 KB written,
  * +10% CPU, and twice the resource fee plus 0.001 XLM. */
 export function pad(tx) {
-  tx.simulationTransactionData = padded(tx.simulationData.transactionData).build();
+  tx.simulationTransactionData = padded(tx.simulationData.transactionData, tx.options?.method).build();
 }
 /** The same margin for a raw simulation result (the passkey path), before
  * it is assembled into a transaction. */
-export function padSim(sim) {
-  const b = padded(sim.transactionData.build());
+export function padSim(sim, method) {
+  const b = padded(sim.transactionData.build(), method);
   sim.transactionData = b;
   const built = b.build();
   sim.minResourceFee = String(typeof built.resourceFee === "function" ? built.resourceFee() : built.resourceFee);
 }
-function padded(d) {
+function padded(d, method) {
   // Accept both forms: SDK plain objects (`resources` field) and XDR
   // objects (`resources()` method).
   const r = typeof d.resources === "function" ? d.resources() : d.resources;
   const get = (o, k, x) => (typeof o[k] === "function" ? Number(o[k]()) : Number(o[x ?? k]));
-  const fee = typeof d.resourceFee === "function" ? BigInt(d.resourceFee().toString()) : BigInt(d.resourceFee);
-  return new SorobanDataBuilder(d)
-    .setResources(Math.ceil(get(r, "instructions") * 1.1), get(r, "diskReadBytes"), get(r, "writeBytes") + 1024)
+  let fee = typeof d.resourceFee === "function" ? BigInt(d.resourceFee().toString()) : BigInt(d.resourceFee);
+  const b = new SorobanDataBuilder(d);
+  const spare = method === "pay" ? sparePauseNumbers(b.getReadWrite()) : [];
+  if (spare.length) { b.appendFootprint([], spare); fee += BigInt(spare.length) * 5_000n; }
+  // (Each extra name costs about 6,000 instructions to load.)
+  return b
+    .setResources(Math.ceil(get(r, "instructions") * 1.1) + spare.length * 20_000, get(r, "diskReadBytes"), get(r, "writeBytes") + 1024)
     .setResourceFee((fee * 2n + 10_000n).toString());
+}
+
+/** A transaction must name every record it may touch. The vault numbers
+ * pauses with one shared counter, so a paused payment names the record of the
+ * next number. If another family's payment pauses first, that number is gone
+ * and the ledger rejects this one, which is likely while a person is still
+ * approving it in their wallet. So name the following numbers too: whichever
+ * is next when it lands, it fits. Unused names cost next to nothing. */
+export const SPARE_PAUSES = 16;
+export function sparePauseNumbers(readWrite) {
+  for (const k of readWrite) {
+    const d = JSON.parse(JSON.stringify(k, (_, v) => (typeof v === "bigint" ? v.toString() : v)))?.contract_data;
+    const [name, n] = d?.contract === CONTRACTS.vault ? d.key?.vec ?? [] : [];
+    if (name?.symbol !== "Hold" || n?.u64 === undefined) continue;
+    return Array.from({ length: SPARE_PAUSES }, (_, i) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+      contract: new Address(CONTRACTS.vault).toScAddress(),
+      key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Hold"), xdr.ScVal.scvU64(BigInt(n.u64) + BigInt(i + 1))]),
+      durability: xdr.ContractDataDurability.persistent,
+    })));
+  }
+  return [];
 }
 
 /** Calls that need the vault owner's own authorisation. */
@@ -387,6 +504,17 @@ export function checkBuilt(built, contractId, method, wallet) {
     (wallet ? auth.length > 0 && auth.every(byWallet) : auth.every((a) => a.credentials === "source_account"));
   if (!ok) throw new Error("The transaction testnet prepared isn't the one this app asked for, so it wasn't signed.");
   if (BigInt(built.fee) > MAX_FEE) throw new Error(`Testnet asked for an unusually high fee (${(Number(built.fee) / 1e7).toFixed(1)} test XLM), so this wasn't signed. Nothing was sent.`);
+}
+
+/** What the visitor's wallet hands back must be the transaction the app
+ * built and checked, with a signature added and nothing else changed. */
+export function checkSigned(built, signedXdr) {
+  let same = false;
+  try {
+    const signed = TransactionBuilder.fromXdr(signedXdr, PASS);
+    same = hex(signed.hash()) === hex(built.hash()) && signed.signatures.length > 0;
+  } catch { /* not a transaction at all */ }
+  if (!same) throw new WalletError("Your wallet returned something other than the payment you were asked to approve, so it wasn't sent.");
 }
 
 export function unwrap(v) {

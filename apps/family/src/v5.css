@@ -358,3 +358,5 @@
 .sbtn button{background:var(--ink);color:var(--bg)}
 .sbx small{font-size:12.5px;color:var(--mute);line-height:1.4}
 @media(prefers-reduced-motion:reduce){.shr .share,.sharebox{animation:none}}
+/* The smallest phones: three buttons share one row. */
+@media(max-width:374px){.g5 .home .bar{gap:5px}.g5 .home .bar button,.g5 .home .bar a.btn{font-size:13px;padding:0 9px;letter-spacing:-.01em}}
