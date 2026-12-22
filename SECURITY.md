@@ -10,7 +10,7 @@ Please open a [GitHub security advisory](https://github.com/Modemola/stellar/sec
 
 - Money in a vault moves only with its owner's signature. No admin, guardian, partner wallet, attester or RPC server can send it anywhere else.
 - The vault has no admin and no upgrade path; the firewall can't be upgraded either.
-- Every claim is backed by a test or an on-chain transaction: see [`docs/threat-model.md`](docs/threat-model.md) for attacks, defences and the tests that prove them, and [`docs/review.md`](docs/review.md) for the review findings and fixes.
+- Each defence names what checks it, a test, an on-chain run or the code itself: see [`docs/threat-model.md`](docs/threat-model.md) for attacks, defences and the tests, and [`docs/review.md`](docs/review.md) for the review findings and fixes.
 
 ## Known limits
 

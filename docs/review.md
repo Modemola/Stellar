@@ -8,13 +8,13 @@ Two reviewers that had not written the code each read one half of the project:
 
 They worked read-only and proved what they could with their own failing tests. Separately, a soak test let bots use every screen at random on real testnet.
 
-This page lists every real finding, the fix, and the test that now guards it.
+This page lists every real finding, the fix, and how it was checked: a test that now guards it, a replay of the attack, or the code itself.
 
 ## How to rerun the checks
 
 ```sh
-cargo test                                          # 79 contract tests (51 before the review, 65 before the security pass)
-cd apps/family && npm test                          # 19 unit tests
+cargo test                                          # 106 contract tests on Dec 22 (51 before the review, 65 before the security pass)
+cd apps/family && npm test                          # 85 unit tests on Dec 22
 node e2e/paths.cjs                                  # 8 user paths on testnet, 3 of them new
 node e2e/paths.cjs http://localhost:5201/ releaseoffline
 node e2e/soak.cjs http://localhost:5201/ 8          # 3 bots, 8 minutes
@@ -37,7 +37,7 @@ The reviewer found nothing critical. Nobody can move or lock another owner's mon
 | S2 (low) | Anyone could drain the faucet's lifetime cap with fresh addresses, leaving it dead for judges. | The cap is per day. | `a_drained_faucet_works_again_the_next_day` |
 | note | `cancel_change` and `approve_change` emitted no event, so a guardian wasn't told. | New `ChangeUpdated` event. | covered by the existing change tests |
 
-**Mutation check.** Each of the 12 new rules above was broken on purpose, one at a time, in a scratch copy, and at least one test failed every time (12 of 12).
+**Mutation check.** Each of the 12 new rules above was broken on purpose, one at a time, in a scratch copy, and at least one test failed every time (12 of 12). This, and the other checks like it below, was done by hand: the exact changes weren't kept, so it can't be repeated from here.
 
 **Not changed, by design or as known limits:**
 - Reads don't extend the lifetime of accounts and holds; only writes do. An account untouched for 60 days needs a restore step before its next call. No money is lost.
@@ -61,7 +61,7 @@ The reviewer found no XSS, no committed secrets and no double-submission, and a 
 | + | A damaged saved session blanked the page. | The saved session is checked, and a fresh one is started if it is damaged. | unit `saved sessions` |
 | + | "Testnet hasn't confirmed yet" was shown as "Something went wrong". | Shown as it is: the payment may still land. | unit `slow ledger` |
 
-**Not changed:** the Stellar SDK chunk is 639 kB (136 kB gzipped). Loading it lazily would speed up the first paint on phones. Measured performance is in the README.
+**Not changed:** the Stellar SDK chunk is 639 kB (136 kB gzipped). Loading it lazily would speed up the first paint on phones. Measured performance is in [`performance.md`](performance.md).
 
 ## Soak test
 
@@ -209,7 +209,7 @@ The design: **a scam warning that can't be faked.** After Tolu's block flags the
 
 **What the soak test broke, and the fix.** The 3-minute soak run at 21:08 UTC had a bot block an unusual payment to the demo pharmacy. A block flags an account for 30 days and nothing can undo it (by design), so every visitor's step 1 turned from "sent at once" into "waits 2 minutes". Found by the next story run. Fixes: the soak test now cannot block anyone but the scam account (checked: a block on a pharmacy payment is stopped, on the scam it goes through); `scripts/new-pharmacy.mjs` set up a fresh pharmacy the same way the deploy script does ([tx](https://stellar.expert/explorer/testnet/tx/f4de1e5fda2c9ea10d73d54a014e365fa5ed954e44c1bee24a1b8fea05c79cc4)), and `npm run seed` gave it good standing (3 families, no longer new to the network); `npm run verify` passes. The old account is kept on the record (`retiredPayees`) and the radar names it as retired.
 
-**Still weak:** any visitor can do what the bot did, by sending the pharmacy an unusual amount and then blocking it as Tolu. That is the product working as designed (one family's block is a warning), but in a shared demo it can spoil step 1 for later visitors. The recovery is one command; a contract change (for example, caution only after two families) would need a redeploy and is left as a decision. Also unchanged and older than this work: at 320×568 the call screen shifts Ada's payee list once (layout shift 0.043 on `main` too).
+**Still weak:** any visitor can do what the bot did, by sending the pharmacy an unusual amount and then blocking it as Tolu. That is the product working as designed (one family's block is a warning), but in a shared demo it can spoil step 1 for later visitors. The recovery is one command; a contract change (for example, caution only after two families) would need a redeploy and is left as a decision. (Made the next day: see the next section.) Also unchanged and older than this work: at 320×568 the call screen shifts Ada's payee list once (layout shift 0.043 on `main` too).
 
 ## One family can't smear a business (Dec 22)
 
@@ -297,7 +297,7 @@ New visitors could not finish set-up: "Testnet asked for an unusually high fee (
 
 - When the throwaway account that pays big fees runs short, it asks Friendbot for up to eight new accounts and merges them into itself, in one transaction. The visitor sees only a slightly longer wait.
 - The app offers half as much again as the estimate instead of double (only the real price is charged), and its limit is now 60,000 test XLM a call, so opening a vault works up to a price of 40,000.
-- The passkey wallet is now sent by the app instead of the passkey kit, so it takes the same route. Before the fee key signs, the app checks it is one new contract running the audited smart-account code, with that one passkey as its only signer and no policies. The kit then verifies the wallet's creation on the ledger, as before.
+- The passkey wallet is now sent by the app instead of the passkey kit, so it takes the same route. Before the fee key signs, the app checks it is one new contract running the expected smart-account code, with that one passkey as its only signer and no policies. The kit then verifies the wallet's creation on the ledger, as before.
 - The scripts share the same code (`apps/family/src/fees.js`), so `npm run renew` and `npm run seed` keep working too.
 
 | Check | Result |
@@ -308,7 +308,7 @@ New visitors could not finish set-up: "Testnet asked for an unusually high fee (
 
 **Found on the way, and older than the spike.** Friendbot sometimes answers "timed out" for an account it did fill. Asked again, it now says "account already funded", which the app didn't recognise, so set-up stopped and blamed Friendbot. Both wordings now count as a yes, and a refused request is tried four times.
 
-**What is left.** Deploying your own copy with `npm run deploy` uploads contract code, which is far larger than a visitor's record: about 6,500 test XLM in all on Dec 22, and growing at the same pace, so within days it will pass what the script can gather (80,000 at a time) and will stop with a message saying so. The live demo and the app run from a clone don't need it: the deployed contracts have their rent paid for about 180 days.
+**What is left.** Deploying your own copy with `npm run deploy` uploads contract code, which is far larger than a visitor's record: about 6,500 test XLM in all on the morning of Dec 22 and 13,500 that afternoon, and growing at the same pace, so within days it will pass what the script can gather (80,000 at a time) and will stop with a message saying so. The live demo and the app run from a clone don't need it: the deployed contracts have their rent paid for about 180 days.
 
 ## Accessibility, broken networks and odd input (Dec 22)
 

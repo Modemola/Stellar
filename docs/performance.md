@@ -1,5 +1,6 @@
 # Performance
 
+The table is the Dec 21 build. Each later build was measured against the one before it, in the notes below the table.
 
 Measured with Playwright through the whole story on testnet, CPU throttled 4× to phone speed. Single runs vary a lot (testnet replies land at different moments), so these are medians of several runs, alternating with the previous build to compare fairly (`PERF=1 node e2e/story.cjs`):
 
