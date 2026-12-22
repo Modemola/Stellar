@@ -236,6 +236,33 @@ fn reports_need_the_stake_kept_in_pocket() {
     t.assert_solvent();
 }
 
+/// "Send everything to the safe account" is the scam that most needs a
+/// warning: the paused money never left, so the stake counts.
+#[test]
+fn reporting_a_send_everything_scam_warns_everyone() {
+    let t = setup();
+    let o = t.established();
+    let scam = t.addr();
+    let r = t.pocket.pay(&o, &scam, &t.pocket.account(&o).balance);
+    assert_eq!(t.pocket.report(&o, &r.hold), 1);
+    assert!(t.pocket.try_withdraw(&o, &1_900).is_err(), "stake locked");
+}
+
+/// Money that only passes through can't warn (or smear) anyone.
+#[test]
+fn a_borrowed_stake_warns_nobody() {
+    let t = setup();
+    let o = t.established();
+    t.pocket.withdraw(&o, &(t.pocket.account(&o).balance - 100));
+    t.skip(30 * DAY);
+    t.pocket.deposit(&o, &1_000);
+    let scam = t.addr();
+    let report = || t.pocket.report(&o, &t.pocket.pay(&o, &scam, &500).hold);
+    assert_eq!(report(), 0);
+    t.skip(7 * DAY);
+    assert_eq!(report(), 1);
+}
+
 #[test]
 fn pocket_cannot_smear_a_clean_known_shop() {
     let t = setup();
@@ -278,7 +305,7 @@ fn one_owner_counts_once_and_has_a_report_limit() {
     let t = setup();
     let o = t.established();
     let scam = t.addr();
-    for _ in 0..2 {
+    for _ in 0..4 {
         let r = t.pocket.pay(&o, &scam, &500);
         assert_eq!(
             t.pocket.report(&o, &r.hold),
@@ -286,10 +313,12 @@ fn one_owner_counts_once_and_has_a_report_limit() {
             "the same person counts once"
         );
     }
-    // Two reports used; one more counts, then the limit stops it.
-    let other = t.addr();
-    let r = t.pocket.pay(&o, &other, &500);
-    assert_eq!(t.pocket.report(&o, &r.hold), 1);
+    // That scammer used up one report, however often they tried. Two more
+    // accounts, then the limit stops it.
+    for _ in 0..2 {
+        let r = t.pocket.pay(&o, &t.addr(), &500);
+        assert_eq!(t.pocket.report(&o, &r.hold), 1);
+    }
     let fourth = t.addr();
     let r = t.pocket.pay(&o, &fourth, &500);
     assert_eq!(t.pocket.report(&o, &r.hold), 0, "max_reports per window");
