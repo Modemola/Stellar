@@ -30,6 +30,6 @@ describe("share text", () => {
   it("doesn't call a payment a scam unless it was the story's scam", () => {
     const t = shareText({ amount: 120, scam: false, flags: 1 }, "u");
     expect(t).not.toContain("scam");
-    expect(t).toContain("1 family");
+    expect(t).toContain("My block is the first,");
   });
 });

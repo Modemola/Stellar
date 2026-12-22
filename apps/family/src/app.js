@@ -11,6 +11,7 @@ import { createNet } from "./net.js";
 import { drawCard, shareText, toBlob, warningUrl } from "./share.js";
 import { KINDS, makeWallet, short } from "./wallet.js";
 import { brief, money, timeOfDay } from "./format.js";
+import { whyNotCounted, whyUnusual } from "./why.js";
 
 const $ = (id) => document.getElementById(id);
 const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -57,11 +58,11 @@ let S = fresh();
 
 function fresh() {
   return {
-    bal: 0, shown: 0, typical: 0n, chainBal: 0n, acctReady: false, down: false, sending: 0,
+    bal: 0, shown: 0, acct: null, skew: 0, acctReady: false, down: false, sending: 0,
     sel: null, amt: null, verdict: null, busy: false,
     holds: new Map(),     // id -> hold (from chain, or optimistic while confirming)
     receipts: new Map(),  // id -> { status, hash, flags, to, amount }
-    acting: new Set(),    // hold ids with an action in flight
+    acting: new Map(),    // hold id -> the action in flight ("undone", "blocked", "approved", "released")
     radar: null, myBlocks: new Set(), tab: "o", gdone: null,
   };
 }
@@ -239,9 +240,9 @@ function showStep() {
 /** This wallet's vault is guarded by a Tolu made in another browser. The
  * contract makes a change of guardian wait, so say why and count it down. */
 async function handOver() {
-  const { readyAt } = await chain.vaultState();
+  const [{ readyAt }] = await Promise.all([chain.vaultState(), learnClock()]);
   const why = $("setup-why"), before = why.textContent;
-  for (let left; (left = Math.ceil(readyAt + LEDGER_LAG - Date.now() / 1000)) > 0; await sleep(1000)) {
+  for (let left; (left = Math.ceil(readyAt + LEDGER_LAG - now())) > 0; await sleep(1000)) {
     why.textContent = `Your vault already has a guardian from another browser. Changing guardians always waits, so a scammer can't rush it: ${left} s left.`;
   }
   why.textContent = before;
@@ -324,16 +325,25 @@ const TASKS = {
   ringing: `${stepOf(2, "The call")}<b>Sent at once: the network knows the pharmacy.</b>Now Ada's phone is ringing. It says it's her bank.<span class="hint">Watch Ada's phone ↓</span>`,
   // Every demo pharmacy was under a warning, so even hers had to wait.
   ringingSlow: `${stepOf(2, "The call")}<b>Even the pharmacy waited: other visitors to this demo blocked it.</b>Now Ada's phone is ringing. It says it's her bank.<span class="hint">Watch Ada's phone ↓</span>`,
+  // Or the payment was much more than she usually makes.
+  ringingAmount: `${stepOf(2, "The call")}<b>Even the pharmacy waited: that was more than Ada usually pays.</b>Now Ada's phone is ringing. It says it's her bank.<span class="hint">Watch Ada's phone ↓</span>`,
   missed: `${stepOf(2, "The call")}<b>Missed call: Bank Security Team</b>Scammers call back until someone answers.<button id="call-back">Call back</button>`,
   scam: `${stepOf(3, "The scam")}<b>The caller is pushing Ada to send $900 to a "safe account".</b>He read it out and she typed it in. Press Send and see what the network says.<span class="hint">Send is ready below ↓</span>`,
 };
 function stage() {
-  // Step 1 is an ordinary payment: have it ready, so it is one tap, not three.
-  if (session.stage === "medicine" && !S.prefilled && !S.busy) { S.prefilled = true; S.sel = "pharm"; S.amt = 30; setTimeout(preview); }
-  const t = $("task"), html = TASKS[session.stage === "ringing" && session.slow ? "ringingSlow" : session.stage] || "";
+  // Have the step's payment ready, so it is one tap, not three (also after a
+  // reload, and when it could not be sent: see again()).
+  const ready = READY[session.stage];
+  if (ready && S.prefilled !== session.stage && !S.busy && !S.sel && !S.amt) { S.prefilled = session.stage; [S.sel, S.amt] = ready; setTimeout(preview); }
+  const t = $("task"), html = TASKS[session.stage === "ringing" && session.slow ? (session.slow === "amount" ? "ringingAmount" : "ringingSlow") : session.stage] || "";
   if (t._h !== html) { setHTML(t, html); t._h = html; }
   renderPayees(); renderHolds();
 }
+
+const READY = { medicine: ["pharm", 30], scam: ["scam", 900] };
+const again = () => { S.prefilled = null; stage(); };
+/** The scam payment is on the ledger (paused): the guided story is over. */
+function storyDone() { if (session.stage === "scam") { session.stage = "free"; saveSession(session); stage(); } }
 
 function afterMedicine() {
   session.stage = "ringing"; saveSession(session); stage();
@@ -383,8 +393,9 @@ function callState(st) {
 }
 function hangUp(listened) {
   callState("off");
+  for (const rc of S.receipts.values()) rc.show = false; // the next step's card shows, not the last payment's
   session.stage = listened ? "scam" : "missed"; saveSession(session);
-  if (listened) { S.sel = "scam"; S.amt = 900; }
+  if (listened) { S.prefilled = "scam"; S.sel = "scam"; S.amt = 900; }
   stage(); preview().then(() => listened && showStep());
   focusOn($(listened ? "btn-send" : "call-back"));
 }
@@ -412,7 +423,7 @@ function renderWarn() {
     const r = [];
     if (v.flags > 0) r.push(`Blocked by ${families(v.flags)} on Stellar in the last 30 days`);
     if (v.new_to_network) r.push("Fewer than 3 established families have paid this account through Pause");
-    if (v.unusual) r.push(`Unusual for Ada: ${Math.round((S.amt / Math.max(S.bal, 1)) * 100)}% of her balance`);
+    if (v.unusual) r.push(whyUnusual(S.amt, S.bal, dollars(S.acct?.typical ?? 0)));
     w.innerHTML = `${p.id === "scam" ? `<b>Did someone call and tell you to move money to a "safe account"? Banks never do that.</b> ` : ""}The network says <b>${v.level === 2 ? "danger" : "be careful"}</b>:<ul class="reasons">${r.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
     w.classList.add("on");
   } else w.classList.remove("on");
@@ -431,6 +442,8 @@ const SHIELD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentC
 const CHECK = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const BACK = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
 // The two strongest reasons, strongest first (the card has a fixed size).
+// How long this pause lasts (one that waits again starts a new one).
+const pauseOf = (h) => Math.min(Number(h.release_at - h.created_at), h.level === 2 ? PARAMS.hold_long : PARAMS.hold_short) || 1;
 const reasons = (h) => [
   h.flags > 0 ? [`${families(h.flags)} blocked`, 1] : null,
   h.unusual ? ["Unusual amount", 0] : null,
@@ -447,18 +460,28 @@ const nameOf = (a) => NAMES[a] || "Unnamed account";
 // Other blocks on the shared firewall (anyone's, including each run of the
 // repo's own smoke test) show up on the radar too; say so instead of guessing.
 const OUTSIDE = "Unnamed accounts were blocked outside this story, for example by a run of the repo's test script (scripts/smoke.mjs).";
-const left = (h) => Math.max(0, Number(h.release_at) - Date.now() / 1000);
+// Ledger time in seconds. A phone's own clock can be wrong by minutes or
+// hours; S.skew corrects it (see learnClock).
+const now = () => Date.now() / 1000 + S.skew;
+async function learnClock() {
+  try { const d = await chain.clockSkew(); if (Math.abs(d) > 30) { S.skew = d; tickHolds(); renderRadar(); } } catch (e) { console.warn("clock", e?.message); }
+}
+const left = (h) => Math.max(0, Number(h.release_at) - now());
 // A new guardian can block at once but can't let anything through early
 // until they have been the guardian for the settings delay.
 // Ledger time runs a few seconds behind the phone's clock: keep a margin so
 // the button never wakes up before the contract does.
 const LEDGER_LAG = 12;
-const settling = () => (S.gSince ? Math.max(0, S.gSince + PARAMS.settings_delay + LEDGER_LAG - Date.now() / 1000) : 0);
+const settling = () => (S.gSince ? Math.max(0, S.gSince + PARAMS.settings_delay + LEDGER_LAG - now()) : 0);
 const approveLabel = () => (settling() > 0 ? `Let it through<small>Possible in ${fmt(settling())}</small>` : "Let it through");
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
+// Several pauses: the most dangerous first, then the oldest. Both phones show
+// the same one, so "Block it" is about the payment Tolu was just warned about.
+const pauses = () => [...S.holds.values()].sort((a, b) => Number(b.level) - Number(a.level));
+
 function renderHolds() {
-  const all = [...S.holds.values()];
+  const all = pauses();
   const live = all.slice(0, 1); // one card at a time keeps the area a fixed size
   const recs = live.length ? [] : [...S.receipts.entries()].filter(([, r]) => r.show).slice(-1);
   const task = $("task");
@@ -472,8 +495,8 @@ function renderHolds() {
     : `<div class="calmcard"><b>Loading Ada's vault…</b>Reading her balance and any paused payments from Stellar testnet.</div>`) : "") + (calm ? (session.stage === "free"
     ? `<div class="calmcard end"><span class="kick">You've seen the whole story</span><b>Ada is still protected</b>Try another payment below, or check the scam account from a wallet that never met Ada.<a class="btn" href="./partner.html?addr=${encodeURIComponent(SCAM.address)}" target="_blank" rel="noopener">What another wallet sees ↗</a></div>`
     : `<div class="calmcard"><b>Ada is protected by Pause</b>Everyday payments go straight through. A payment the network says is risky waits, and Tolu is told.</div>`) : "") + live.map((h) => {
-    const total = Number(h.release_at - h.created_at) || 1;
-    const acting = S.acting.has(String(h.id));
+    const total = pauseOf(h);
+    const acting = S.acting.get(String(h.id));
     const why = reasons(h);
     return `<div class="hold lv${Number(h.level) | 0}" id="hold-${esc(h.id)}"><span class="halo"></span>
       <div class="dial"><svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="dg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cc3ff"/><stop offset="1" stop-color="#2b59ff"/></linearGradient></defs><circle class="bg" cx="32" cy="32" r="28"/>
@@ -481,7 +504,7 @@ function renderHolds() {
       <span class="t" id="left-${h.id}" role="timer" aria-label="Time left"></span></div>
       <div class="hd"><span class="kick">${h.level === 2 ? "Paused · danger" : "Paused · caution"}</span><h3>${money(dollars(h.amount))} to ${esc(nameOf(h.to))}</h3><p>${h.level === 2 ? "Tolu has been told." : "Sends when the timer ends."}</p></div>
       ${why.length ? `<div class="chips">${why.map(([t, bad]) => `<span class="${bad ? "bad" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}
-      <div class="acts"><button id="btn-undo" data-h="${h.id}" ${off(acting || h.pending)}>${acting ? "Undoing…" : "Undo, give it back"}</button>${h.level === 2 ? `<button id="see-tolu" class="to-tolu" ${off(h.pending)}>${h.pending ? "Telling Tolu…" : "Go to Tolu\u2019s phone \u2191"}</button>` : ""}</div>
+      <div class="acts"><button id="btn-undo" data-h="${h.id}" ${off(acting || h.pending)}>${{ undone: "Undoing…", released: "Sending it…" }[acting] || "Undo, give it back"}</button>${h.level === 2 ? `<button id="see-tolu" class="to-tolu" ${off(h.pending)}>${h.pending ? "Telling Tolu…" : "Go to Tolu\u2019s phone \u2191"}</button>` : ""}</div>
       ${h.pending ? `<span class="pending">Confirming on Stellar…</span>` : txLink(h.hash)}${all.length > 1 ? `<span class="more">+${all.length - 1} more paused</span>` : ""}</div>`;
   }).join("") + recs.map(([id, r]) => {
     const back = !["approved", "released"].includes(r.status);
@@ -496,7 +519,7 @@ function renderHolds() {
 function tickHolds() {
   for (const h of S.holds.values()) {
     const l = $("left-" + h.id), r = $("ring-" + h.id);
-    const total = Number(h.release_at - h.created_at) || 1;
+    const total = pauseOf(h);
     if (l) l.textContent = fmt(left(h));
     if (r) r.setAttribute("stroke-dashoffset", C * (1 - left(h) / total));
     const k = $("knob-" + h.id); if (k) k.style.transform = `rotate(${(360 * left(h)) / total}deg)`;
@@ -523,20 +546,23 @@ function addFeed(which, t, s, k, hash, key) {
 
 function renderSlot() {
   const a = $("galert");
-  const h = [...S.holds.values()].find((x) => !x.pending);
-  const key = h ? "h" + h.id + S.acting.has(String(h.id)) : S.gdone ? "d" + S.gdone.id : "q" + S.bal + S.acctReady + session.stage;
+  const alerts = pauses().filter((x) => !x.pending), h = alerts[0], more = alerts.length - 1;
+  const key = h ? ["h", h.id, S.acting.get(String(h.id)), more, h.level, h.flags].join() : S.gdone ? "d" + S.gdone.id : "q" + S.bal + S.acctReady + session.stage;
   if (a._k === key) return;
   a._k = key;
+  // One alert took another's place: a tap meant for the old one must not land on it.
+  if (h && a._hold && a._hold !== h.id) a._swapped = Date.now();
+  a._hold = h?.id;
   // Keep the card at least as tall as the alert it replaces, so nothing below it jumps.
   a.style.minHeight = !h && S.gdone && a.matches(".alert:not(.done)") ? a.offsetHeight + "px" : "";
   if (h) {
-    const acting = S.acting.has(String(h.id));
+    const acting = S.acting.get(String(h.id));
     const why = reasons(h);
     a.className = "slot alert";
-    setHTML(a, `<div class="enter"><div class="ah"><i></i>Alert from Pause</div><h3 data-f tabindex="-1">Mum is paying someone the network doesn't trust</h3><div>${money(dollars(h.amount))} to <b>${esc(nameOf(h.to))}</b>. Paused for <span id="gleft" data-h="${h.id}">${fmt(left(h))}</span>.</div>
+    setHTML(a, `<div class="enter"><div class="ah"><i></i>Alert from Pause</div><h3 data-f tabindex="-1">${h.flags > 0 || h.new_to_network ? "Mum is paying someone the network doesn't trust" : "Mum is paying an unusual amount"}</h3><div>${money(dollars(h.amount))} to <b>${esc(nameOf(h.to))}</b>. Paused for <span id="gleft" data-h="${h.id}">${fmt(left(h))}</span>.${more ? ` <b>${more} more after this.</b>` : ""}</div>
       ${why.length ? `<div class="chips">${why.map(([t, bad]) => `<span class="${bad ? "bad" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}
       <p class="next">Blocking returns the money to Mum and can warn every Stellar wallet. If you do nothing, it goes through when the pause ends.</p>
-      <div class="acts"><button class="block" id="g-block" data-h="${h.id}" ${off(acting)}>${acting ? "Blocking…" : SHIELD + "Block it"}</button><button id="g-approve" data-h="${h.id}" ${off(acting)} ${settling() > 0 ? "disabled" : ""}>${approveLabel()}</button></div></div>`);
+      <div class="acts"><button class="block" id="g-block" data-h="${h.id}" ${off(acting)}>${{ blocked: "Blocking…", released: "Being sent…" }[acting] || SHIELD + "Block it"}</button><button id="g-approve" data-h="${h.id}" ${off(acting)} ${settling() > 0 ? "disabled" : ""}>${acting === "approved" ? "Letting it through…" : approveLabel()}</button></div></div>`);
     // Buzz once per new alert, not again when a failed action re-renders it.
     if (a._buzzed !== h.id && navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate([60, 40, 60]);
     a._buzzed = h.id;
@@ -554,7 +580,7 @@ function renderSlot() {
         <div class="sharebox" id="sharebox" hidden></div>
         <div class="links"><a class="also" href="./partner.html?addr=${encodeURIComponent(d.to)}" target="_blank" rel="noopener">What another wallet sees ↗</a>${txLink(d.hash, "explorer ↗")}</div>` : ""}
       ${recorded ? `<div class="why">Your block is on the shared record (${esc(families(d.flags))} so far). ${esc(nameOf(d.to))} is paid by many families, so wallets pause it only once a second family blocks it too: one family can't smear a business on its own.</div>` : ""}
-      ${d.status === "blocked" && !flagged && !recorded ? `<div class="why">This block protected Mum but didn't add a network warning: her account is too new. A family's block counts after ${PARAMS.min_payments} completed payment and ${PARAMS.min_age} seconds of history on testnet (2 payments and 7 days for real), so fake accounts can't smear anyone.</div>` : ""}
+      ${d.status === "blocked" && !flagged && !recorded ? `<div class="why">${esc(d.why)}</div>` : ""}
       ${flagged ? "" : txLink(d.hash)}</div>`);
     miniPending = flagged;
     playMini();
@@ -641,7 +667,7 @@ async function share() {
   if (navigator.share) {
     const withFile = info.file && navigator.canShare?.({ files: [info.file] });
     try {
-      await navigator.share(withFile ? { files: [info.file], text: info.text } : { title: "Scam warning, checked live on Stellar", text: info.text, url: info.url });
+      await navigator.share(withFile ? { files: [info.file], text: info.text } : { title: "Scam warning, checked live on Stellar", text: info.text.replace(` ${info.url}`, ""), url: info.url });
       toast("gtoast", "Shared. Whoever opens it gets the network's live answer.");
       return;
     } catch (e) {
@@ -696,14 +722,16 @@ function renderRadar() {
   const html = rows.map((r) => `<div class="rrow" data-a="${esc(r.recipient)}"><b>${esc(nameOf(r.recipient))}</b><span class="rn">${esc(families(Number(r.flags) || 0))}</span><small><a class="tx" href="${esc(acctUrl(r.recipient))}" target="_blank" rel="noopener">${esc(short(r.recipient))} ↗</a> · ${S.myBlocks.has(r.recipient) ? `<span class="me">you blocked this</span>` : `last blocked ${esc(ago(Number(r.last_at)))}`}</small><div class="rbar"><i style="width:100%;transform:scaleX(${(Number(r.flags) || 0) / max})"></i></div></div>`).join("") + (rows.some((r) => !NAMES[r.recipient]) ? `<p class="rnote">${OUTSIDE}</p>` : "");
   if (el._h === html) return;
   const before = Object.fromEntries([...el.querySelectorAll(".rrow")].map((x) => [x.dataset.a, x.querySelector(".rn").textContent]));
+  const at = el.contains(document.activeElement) && document.activeElement.closest(".rrow")?.dataset.a; // keep the keyboard where it was
   el.innerHTML = html; el._h = html;
+  if (at) focusOn([...el.querySelectorAll(".rrow")].find((x) => x.dataset.a === at)?.querySelector("a"));
   for (const x of el.querySelectorAll(".rrow")) {
     const n = x.querySelector(".rn");
     if (before[x.dataset.a] !== undefined && before[x.dataset.a] !== n.textContent) n.classList.add("bump");
   }
 }
 function ago(t) {
-  const s = Math.max(0, Date.now() / 1000 - t);
+  const s = Math.max(0, now() - t);
   return s < 90 ? "just now" : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`;
 }
 
@@ -745,8 +773,8 @@ function toast(which, msg, bad = false) {
 }
 const problem = (which, e) => toast(which, friendly(e), true);
 function fly(fromRect, toEl, done = () => {}) {
-  if (!motion || !fromRect || !toEl) { done(); return; }
-  const b = toEl.getBoundingClientRect(), c = $("coin");
+  const b = toEl?.getBoundingClientRect(), c = $("coin");
+  if (!motion || !fromRect?.width || !b?.width) { done(); return; } // also when that phone isn't the one on screen
   const x0 = fromRect.left + fromRect.width / 2 - 14, y0 = fromRect.top + fromRect.height / 2 - 14, x1 = b.left + b.width / 2 - 14, y1 = b.top + b.height / 2 - 14;
   c.style.display = "block";
   const anim = c.animate([
@@ -799,8 +827,11 @@ async function refresh() {
       const [acct, holds] = await Promise.all([chain.account(), chain.holds()]);
       const first = !S.acctReady;
       S.acctReady = true; fails = missing = 0; setDown(false);
+      // Still listing a pause that our own transaction has settled: this node is
+      // a ledger behind. Wait for the next answer.
+      if (holds.some((h) => S.receipts.get(String(h.id))?.hash)) return;
       if (first) S.bal = dollars(acct.balance);
-      S.typical = acct.typical;
+      S.acct = acct;
       $("gname").textContent = acct.guardian ? "Guardian: Tolu" : S.accepting ? "Tolu is accepting…" : "No guardian yet";
       S.gSince = acct.guardian ? Number(acct.guardian_since) : 0;
       // Holds on chain; keep optimistic ones until their tx confirms.
@@ -817,16 +848,17 @@ async function refresh() {
       for (const [id, h] of S.holds) {
         if (seen.has(id) || h.pending || S.acting.has(id)) continue;
         // Reads that began before the hold was confirmed can't see it, and
-        // one RPC node can lag another: only believe it is gone when two
-        // fresh reads in a row agree.
-        if (!(h.confirmedAt < started) || (h.miss = (h.miss || 0) + 1) < 2) continue;
+        // one RPC node can lag another by a ledger or two: only believe it is
+        // gone when two fresh reads in a row agree.
+        if (justPaused(h, started) || (h.miss = (h.miss || 0) + 1) < 2) { h.was ??= S.bal; continue; } // S.bal is about to include a refund
         // Gone from chain without our action in this tab: the pause ended.
         S.holds.delete(id);
         if (!S.receipts.has(id)) settledElsewhere(id, h, acct);
       }
       if (!S.busy && !pendingCount()) { S.bal = dollars(acct.balance); }
+      if ([...S.holds.values()].some((h) => !h.pending && h.to === SCAM.address)) storyDone();
       renderAll();
-      if (first) preview(); // a payment may have been picked while loading
+      if (first) { preview(); learnClock(); } // a payment may have been picked while loading
     } catch (e) {
       if (e instanceof ContractError) {
         // This browser remembers a vault that testnet doesn't have: it was
@@ -840,6 +872,8 @@ async function refresh() {
   })();
   return refreshing;
 }
+// So new that a node a ledger or two behind may not know it yet.
+const justPaused = (h, at = Date.now()) => !(h.confirmedAt + 10_000 < at);
 // Anything in flight that the chain can't show yet: while it is, the
 // balance on screen is our own (the chain's would briefly undo it).
 const pendingCount = () => [...S.holds.values()].filter((h) => h.pending).length + S.acting.size + S.sending;
@@ -858,7 +892,7 @@ async function preview() {
   if (!p || !S.amt || !S.acctReady) return;
   const seq = ++previewSeq;
   try {
-    const v = await chain.check(p.address, S.amt, S.typical, BigInt(Math.round(S.bal * 1e7)));
+    const v = await chain.check(p.address, S.amt);
     if (seq === previewSeq) { S.verdict = v; renderWarn(); net.ping($("btn-send"), v.level); if (!document.querySelector("#how li.on")) how(1); }
   } catch (e) { console.warn("check", e); }
 }
@@ -883,27 +917,29 @@ async function send() {
     if (hint) { hint.textContent = "Sending… Stellar confirms it in a few seconds"; hint.classList.add("busy"); }
     S.sending++;
     try {
-      const { hash } = await chain.submit(pre.tx, p.address, amt);
-      addFeed("o", `${money(amt)} to ${p.label}`, "Sent instantly", "instant", hash);
-      toast("otoast", `Sent ${money(amt)} to ${p.label}. The network said: clear.`);
-      if (session.stage === "medicine" && p.id === "pharm") afterMedicine();
-    } catch (e) { S.bal += amt; renderBal(true); problem("otoast", e); if (step1) { $("task")._h = null; stage(); } }
+      const { hash, result } = await chain.submit(pre.tx, p.address, amt);
+      // A second try can end in a pause: the network may have learned something in between.
+      const sent = result?.sent !== false;
+      addFeed("o", `${money(amt)} to ${p.label}`, ...(sent ? ["Sent instantly", "instant", hash] : ["Paused", "undone", hash, String(result.hold_id)]));
+      toast("otoast", sent ? `Sent ${money(amt)} to ${p.label}. The network said: clear.` : `The network's answer changed, so ${money(amt)} to ${p.label} is paused instead.`);
+      if (sent && step1) afterMedicine(); else if (session.stage === "scam") again();
+    } catch (e) { S.bal += amt; renderBal(true); problem("otoast", e); $("task")._h = null; again(); }
     finally { S.sending--; }
     refresh();
     return;
   }
   // Held: show it now, confirm in the background.
   let id = String(r.hold_id);
-  const now = BigInt(Math.floor(Date.now() / 1000));
+  const at = BigInt(Math.floor(now()));
   const wait = BigInt(r.verdict.level === 2 ? PARAMS.hold_long : PARAMS.hold_short);
   const h = { id: r.hold_id, owner: chain.mumId, to: p.address, amount: BigInt(amt * 1e7), level: r.verdict.level, flags: r.verdict.flags,
-    new_to_network: r.verdict.new_to_network, unusual: r.verdict.unusual, created_at: now, release_at: now + wait, pending: true };
+    new_to_network: r.verdict.new_to_network, unusual: r.verdict.unusual, created_at: at, release_at: at + wait, pending: true };
   for (const rc of S.receipts.values()) rc.show = false;
   S.gdone = null;
   S.holds.set(id, h);
   how(2);
   say(`Paused: ${money(amt)} to ${p.label} waits ${mins(Number(wait))}.${r.verdict.level === 2 ? " Tolu is told." : ""} You can undo it.`);
-  if (session.stage === "medicine" && p.id === "pharm") toast("otoast", "Other visitors to this demo blocked this pharmacy, so even it waits. Undo it, or wait 2 minutes, and the story goes on.");
+  if (session.stage === "medicine" && p.id === "pharm") toast("otoast", `${r.verdict.flags > 0 ? "Other visitors to this demo blocked this pharmacy" : "That is more than she usually pays"}, so even it waits. Undo it, or wait 2 minutes, and the story goes on.`);
   renderPayees(); renderHolds();
   // On a phone the new pause card can sit under the sticky tabs: bring it
   // into view first, then fly the coin from where the Send button is now.
@@ -913,7 +949,6 @@ async function send() {
     requestAnimationFrame(() => renderBal(true));
   };
   if (dy && motion) afterScroll(go); else requestAnimationFrame(go);
-  if (session.stage === "scam") { session.stage = "free"; saveSession(session); stage(); }
   if (howToSign()) toast("otoast", `${howToSign()} to send it into the pause.`);
   try {
     const { hash, result } = await chain.submit(pre.tx, p.address, amt);
@@ -935,20 +970,22 @@ async function send() {
     addFeed("o", `${money(amt)} to ${p.label}`, "Paused", "undone", hash, id);
     addFeed("g", `Alert: ${money(amt)} to ${p.label}`, "Paused", "undone", hash, id);
     toast("gtoast", `Mum's ${money(amt)} to ${p.label} is paused.`);
+    if (p.id === "scam") storyDone(); else if (session.stage === "scam") again();
     renderHolds(); renderSlot();
   } catch (e) {
-    S.holds.delete(id); S.bal += amt; renderAll(); problem("otoast", e);
+    S.holds.delete(id); S.bal += amt; again(); renderAll(); problem("otoast", e);
   }
 }
 
 async function act(kind, id) {
   const h = S.holds.get(String(id));
-  if (!h || h.pending || S.acting.has(String(id))) return;
-  S.acting.add(String(id)); renderHolds(); renderSlot();
+  if (!h || h.pending || S.acting.has(String(id))) { if (kind === "released") releasing.delete(String(id)); return; } // try again if that action fails
+  S.acting.set(String(id), kind); renderHolds(); renderSlot();
   if (kind === "undone") { chain.wallet?.arm(); if (howToSign()) toast("otoast", `${howToSign()} to undo it.`); }
   try {
     const r = kind === "undone" ? await chain.cancel(h.id) : kind === "blocked" ? await chain.block(h.id) : kind === "approved" ? await chain.approve(h.id) : await chain.release(h.id);
     S.acting.delete(String(id));
+    if (kind === "released" && !(r.result ?? !(await chain.holds()).some((x) => x.id === h.id))) { waitsAgain(h); return; }
     S.holds.delete(String(id));
     let flags = 0;
     if (kind === "blocked") {
@@ -966,10 +1003,13 @@ async function act(kind, id) {
     S.acting.delete(String(id));
     if (e?.kind === "NoHold" || /Error\(Contract, #6\)/.test(String(e?.message))) {
       // NoHold: the pause was already settled (its timer ran out, or the
-      // other phone acted first). Show what actually happened, not an error.
+      // other phone acted first). Show what actually happened, not an error,
+      // as soon as a fresh read agrees (see refresh).
       console.warn("hold already settled:", kind, id);
-      S.holds.delete(String(id));
-      try { settledElsewhere(String(id), h, await chain.account()); } catch { refresh(); }
+      h.miss ||= 1; h.was ??= S.bal;
+      if (kind === "released") setTimeout(() => releasing.delete(String(id)), 8000);
+      else if (justPaused(h)) toast(kind === "undone" ? "otoast" : "gtoast", "Testnet is still catching up with that payment. Try again in a few seconds.", true);
+      renderHolds(); renderSlot(); refresh();
       return;
     }
     if (kind === "released") {
@@ -987,22 +1027,34 @@ async function act(kind, id) {
   refresh();
 }
 
-// A hold that left the chain without an action from this tab. The vault
-// deletes settled holds, so tell a refund from a payment by the balance:
-// a refund puts the amount back into Ada's spendable balance.
-function settledElsewhere(id, h, acct) {
-  if (S.receipts.has(id)) return;
-  const refunded = dollars(acct.balance) >= S.bal + dollars(h.amount) - 0.005;
-  settled(id, h, refunded ? "returned" : "released");
-  if (refunded) S.bal = dollars(acct.balance);
+// The timer ended, but another family's block reached the network while the
+// payment waited: the vault starts a new pause instead of sending it.
+function waitsAgain(h) {
+  h.release_at = BigInt(Math.floor(now()) + PARAMS.hold_short); // about; the next read has the real time
+  h.confirmedAt = Date.now();
+  releasing.delete(String(h.id));
+  toast("otoast", `While it waited, someone blocked ${nameOf(h.to)}. So ${money(dollars(h.amount))} waits again instead of going out.`);
+  toast("gtoast", `${nameOf(h.to)} was blocked by another family, so Mum's ${money(dollars(h.amount))} waits again.`);
+  renderHolds(); renderSlot(); refresh();
 }
 
-function settled(id, h, status, hash, flags = 0) {
+// A hold that left the chain without an action from this tab. The vault
+// deletes settled holds, so tell a refund from a payment by the balance:
+// a refund puts the amount back into Ada's spendable balance (h.was: what it
+// was before; half the amount leaves room for small payments in between).
+function settledElsewhere(id, h, acct) {
+  if (S.receipts.has(id)) return;
+  const bal = dollars(acct.balance), refunded = bal > (h.was ?? S.bal) + dollars(h.amount) / 2;
+  // Sent before its timer ended: only Tolu can do that.
+  settled(id, h, refunded ? "returned" : left(h) > LEDGER_LAG ? "approved" : "released", undefined, 0, bal);
+}
+
+function settled(id, h, status, hash, flags = 0, bal) {
   const amount = dollars(h.amount), back = status === "undone" || status === "blocked" || status === "returned";
   // Did this block put a warning in front of every wallet? (A business many
   // families already pay needs a second family's block; see warnsWallets.)
   const warned = status === "blocked" && flags > 0 && warnsWallets(flags, h.new_to_network ?? true);
-  const rec = { status, hash, flags, warned, to: h.to, amount, show: true, id };
+  const rec = { status, hash, flags, warned, to: h.to, amount, show: true, id, why: status === "blocked" && !flags ? whyNotCounted({ amount, to: h.to }, S.acct, now()) : "" };
   for (const rc of S.receipts.values()) rc.show = false;
   S.receipts.set(id, rec);
   S.gdone = rec;
@@ -1011,10 +1063,10 @@ function settled(id, h, status, hash, flags = 0) {
   addFeed("g", `${money(amount)} to ${nameOf(h.to)}`, { undone: "Mum undid it", blocked: "You blocked it", approved: "You let it through", released: "Sent after the pause", returned: "Returned to Mum" }[status], status, hash, id);
   const ring = $("hold-" + id)?.querySelector(".ring");
   const from = ring?.getBoundingClientRect();
-  if (back) S.bal += amount;
+  if (bal !== undefined) S.bal = bal; else if (back) S.bal += amount;
   renderHolds(); renderSlot();
   // Step 1's payment had to wait (see pickPharmacy): now the story goes on.
-  if (session.stage === "medicine" && h.to === PHARM.address) { session.slow = true; afterMedicine(); }
+  if (session.stage === "medicine" && h.to === PHARM.address) { session.slow = h.flags > 0 ? true : "amount"; afterMedicine(); }
   if (back && from) requestAnimationFrame(() => fly(from, $("bal"), () => renderBal(true)));
   else renderBal(back);
   toast("otoast", back ? `${money(amount)} is back in Ada's vault.` : `${money(amount)} sent to ${nameOf(h.to)}.`);
@@ -1060,8 +1112,7 @@ document.addEventListener("click", (e) => {
   }
   else if (id === "btn-send") send();
   else if (id === "btn-undo") act("undone", b.dataset.h);
-  else if (id === "g-block") act("blocked", b.dataset.h);
-  else if (id === "g-approve") act("approved", b.dataset.h);
+  else if (id === "g-block" || id === "g-approve") { if (Date.now() - ($("galert")._swapped || 0) > 700) act(id === "g-block" ? "blocked" : "approved", b.dataset.h); }
   else if (id === "call-answer") callState("talk");
   else if (id === "call-decline") hangUp(false);
   else if (id === "call-end") hangUp(true);

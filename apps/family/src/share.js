@@ -23,7 +23,8 @@ const short = (a) => a.slice(0, 4) + "…" + a.slice(-4);
 /** The words that go with a share. First person: it's the visitor who blocked. */
 export function shareText({ amount, scam, flags }, url) {
   const what = scam ? `a ${wholeDollars(amount)} fake-bank scam` : `a ${wholeDollars(amount)} payment the network didn't trust`;
-  return `I just stopped ${what} in Pause, a Stellar testnet demo. My block joins ${families(flags)}, and now every wallet that checks the network is warned. Check it live: ${url}`;
+  const mine = flags > 1 ? `joins ${families(flags)}` : "is the first";
+  return `I just stopped ${what} in Pause, a Stellar testnet demo. My block ${mine}, and now every wallet that checks the network is warned. Check it live: ${url}`;
 }
 
 function wrap(x, text, maxW) {

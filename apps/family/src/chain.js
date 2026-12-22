@@ -450,7 +450,8 @@ export class Chain {
   /** Simulate a payment: what the network would do, without sending. */
   async preview(to, amount) {
     return this.queue(this.mum, async () => {
-      const tx = await (await this.client(CONTRACTS.vault, this.mum, this.sourceOf(this.mum))).pay({ owner: this.mumId, to, amount: usd(amount) });
+      // Like every other request: a time limit (no answer must not leave Send waiting for ever) and a retry when testnet is busy.
+      const tx = await busyRetry(async () => (await this.client(CONTRACTS.vault, this.mum, this.sourceOf(this.mum))).pay({ owner: this.mumId, to, amount: usd(amount) }));
       refused(tx, CONTRACTS.vault);
       return { tx, result: unwrap(tx.result) };
     });
@@ -479,8 +480,22 @@ export class Chain {
   // ---------------------------------------------------------------- reads
   account() { return this.read(CONTRACTS.vault, "account", { owner: this.mumId }); }
   holds() { return this.read(CONTRACTS.vault, "holds_of", { owner: this.mumId }); }
-  check(recipient, amount, typical, balance) {
-    return this.read(CONTRACTS.firewall, "check", { recipient, amount: usd(amount), typical, balance });
+  /** What would happen to this payment now? Ask the vault (a simulation):
+   * it adds its own 24-hour rule to the firewall's verdict. If the vault would
+   * refuse it (not enough money, say), the firewall still speaks for the payee. */
+  async check(recipient, amount) {
+    try { return (await this.read(CONTRACTS.vault, "pay", { owner: this.mumId, to: recipient, amount: usd(amount) })).verdict; } catch (e) {
+      if (!(e instanceof ContractError)) throw e;
+      return this.read(CONTRACTS.firewall, "check", { recipient, amount: usd(amount), typical: 0n, balance: 0n });
+    }
+  }
+  /** Seconds the ledger's clock is ahead of this device's (negative: the
+   * device's clock is fast). Asking for a transaction that doesn't exist is the
+   * smallest answer with the time in it: 0.3 KB, getLatestLedger is 800 KB. */
+  async clockSkew() {
+    const r = await busyRetry(() => (this.rpc ||= new Server(RPC)).getTransaction("0".repeat(64)));
+    const d = Number(r.latestLedgerCloseTime) - Date.now() / 1000;
+    return Number.isFinite(d) ? d : 0;
   }
   radar() { return this.read(CONTRACTS.firewall, "radar", {}); }
 }
