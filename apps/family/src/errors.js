@@ -14,8 +14,8 @@ const REFUSED = {
   AmountTooSmall: "That payment is too small to count as a report.",
   StakeLocked: "Tolu's block warned the network, so $100 stays in Ada's vault for 30 days to back that warning. Try a smaller amount.",
   GuardianTooNew: "Tolu became Ada's guardian moments ago. A new guardian can block straight away but can't let payments through early yet, so a scammer who talks someone into making them guardian gains nothing.",
-  TooSoon: "The test faucet gives each account money once an hour. Try again later, or start over with new accounts.",
-  CapReached: "The test faucet has given out all of today's test dollars. It works again tomorrow.",
+  TooSoon: "The test faucet gives each account money once an hour, and this one already had its turn. Start over with new accounts, or try again later.",
+  CapReached: "This demo has given out all of today's test dollars. They come back within 24 hours. Until then the “another wallet” page still works: it checks any account and needs no money.",
 };
 export const OFFLINE = "Can't reach Stellar testnet right now. Check your connection and try again.";
 
@@ -44,9 +44,9 @@ export function describe(e) {
   // login page, say). The technical text goes to the console, not the visitor.
   if (e instanceof TypeError && !/fetch|network|load failed/i.test(m) || e instanceof SyntaxError || /status code 5\d\d|Bad Gateway|Service Unavailable/i.test(m)) return "Stellar testnet isn't answering properly right now. Check your connection, or try again in a minute.";
   if (/Failed to fetch|Load failed|NetworkError|network|ERR_INTERNET|ECONNRESET|timed? ?out/i.test(m)) return OFFLINE;
-  if (/friendbot/i.test(m)) return m;
-  // A slow ledger isn't a failure: the payment may still land.
-  if (/hasn't confirmed/.test(m)) return m;
-  if (/unusually high fee/.test(m)) return m;
+  // The app's own sentences (a slow ledger isn't a failure: the payment may
+  // still land). A server's words come as a plain object or behind a prefix,
+  // so they can't pass for ours: they get the last line below.
+  if (e instanceof Error && /^(Stellar's Friendbot|Testnet hasn't confirmed|Testnet asked for an unusually high fee)\b/.test(m)) return m;
   return "Something went wrong on testnet: " + m.slice(0, 160);
 }

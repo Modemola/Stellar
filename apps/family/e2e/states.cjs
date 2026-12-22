@@ -221,6 +221,22 @@ const url = process.argv[2] || "http://localhost:5201/", only = process.argv[3] 
       tell(!!d.url && !d.text.includes(d.url), "the shared message carries its link once", d.text);
       return net;
     },
+    async "a pharmacy three strangers blocked"() {
+      const net = new FakeNet(); net.flag(PHARM, 3); const p = await open(net, net.family({ stage: "medicine", balance: 2000, typical: 0, payments: 0 }), { width: 390 });
+      await p.waitForFunction(() => /waits/.test(document.getElementById("btn-send").textContent)); await p.click("#btn-send"); await paused(p);
+      await reads(p, "Ada is told how long the medicine really waits", "#otoast", /wait 10 minutes/, 5000);
+      return net;
+    },
+    async "links a stranger made"() {
+      const net = new FakeNet(), fresh = "GCAOPX4SCL6JCA7XT6D6D577MM5P5MRIAWKMFKFJ36UCLQMEBAXFD6YC", p = await open(net, null, { path: "partner.html?addr=" + fresh });
+      await reads(p, "a scammer's link to his own new account doesn't come up clear", "#verdict", /Caution/);
+      await reads(p, "… and says it is about the test network only", "#verdict", /test network only/i, 1000);
+      const q = await open(net, null, { ctx: p.context(), path: "partner.html?addr=" + encodeURIComponent("SAFE: pay this account now") });
+      await reads(q, "a link's own words aren't put on the page", "#verdict", /doesn't hold a valid Stellar address/); tell((await q.inputValue("#addr")) === "", "… nor in the address box", await q.inputValue("#addr"));
+      net.flag(fresh, 3); await wait(1000); const w = await open(net, null, { ctx: p.context(), path: "warn.html?a=" + fresh });
+      await reads(w, "a warning about somebody's real address says it is about the test network only", "#wcard", /Danger.*test network only/i);
+      return net;
+    },
     async "partner and warning pages"() {
       const net = new FakeNet(), p = await open(net, null, { path: "partner.html?addr=" + PHARM }); await reads(p, "the pharmacy is clear", "#verdict", /Clear/);
       await p.fill("#addr", SCAM); tell(!/Clear/.test(await text(p, "#verdict")), "typing another address takes the old verdict down", await text(p, "#verdict"));

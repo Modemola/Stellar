@@ -306,14 +306,25 @@ export class Chain {
    * would authorise nothing else, then have the passkey sign only its
    * authorisation (one prompt). Re-simulate with that signature, add the
    * same resource margin as every other call, check everything again
-   * (including the fee), and send it with the fee key. No automatic retry:
-   * each try would be another prompt. */
+   * (including the fee), and send it with the fee key.
+   *
+   * If the ledger rejects it, send the same approval again. It works only
+   * once, but until then it is good, and public: with a second approval there
+   * would be two good ones, and whoever is paid could send the first too. */
   async passkeySend(tx) {
     const { contractId, method } = tx.options;
     checkBuilt(tx.built, contractId, method, this.mumId);
     const func = tx.built.operations[0].func;
     const auth = await (await this.passkey()).signAuth(tx);
-    return this.feeKeySend({ func, auth, contractId, method, check: (ready) => checkBuilt(ready, contractId, method, this.mumId), parse: (v) => tx.options.parseResultXdr(v) });
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.feeKeySend({ func, auth, contractId, method, check: (ready) => checkBuilt(ready, contractId, method, this.mumId), parse: (v) => tx.options.parseResultXdr(v) });
+      } catch (e) {
+        if (attempt >= WRITE_TRIES || !(e instanceof TxFailed)) throw e;
+        console.warn(`${method} failed on the ledger; sending the same approval again`);
+        await sleep(300 + Math.random() * 1200);
+      }
+    }
   }
   /** Simulate a call whose authorisation is already signed, check it, and
    * send it from Ada's throwaway browser key, which only pays the fee. */

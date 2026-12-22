@@ -1,7 +1,7 @@
 // "Another wallet": checks recipients against the shared firewall contract.
 import "./guard.js";
 import { describe } from "./errors.js";
-import { badInput, isSecret } from "./address.js";
+import { LINK_ASK, TESTNET_ONLY, badInput, isSecret } from "./address.js";
 import { Keypair } from "@stellar/stellar-sdk";
 import { CONTRACTS, PAYEES, PHARMACIES, RETIRED, WALLETS, acctUrl, families, pickPharmacy, readOnly, usd } from "./chain.js";
 import { createNet } from "./net.js";
@@ -28,10 +28,13 @@ if (CONTRACTS.pocket) $("pocket").href = acctUrl(CONTRACTS.pocket);
 else $("pocket").closest("p").hidden = true;
 
 const params = new URLSearchParams(location.search);
-$("addr").value = params.get("addr") || PAYEES.scam.address;
 // An address that arrived in a link is the sender's claim, not ours: never let
-// this page read as a trust badge for it.
-const linked = (params.get("addr") || "").trim();
+// this page read as a trust badge for it. So ask about a real amount (under $50
+// a brand-new account isn't questioned), and put nothing but an address on the
+// page: not the sender's words, nor a secret key.
+const linked = (params.get("addr") || "").trim(), badLink = linked && badInput(linked, 1);
+$("addr").value = badLink ? "" : linked || PAYEES.scam.address;
+if (linked && !NAMES[linked]) $("amt").value = LINK_ASK;
 
 const ICON = [
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -82,6 +85,7 @@ async function check() {
     if (v.verified) r.push("Verified by a registered attester (capped at caution)");
     if (!r.length) r.push("Paid by established families, and no one has blocked it");
     if (recipient === linked && !NAMES[recipient]) r.push("This address came from a link. Check it matches the one you meant to pay");
+    if (!NAMES[recipient]) r.push(TESTNET_ONLY);
     const L = lvl(v.level);
     out.className = `verdict on l${L}`;
     out.innerHTML = `<div class="vtop"><span class="vic">${ICON[L]}</span><div><b class="big">${HEAD[L]}</b>${NAMES[recipient] ? `<span class="vname">Known in the demo as <b>${esc(NAMES[recipient])}</b></span>` : `<span class="vname">${esc(short(recipient))}</span>`}</div></div>
@@ -162,5 +166,7 @@ $("addr").addEventListener("keydown", (e) => { if (e.key === "Enter") check(); }
 const pickRow = (e) => { const r = e.target.closest(".rrow"); if (r) { $("addr").value = r.dataset.a; check(); } };
 $("rrows").addEventListener("click", pickRow);
 $("rrows").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickRow(e); } });
-check(); radar();
+if (badLink) note("That link doesn't hold a valid Stellar address (G\u2026 or C\u2026, 56 characters, typed exactly), so there is nothing to check. Paste one, or pick an example above.");
+else check();
+radar();
 setInterval(() => { if (!document.hidden) radar(); }, 10000);

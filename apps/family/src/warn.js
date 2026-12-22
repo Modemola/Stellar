@@ -8,14 +8,12 @@ import { CONTRACTS, PAYEES, PHARMACIES, RETIRED, WALLETS, acctUrl, readOnly, txU
 import { blockedBy, writersOf } from "./agent.js";
 import { createNet } from "./net.js";
 import { timeOfDay } from "./format.js";
+import { LINK_ASK, TESTNET_ONLY } from "./address.js";
 import { StrKey } from "@stellar/stellar-sdk";
 
 const $ = (id) => document.getElementById(id);
 const NAMES = { ...RETIRED, ...Object.fromEntries(PHARMACIES.map((p) => [p.address, p.label])), [PAYEES.scam.address]: PAYEES.scam.label };
 const LEVELS = ["Clear", "Caution", "Danger"];
-// The amount the question is asked for: a typical scam ask. Flags decide
-// "danger" whatever the amount.
-const ASK = 100;
 
 const params = new URLSearchParams(location.search);
 const addr = (params.get("a") || params.get("addr") || "").trim();
@@ -58,7 +56,7 @@ async function ask() {
     // The verdict, and whose blocks are behind it (the record lists the
     // wallet each block came from). The names are extra: no answer, no names.
     const [v, rec] = await Promise.all([
-      readOnly(CONTRACTS.firewall, "check", { recipient: addr, amount: usd(ASK), typical: 0n, balance: 0n }),
+      readOnly(CONTRACTS.firewall, "check", { recipient: addr, amount: usd(LINK_ASK), typical: 0n, balance: 0n }),
       readOnly(CONTRACTS.firewall, "recipient", { recipient: addr }).catch(() => null),
     ]);
     const L = Math.min(2, Math.max(0, Number(v.level) | 0)), flags = Number(v.flags) || 0;
@@ -66,6 +64,7 @@ async function ask() {
     if (flags > 0) facts.push(`${blockedBy(flags, writersOf(rec?.blocks, WALLETS, Date.now() / 1000))}.`);
     if (v.new_to_network) facts.push("New to the network: not yet paid by 3 established families.");
     if (v.verified) facts.push("Verified by a registered attester (so the most it can get is caution).");
+    if (!NAMES[addr]) facts.push(`${TESTNET_ONLY}.`);
     if (L === 0) facts.push("The link you opened may have called it dangerous; the network doesn't, right now. No warning is not the same as safe: check the address is the one you meant to pay.");
     if (document.activeElement === $("wretry")) $("whead").focus({ preventScroll: true });
     $("wretry").hidden = true;

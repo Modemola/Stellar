@@ -961,7 +961,7 @@ async function send() {
   S.holds.set(id, h);
   how(2);
   say(`Paused: ${money(amt)} to ${p.label} waits ${mins(Number(wait))}.${r.verdict.level === 2 ? " Tolu is told." : ""} You can undo it.`);
-  if (session.stage === "medicine" && p.id === "pharm") toast("otoast", `${r.verdict.flags > 0 ? "Other visitors to this demo blocked this pharmacy" : "That is more than she usually pays"}, so even it waits. Undo it, or wait 2 minutes, and the story goes on.`);
+  if (session.stage === "medicine" && p.id === "pharm") toast("otoast", `${r.verdict.flags > 0 ? "Other visitors to this demo blocked this pharmacy" : "That is more than she usually pays"}, so even it waits. Undo it, or wait ${mins(Number(wait))}, and the story goes on.`);
   renderPayees(); renderHolds();
   // On a phone the new pause card can sit under the sticky tabs: bring it
   // into view first, then fly the coin from where the Send button is now.

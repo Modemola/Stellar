@@ -21,6 +21,11 @@ const { simulateTransaction } = rpc.Server.prototype;
 rpc.Server.prototype.simulateTransaction = async function (...args) { return setAside(await simulateTransaction.apply(this, args)); };
 rpc.Server.prototype.getAccountEntry = Server.prototype.getAccountEntry; // a blip there isn't "no such account" either
 
+/** Ledgers an approval stays good for: about 5 minutes, enough to find the
+ * phone or key and to send it a few times. The kit's own default is an hour,
+ * in which anyone who saw a rejected payment could still send it. */
+const GOOD_FOR = 60;
+
 /** Is there any way to use a passkey in this browser? */
 export const passkeysPossible = () => typeof window !== "undefined" && !!window.PublicKeyCredential && window.isSecureContext;
 
@@ -39,6 +44,7 @@ export class Passkey {
       indexerUrl: false,
       horizonUrl: false,
       rpName: "Pause demo",
+      signatureExpirationLedgers: GOOD_FOR,
     });
     this.saved = saved;
     this.ready = null;

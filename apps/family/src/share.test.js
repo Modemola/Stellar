@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shareText, warningUrl } from "./share.js";
+import { cardWord, shareText, warningUrl } from "./share.js";
 
 const SCAM = "GDIA7RDPVJ2X27UQJ3OZE4MYSRYI7JV3T6YCJCA3AW77UTU3XT35IHWO";
 const HASH = "ab".repeat(32);
@@ -16,6 +16,12 @@ describe("warning link", () => {
     const u = new URL(warningUrl(SCAM, "<script>", "https://x.test/"));
     expect(u.searchParams.has("tx")).toBe(false);
     expect(new URL(warningUrl(SCAM, undefined, "https://x.test/")).searchParams.has("tx")).toBe(false);
+  });
+});
+
+describe("share picture", () => {
+  it("says what the warning page will say, never more", () => {
+    expect([1, 2, 3, 32].map(cardWord)).toEqual(["CAUTION", "CAUTION", "DANGER", "DANGER"]);
   });
 });
 
