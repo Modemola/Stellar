@@ -5,7 +5,7 @@
 import "./guard.js";
 import { describe } from "./errors.js";
 import {
-  Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, PHARMACIES, RETIRED, ContractError, acctUrl, dollars, families, loadSession, newSession, pickPharmacy, readOnly, saveSession, sleep, txUrl, usd, warnsWallets,
+  Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, PHARMACIES, RETIRED, ContractError, acctUrl, dollars, families, loadSession, newSession, pickPharmacy, readOnly, saveSession, sleep, txUrl, usd, warnsWallets, testnetBusy,
 } from "./chain.js";
 import { createNet } from "./net.js";
 import { drawCard, shareText, toBlob, warningUrl } from "./share.js";
@@ -1171,8 +1171,9 @@ document.addEventListener("click", (e) => {
 addEventListener("resize", () => setTab(S.tab));
 
 // Poll the chain: Ada's vault every 4 s, the shared radar every 10 s.
-setInterval(() => { if (!document.hidden && session.stage !== "new") refresh(); }, 4000);
-setInterval(() => { if (!document.hidden) refreshRadar(); }, 10000);
+const awake = () => !document.hidden && !testnetBusy();
+setInterval(() => { if (awake() && session.stage !== "new") refresh(); }, 4000);
+setInterval(() => { if (awake()) refreshRadar(); }, 10000);
 
 // The phones' status bars show the visitor's real time.
 const clock = () => { const t = timeOfDay(new Date()); for (const e of document.querySelectorAll(".sclock")) e.textContent = t; };

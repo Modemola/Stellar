@@ -3,7 +3,7 @@ import "./guard.js";
 import { describe } from "./errors.js";
 import { LINK_ASK, TESTNET_ONLY, badInput, isSecret } from "./address.js";
 import { Keypair } from "@stellar/stellar-sdk";
-import { CONTRACTS, PAYEES, PHARMACIES, RETIRED, WALLETS, acctUrl, families, pickPharmacy, readOnly, usd } from "./chain.js";
+import { CONTRACTS, PAYEES, PHARMACIES, RETIRED, WALLETS, acctUrl, families, pickPharmacy, readOnly, testnetBusy, usd } from "./chain.js";
 import { createNet } from "./net.js";
 import { agentDecision, blockedBy, writersOf } from "./agent.js";
 
@@ -169,4 +169,4 @@ $("rrows").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key =
 if (badLink) note("That link doesn't hold a valid Stellar address (G\u2026 or C\u2026, 56 characters, typed exactly), so there is nothing to check. Paste one, or pick an example above.");
 else check();
 radar();
-setInterval(() => { if (!document.hidden) radar(); }, 10000);
+setInterval(() => { if (!document.hidden && !testnetBusy()) radar(); }, 10000);
