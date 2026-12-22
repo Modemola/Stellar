@@ -24,6 +24,8 @@ export const MAX_FLAGS = 32;
 const WRITE_TRIES = 3; // a write the ledger rejected is simulated again, up to this many tries in all
 export const KNOWN_CAUTION_FLAGS = 2, DANGER_FLAGS = 3;
 export const warnsWallets = (flags, newToNetwork) => flags >= DANGER_FLAGS || flags >= (newToNetwork ? 1 : KNOWN_CAUTION_FLAGS);
+// The wallets registered to write to the firewall, by name.
+export const WALLETS = Object.fromEntries([[dep.contracts.vault, "Pause"], [dep.contracts.pocket, "Pocket"]].filter(([id]) => id));
 export const families = (n) => (n >= MAX_FLAGS ? `${MAX_FLAGS}+ families` : n === 1 ? "1 family" : `${n} families`);
 // Reads are simulations and sign nothing, but need an existing account as
 // their source: use the public firewall council account.
@@ -303,9 +305,13 @@ export class Chain {
   /** Submit a previewed payment; if the ledger rejects it, pay again from
    * a fresh simulation (the result is the same unless the network changed). */
   submit(tx, to, amount) {
-    if (this.usesPasskey) return this.queue(this.mum, () => this.passkeySend(tx));
-    return this.queue(this.mum, () => this.send(tx)).catch((e) => {
+    const first = this.usesPasskey ? this.queue(this.mum, () => this.passkeySend(tx)) : this.queue(this.mum, () => this.send(tx));
+    return first.catch((e) => {
       if (!(e instanceof TxFailed)) throw e;
+      // Usually another family's paused payment took the pause number this
+      // one was simulated with. Nothing moved; with a passkey, Ada is asked
+      // once more (onRetry lets the app say why).
+      if (this.usesPasskey) this.onRetry?.();
       return this.write(CONTRACTS.vault, this.mum, "pay", { owner: this.mumId, to, amount: usd(amount) });
     });
   }

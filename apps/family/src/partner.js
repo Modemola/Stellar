@@ -2,9 +2,9 @@
 import "./guard.js";
 import { describe } from "./errors.js";
 import { Keypair } from "@stellar/stellar-sdk";
-import { CONTRACTS, PAYEES, RETIRED, acctUrl, families, readOnly, usd } from "./chain.js";
+import { CONTRACTS, PAYEES, RETIRED, WALLETS, acctUrl, families, readOnly, usd } from "./chain.js";
 import { createNet } from "./net.js";
-import { agentDecision } from "./agent.js";
+import { agentDecision, blockedBy, writersOf } from "./agent.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -23,6 +23,8 @@ const { result: v } = await firewall.check({ recipient, amount, typical: 0n, bal
 if (v.level > 0) pauseAndWarn(v); // 1 = caution, 2 = danger; v.flags = families who blocked`;
 $("fw").href = acctUrl(CONTRACTS.firewall);
 $("fw").textContent = short(CONTRACTS.firewall);
+if (CONTRACTS.pocket) $("pocket").href = acctUrl(CONTRACTS.pocket);
+else $("pocket").closest("p").hidden = true;
 
 const params = new URLSearchParams(location.search);
 $("addr").value = params.get("addr") || PAYEES.scam.address;
@@ -48,11 +50,14 @@ async function check() {
   b.disabled = true; b.textContent = "Asking the firewall…";
   out.classList.add("asking");
   try {
-    const v = await readOnly(CONTRACTS.firewall, "check", { recipient, amount: usd(amount), typical: 0n, balance: 0n });
+    const [v, rec] = await Promise.all([
+      readOnly(CONTRACTS.firewall, "check", { recipient, amount: usd(amount), typical: 0n, balance: 0n }),
+      readOnly(CONTRACTS.firewall, "recipient", { recipient }).catch(() => null),
+    ]);
     if (my !== checkSeq) return;
     const r = [];
-    if (v.flags > 0) r.push(`Blocked by ${families(v.flags)} using Pause in the last 30 days`);
-    if (v.new_to_network) r.push(v.level ? "New to the network: not yet paid by 3 established families through Pause" : "New to the network: not yet paid by 3 established families through Pause. No warnings is not the same as safe; a payment of $50 or more to it gets a short pause");
+    if (v.flags > 0) r.push(blockedBy(Number(v.flags), writersOf(rec?.blocks, WALLETS, Date.now() / 1000)));
+    if (v.new_to_network) r.push(v.level ? "New to the network: not yet paid by 3 established families" : "New to the network: not yet paid by 3 established families. No warnings is not the same as safe; a payment of $50 or more to it gets a short pause");
     if (v.verified) r.push("Verified by a registered attester (capped at caution)");
     if (!r.length) r.push("Paid by established families, and no one has blocked it");
     if (fromLink) r.push("This address came from a link. Check it matches the one you meant to pay");

@@ -1,6 +1,6 @@
 # Pause: one family's block warns every wallet on Stellar
 
-When a scammer talks someone into sending money, Pause holds the payment, a family member blocks it, and **that one block warns every Stellar wallet** about the scammer. A shop that families already pay needs blocks from two families, so no one can smear a business alone. It runs on Stellar testnet today.
+When a scammer talks someone into sending money, Pause holds the payment, a family member blocks it, and **that one block warns every Stellar wallet** about the scammer. A shop that families already pay needs blocks from two families, so no one can smear a business alone. It runs on Stellar testnet today, and two separately written wallets already write to the same shared firewall ([proof](#proof-transaction-by-transaction)).
 
 ![Left: Tolu's phone after she blocks a $900 "Bank Security Team" scam: "You stopped a $900 scam. Now flagged by 19 families on Stellar", with a red "Share the warning" button. Right: the picture it shares: "DANGER. Don't pay Bank Security Team. Blocked by 19 families on Stellar. Check it live: modemola.github.io/Stellar/warn".](docs/img/block.png)
 
@@ -11,7 +11,7 @@ When a scammer talks someone into sending money, Pause holds the payment, a fami
 1. Open **https://modemola.github.io/Stellar/**. Within about 2 seconds a card reads the shared firewall live and shows the verdict, **DANGER**: "Bank Security Team" is flagged by every family that has blocked it, about 20 on Dec 22, all from our own test runs (the count grows with each run).
 2. Play Ada's story (under a minute): press **Send** for the pharmacy (already filled in; it goes at once), answer the fake bank's call, send $900 (it pauses), then tap **Go to Tolu's phone** and **Block**.
 3. Tap **Share the warning**. You get a link and a picture for any chat. Whoever opens the link sees the network's live answer, not the sender's word: [open one now](https://modemola.github.io/Stellar/warn.html?a=GAPKNLWFTBV2525RKHC67MLNZAADNQ3RBNQK4JI3UDPBRHNYOJ3YEJ22).
-4. Tap **What another wallet sees**: a wallet that never met Ada checks the same account and gets the warning.
+4. Tap **What another wallet sees**: a wallet that never met Ada checks the same account and gets the warning, and sees that the blocks came through two wallets, Pause and Pocket.
 
 Contract IDs and transactions are in [What's on testnet](#whats-on-testnet). `./check.sh --chain` runs every test and confirms the deployed contracts are this code.
 
@@ -57,6 +57,7 @@ A three-step strip at the top ("The network checks", "Risky payments pause", "On
 |---|---|---|
 | `firewall` | Shared scam-signal registry. `check(recipient, amount, typical, balance)` returns **clear / caution / danger**, and the strongest signal wins. The signals: distinct families who blocked payments to that recipient (last 30 days; one is enough for a stranger, but an account families already pay needs two), "new to the network" (fewer than 3 established families have paid it), and "unusual amount for you". Only registered vaults can add flags. | [`CC54KJDQ…CKAF4XMN`](https://stellar.expert/explorer/testnet/contract/CC54KJDQYPTRLTI3DXWBROGSOK6N775A4ENOPT7XN3XGWHXOCKAF4XMN) |
 | `vault` | Holds money. Clear payments go at once; risky ones wait. The owner can undo; the guardian can block (money returns, recipient is flagged) or approve early; if nobody acts, the payment goes through when the timer ends. No admin, and its rules are fixed at deploy. | [`CCXUJAH2…IN2BVM3S`](https://stellar.expert/explorer/testnet/contract/CCXUJAH2AG5QIZSFHOXZQT44QQNRKOPEJRKODGENQ6OBCNQ7IN2BVM3S) |
+| `pocket` | **A second wallet on the same firewall.** A separately written, one-person wallet (no guardian) that stands in for another wallet company. It calls only the firewall's public `check` and `record_block`, with its own rules: it can only report an account the network already doubted, so it can't smear a clean shop. The council registered it like any partner wallet. | [`CDY6U2R5…VMPLBLZ7`](https://stellar.expert/explorer/testnet/contract/CDY6U2R52FGFDQRK7B4TXCKXLWLR7TNCKUEJKNFWRHCOUXU5VMPLBLZ7) |
 | `faucet` | Test dollars (USDP) for anyone. `fund_vault` puts them straight into a vault in one transaction. It is the token's only minter: the issuer account is locked. | [`CDSEC5F2…IIQJ5JVZ`](https://stellar.expert/explorer/testnet/contract/CDSEC5F2R4HQ3QMTZONP4DYMC6O2R6MK5AF4JSS6JOZX7C53IIQJ5JVZ) |
 
 All IDs and deployment transactions are in [`deployments/testnet.json`](deployments/testnet.json).
@@ -67,7 +68,7 @@ All IDs and deployment transactions are in [`deployments/testnet.json`](deployme
 - each deployed contract runs exactly the wasm built from this repo;
 - the firewall admin is a **2-of-3 multisig** account;
 - the token issuer is **locked**;
-- the vault is registered with the firewall.
+- the vault, and Pocket (the second wallet), are registered with the firewall.
 
 ### Proof, transaction by transaction
 
@@ -79,6 +80,13 @@ All IDs and deployment transactions are in [`deployments/testnet.json`](deployme
   - Tolu's [block, which flags the scammer](https://stellar.expert/explorer/testnet/tx/4dd32d537398f7616811424878e840c038115fe882f5d1b69c91dca3f78135b1);
   - a second wallet's `check` seeing the flag.
 - **The demo's pharmacy and its "Bank Security Team" scam account are testnet accounts our own deploy script created** ([pharmacy](https://stellar.expert/explorer/testnet/tx/764b7b5b5cac645a7aad9a01d5d28e750c7c434a8335f888e95c8034d0af91a8), [scam account](https://stellar.expert/explorer/testnet/tx/b07e77e32719efca24d10ffea6299c927d2d33355a3d0bc979c0e5deb6cc1eae)). They only receive money, and their keys were thrown away once they were set up, so no one can move money out of them. On Dec 21 our own soak test blocked a payment to the first demo pharmacy, and that one block paused it for every visitor. That led to the two-family rule below and a fresh deployment on Dec 22.
+- **Two wallets, one firewall.** [`scripts/pocket.mjs`](scripts/pocket.mjs) deploys Pocket ([`contracts/pocket`](contracts/pocket/src/lib.rs)), a second wallet written separately from the Pause vault, and the council [registers it](https://stellar.expert/explorer/testnet/tx/e7406d7cc852bdffbc097c6fe06485d6c8b91367c947ad74e140217a9f3e3ade) with 2 of its 3 signatures. Then Bola, who has never used Pause:
+  - pays the pharmacy $30, [sent at once](https://stellar.expert/explorer/testnet/tx/fc08b9a8a0cf42c3854e6063fffe5460a6ccd7d734e986c1a2ada7d56d3a6f88);
+  - sends $900 to "Bank Security Team" and Pocket [pauses it as danger](https://stellar.expert/explorer/testnet/tx/69bc73c4c69ef37114efe7504862b46326c17670af88663f08642f636a2317dc), because of 20 blocks families made in Pause;
+  - [reports it](https://stellar.expert/explorer/testnet/tx/94d5a9acb28d54ad4d3b92fea206ab41b0835ba9ef063e01bfe9c771d1a02ee2): her money comes back, and the firewall now lists blocks from **both wallets** (21 families). The warning page, the partner page and `check-recipient` now say "through Pause and Pocket";
+  - sends the pharmacy $1,500, which [pauses](https://stellar.expert/explorer/testnet/tx/bf06d321585d9c8d2840d0598360ad57a15904dd2e09eff25ea3060e73958f64) only because it's most of her money, and [reports it anyway](https://stellar.expert/explorer/testnet/tx/c1c0b670905b51a2637ecf5c600bc70d50d6aa1cd8da142d51527629252209a2): she gets her money back, but nobody is warned and the pharmacy stays clear.
+
+  We wrote Pocket and our council registered it: it shows that a second, differently designed wallet can plug in using only the firewall's public interface, not that another company has. Every transaction: [`deployments/testnet-pocket.json`](deployments/testnet-pocket.json). Pocket's 20 tests ([`contracts/pocket/src/test.rs`](contracts/pocket/src/test.rs)) run it next to the real vault: a block in either wallet pauses payments in the other, the same person counts once across both, removing Pocket voids its flags, and random action sequences always balance the books. Six bugs planted in Pocket one at a time were each caught.
 - **One family can't smear a business.** [`scripts/rule.mjs`](scripts/rule.mjs) shows the rule on testnet with a fresh shop (never the demo pharmacy): three established families pay it, so it is known to the network; one family's guardian [blocks a payment to it](https://stellar.expert/explorer/testnet/tx/4563c03d53151cd5f2fb561cc1178b71dc50b6ed3431c45c10cdeb9ec1d2a4bf); an ordinary $30 still [goes straight through](https://stellar.expert/explorer/testnet/tx/ba5a98b6da4d455fb9185f234a59f4720d0a51d57465fd2230cc8d47cf92b36c) (1 flag, clear); after a second, independent family [blocks too](https://stellar.expert/explorer/testnet/tx/96aae27cc6adc323b643cbbdffb6772dee1f53a19ba5557586d6c1d53d9b1155), the same $30 [pauses as caution](https://stellar.expert/explorer/testnet/tx/e43a8b336aafe8becf1e7589c140ccd90cca73f114081ef146be988a7d3a3632). Every transaction: [`deployments/testnet-rule.json`](deployments/testnet-rule.json).
 - [`scripts/seed.mjs`](scripts/seed.mjs) gives the demo pharmacy its good standing the same way any recipient earns it: three established families with their own guardians each pay it $60 through the vault (each payment first waits the short pause, because the pharmacy is still new) ([`deployments/testnet-seed.json`](deployments/testnet-seed.json)). The scam account gets no seed: every flag on it comes from a real block in the app.
 - **Passkeys, in the app itself.** Choose the passkey during set-up and Ada's vault is owned by a passkey smart account (OpenZeppelin's audited account contract, through smart-account-kit). [`e2e/passkey.cjs`](apps/family/e2e/passkey.cjs) plays it in a real Chromium with a virtual authenticator against testnet: set-up, an instant payment, the scam pause and Tolu's block, a reload (the wallet reconnects), and an undo. That is 7 passkey signatures, and the run checks the authenticator's count. The earlier standalone test (run against the previous deployment, whose contracts are still on testnet), with every transaction, is in [`deployments/testnet-passkey.json`](deployments/testnet-passkey.json) ([`docs/spike.md`](docs/spike.md)).
@@ -99,10 +107,10 @@ All IDs and deployment transactions are in [`deployments/testnet.json`](deployme
 
 Requirements: Rust (stable) with the `wasm32v1-none` target, [Stellar CLI](https://github.com/stellar/stellar-cli) 30+, Node 22+.
 
-**One command:** `./check.sh` runs every check CI runs, without touching testnet: the contracts' format, lint, 86 tests and wasm build, then the app's install, 41 unit tests and build. `./check.sh --chain` also confirms the deployed contracts run exactly this code. Step by step:
+**One command:** `./check.sh` runs every check CI runs, without touching testnet: the contracts' format, lint, 106 tests and wasm build, then the app's install, 49 unit tests and build. `./check.sh --chain` also confirms the deployed contracts run exactly this code. Step by step:
 
 ```sh
-cargo test                        # 86 contract tests, including the property-based ones
+cargo test                        # 106 contract tests, including the property-based ones
 stellar contract build            # the three .wasm files
 
 cd scripts && npm ci
@@ -110,12 +118,13 @@ npm run verify                    # the deployment matches this repo (see above)
 npm run smoke                     # replays the story on testnet (~1 min)
 npm run deploy                    # optional: deploy your own copy
 npm run seed                      # then: give the pharmacy its good standing
+npm run pocket                    # a second wallet (Pocket) registered by the council writes to the same firewall (~2 min)
 npm run rule                      # shows on testnet that one family's block can't pause a known shop (~4 min)
 npm run new-pharmacy -- "<why>"   # only if the demo pharmacy gets flagged: a fresh one (then seed again)
 npm run check-recipient -- <G… or C…> 120   # what an AI agent runs before paying (JSON; exit 0 pay, 2 ask, 3 refuse)
 
 cd ../apps/family && npm ci
-npm test                          # 41 unit tests: error messages, signing checks (key and passkey), pinned code, saved sessions, the agent rule, share links, the flag rule
+npm test                          # 49 unit tests: error messages, signing checks (key and passkey), pinned code, saved sessions, the agent rule, share links, the flag rule
 npm run dev                       # the app, at http://localhost:5200
 npm run build && npm run preview  # production build, at http://localhost:5201
 npm i -g playwright && npx playwright install chromium   # once, for the e2e scripts below
@@ -161,7 +170,7 @@ An agent that pays on its own can be talked into paying a scammer by a web page,
 ```sh
 cd scripts && npm ci
 npm run -s check-recipient -- GAPKNLWFTBV2525RKHC67MLNZAADNQ3RBNQK4JI3UDPBRHNYOJ3YEJ22 900
-# {"decision":"refuse","level":"danger","flags":…,"reasons":["Blocked by … families using Pause in the last 30 days"],…}   exit code 3
+# {"decision":"refuse","level":"danger","flags":…,"wallets":["Pause","Pocket"],"reasons":["Blocked by … families in the last 30 days, through Pause and Pocket"],…}   exit code 3
 ```
 
 - **Read-only:** no keys, no fees. It checks that the firewall's code on testnet matches the hash pinned in this repo before it trusts the answer.
@@ -170,10 +179,10 @@ npm run -s check-recipient -- GAPKNLWFTBV2525RKHC67MLNZAADNQ3RBNQK4JI3UDPBRHNYOJ
 
 ## Who controls what
 
-- **Vault:** no admin and no upgrade path. Nobody, including us, can shorten the pauses or change the rules after deploy.
+- **Vault and Pocket:** no admin and no upgrade path. Nobody, including us, can shorten the pauses or change the rules after deploy.
 - **Firewall:** its admin is a **2-of-3 multisig** account (see `npm run verify`), meant to be partner wallets. The contract limits that admin:
   - it **can't write flags**;
-  - a new vault or attester only counts **after a public delay**;
+  - a new vault or attester only counts **after a public delay**. Each writer answers for its own rules, so the council decides which wallets to trust: today that is the Pause vault and Pocket;
   - **removing a vault** stops its reports at once, and **voids every flag and vouch it wrote after the same public delay**, so even a captured admin can't silently clear a scammer's flags in one call (it can't be re-added meanwhile, and re-adding never revives old signals);
   - an attester can only change **its own** verifications, and a removed attester's verifications stay void even if it is added back;
   - handing over the admin role takes two steps, both announced by event;
@@ -224,7 +233,7 @@ The app has also been run end to end with Playwright's Pixel 7, Galaxy S9+, iPho
 
 ## Repository
 
-- `contracts/firewall`, `contracts/vault`, `contracts/faucet`: Soroban contracts (Rust, soroban-sdk 30)
+- `contracts/firewall`, `contracts/vault`, `contracts/faucet`, `contracts/pocket` (the second wallet): Soroban contracts (Rust, soroban-sdk 30)
 - `apps/family`: the family app and the partner page (Vite, @stellar/stellar-sdk)
 - `scripts/`: deploy, on-chain story, deployment verification, `check-recipient` for agents
 - `spikes/passkey/`: passkey wallet tests on testnet

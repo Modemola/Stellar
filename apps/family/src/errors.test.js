@@ -1,7 +1,7 @@
 import { describe as group, expect, it } from "vitest";
 import { SorobanDataBuilder } from "@stellar/stellar-sdk";
 import { Keypair } from "@stellar/stellar-sdk";
-import { CONTRACTS, ContractError, busyRetry, families, refused, unwrap, pad, padSim, validSession } from "./chain.js";
+import { CONTRACTS, ContractError, busyRetry, families, refused, unwrap, pad, padSim, validSession, TxFailed } from "./chain.js";
 import { describe, OFFLINE } from "./errors.js";
 
 // The shape testnet really returns when a contract refuses (checked against
@@ -230,5 +230,44 @@ group("passkey prompts", () => {
     const e = new Error("NotAllowedError: The operation either timed out or was not allowed.");
     expect(describe(e)).toBe("The passkey request was cancelled or timed out. Nothing was sent.");
     expect(describe(new Error("The passkey request was cancelled. Nothing was sent."))).toMatch(/cancelled/);
+  });
+});
+
+group("a transaction the ledger rejected", () => {
+  it("says nothing was sent, in plain words", () => {
+    const m = describe(new TxFailed("Transaction failed (8c27bb657260b99093602ef3b963d5f69a3db65fdaf363819c4c2a981d6a99c8)"));
+    expect(m).toBe("Testnet was busy and didn't accept this, so nothing was sent. Please try again.");
+    expect(m).not.toMatch(/[0-9a-f]{64}/);
+  });
+});
+
+import { Chain } from "./chain.js";
+group("a payment the ledger rejects", () => {
+  // A Chain with its network calls replaced: the first send is rejected by
+  // the ledger (as when another payment took the pause number first).
+  const fake = (passkey) => {
+    const c = Object.create(Chain.prototype);
+    Object.assign(c, { s: { passkey }, queues: new Map(), calls: [] });
+    Object.defineProperties(c, { mum: { value: KP.random() }, mumId: { value: "GMUM" } });
+    c.send = c.passkeySend = async () => { c.calls.push("first"); throw new TxFailed("Transaction failed"); };
+    c.write = async (id, kp, method) => { c.calls.push(`again:${method}`); return { hash: "h" }; };
+    c.onRetry = () => c.calls.push("told Ada");
+    return c;
+  };
+  it("with a passkey: tells Ada why, then asks once more", async () => {
+    const c = fake(true);
+    expect(await c.submit({}, "GTO", 900)).toEqual({ hash: "h" });
+    expect(c.calls).toEqual(["first", "told Ada", "again:pay"]);
+  });
+  it("with a browser key: simulates again without a word", async () => {
+    const c = fake(false);
+    await c.submit({}, "GTO", 900);
+    expect(c.calls).toEqual(["first", "again:pay"]);
+  });
+  it("any other error is not retried", async () => {
+    const c = fake(true);
+    c.passkeySend = async () => { throw new Error("NotAllowedError"); };
+    await expect(c.submit({}, "GTO", 900)).rejects.toThrow("NotAllowedError");
+    expect(c.calls).toEqual([]);
   });
 });
