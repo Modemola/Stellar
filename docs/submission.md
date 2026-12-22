@@ -6,7 +6,7 @@ Keep this in sync with the README. Every claim here links to something a judge c
 
 ## Pause: one family's block warns every wallet on Stellar
 
-**One line:** A payment pauses only when the network says the recipient is risky. The owner can undo it, a guardian can block it, and every real block warns every wallet on Stellar.
+**One line:** A payment pauses only when the network says the recipient is risky. The owner can undo it, a guardian can block it, and every real block counts: one warns every wallet on Stellar about a new account, and two families' blocks pause even a known shop.
 
 ### The problem
 
