@@ -346,6 +346,8 @@ function stage() {
 
 const READY = { medicine: ["pharm", 30], scam: ["scam", 900] };
 const again = () => { S.prefilled = null; stage(); };
+/** After a failed payment: have it ready again, unless it may still go through. */
+const afterFailure = (e) => (/hasn't confirmed/.test(e?.message) ? stage() : again());
 /** The scam payment is on the ledger (paused): the guided story is over. */
 function storyDone() {
   if (session.stage !== "scam") return;
@@ -943,7 +945,7 @@ async function send() {
       addFeed("o", `${money(amt)} to ${p.label}`, ...(sent ? ["Sent instantly", "instant", hash] : ["Paused", "undone", hash, String(result.hold_id)]));
       toast("otoast", sent ? `Sent ${money(amt)} to ${p.label}. The network said: clear.` : `The network's answer changed, so ${money(amt)} to ${p.label} is paused instead.`);
       if (sent && step1) afterMedicine(); else if (session.stage === "scam") again(); else stage();
-    } catch (e) { S.bal += amt; renderBal(true); problem("otoast", e); again(); }
+    } catch (e) { S.bal += amt; renderBal(true); problem("otoast", e); afterFailure(e); }
     finally { S.sending--; }
     refresh();
     return;
@@ -972,6 +974,14 @@ async function send() {
   if (howToSign()) toast("otoast", `${howToSign()} to send it into the pause.`);
   try {
     const { hash, result } = await chain.submit(pre.tx, p.address, amt);
+    if (result?.sent) { // the network's answer changed on the way (a warning ran out, say), so it didn't wait
+      S.holds.delete(id);
+      addFeed("o", `${money(amt)} to ${p.label}`, "Sent instantly", "instant", hash);
+      toast("otoast", `The network's answer changed to clear, so ${money(amt)} to ${p.label} was sent at once.`);
+      if (session.stage === "medicine" && p.id === "pharm") afterMedicine(); else if (session.stage === "scam") again(); else stage();
+      renderAll(); refresh();
+      return;
+    }
     // Usually the preview's id. Not if this family paused another payment in
     // between (a second tab), so take the one on the ledger.
     let real = result?.hold_id;
@@ -993,7 +1003,7 @@ async function send() {
     if (p.id === "scam") storyDone(); else if (session.stage === "scam") again();
     renderHolds(); renderSlot();
   } catch (e) {
-    S.holds.delete(id); S.bal += amt; again(); renderAll(); problem("otoast", e);
+    S.holds.delete(id); S.bal += amt; afterFailure(e); renderAll(); problem("otoast", e);
   }
 }
 

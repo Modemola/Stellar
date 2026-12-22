@@ -13,12 +13,13 @@ import { SmartAccountKit, LocalStorageAdapter } from "smart-account-kit";
 // (The kit's own signAndSubmit re-simulates without a resource margin, so
 // about half of the payments failed on the ledger with "resource limit
 // exceeded". The app does that last step itself, as for key-signed calls.)
-import { ACCOUNT_WASM_HASH, PASS, RPC, WEBAUTHN_VERIFIER, setAside, sleep } from "./chain.js";
+import { ACCOUNT_WASM_HASH, PASS, RPC, Server, WEBAUTHN_VERIFIER, setAside, sleep, within } from "./chain.js";
 
 // The kit makes its own RPC client inside the SDK while it builds a wallet, so
 // a fee too big to assemble (see fees.js) has to be set aside there as well.
 const { simulateTransaction } = rpc.Server.prototype;
 rpc.Server.prototype.simulateTransaction = async function (...args) { return setAside(await simulateTransaction.apply(this, args)); };
+rpc.Server.prototype.getAccountEntry = Server.prototype.getAccountEntry; // a blip there isn't "no such account" either
 
 /** Is there any way to use a passkey in this browser? */
 export const passkeysPossible = () => typeof window !== "undefined" && !!window.PublicKeyCredential && window.isSecureContext;
@@ -62,7 +63,7 @@ export class Passkey {
   connect() {
     if (!this.ready) {
       const { credentialId, contractId } = this.saved || {};
-      this.ready = this.kit.connectWallet({ credentialId, contractId }).then(() => {});
+      this.ready = within(this.kit.connectWallet({ credentialId, contractId })).then(() => {});
       this.ready.catch(() => { this.ready = null; }); // a blip must not stick
     }
     return this.ready;

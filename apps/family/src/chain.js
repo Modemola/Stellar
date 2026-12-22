@@ -9,7 +9,7 @@ import { INCLUSION_FEE, MAX_FEE, bigFees, feeOf, friendbot, needsPayer } from ".
 export const RPC = "https://soroban-testnet.stellar.org";
 
 export const PASS = Networks.TESTNET;
-export const { Purse, Server, bidFor, paidBy, setAside, withResourceFee } = bigFees({ TransactionBuilder, Operation, Keypair, rpc }, PASS);
+export const { Purse, Server, bidFor, paidBy, setAside, withResourceFee } = bigFees({ TransactionBuilder, Operation, Keypair, rpc, xdr }, PASS);
 export const EXPLORER = "https://stellar.expert/explorer/testnet";
 export const CONTRACTS = dep.contracts;
 // The smart-account code and passkey verifier on testnet that Ada's passkey
@@ -124,7 +124,7 @@ export function loadSession() {
 }
 export function validSession(s) {
   return typeof s === "object" && StrKey.isValidEd25519SecretSeed(s.mum) && StrKey.isValidEd25519SecretSeed(s.tolu) &&
-    Array.isArray(s.log) && typeof s.stage === "string" && (s.done === undefined || Array.isArray(s.done)) &&
+    Array.isArray(s.log) && s.log.every((x) => typeof x?.k === "string") && typeof s.stage === "string" && (s.done === undefined || Array.isArray(s.done)) &&
     (s.pharmacy === undefined || PHARMACIES.some((p) => p.address === s.pharmacy)) &&
     (s.passkey === undefined || validPasskey(s.passkey)) &&
     (s.wallet === undefined || (validWallet(s.wallet) && s.passkey === undefined));
@@ -165,6 +165,14 @@ export function saveSession(s) {
  * second or more apart); one that will land usually has by then. */
 const RESEND_EVERY = 10;
 
+/** How long a transaction stays valid, in seconds. */
+const VALID_FOR = 300;
+/** Set-up steps that follow at once on another, and how they are refused by a
+ * testnet node that is a ledger behind and doesn't know that one yet: ask
+ * again for a few seconds. (The faucet passes the vault's "no such account",
+ * number 1, on as it is, so it reads as the faucet's own number 1.) */
+const NOT_YET_KNOWN = { fund_vault: ["TooSoon"], propose: ["NoAccount"], accept_guardian: ["NoAccount", "NoChange"] };
+
 const fill = (address) => friendbot(address, (url) => within(fetch(url), 30_000));
 
 export class Chain {
@@ -174,6 +182,9 @@ export class Chain {
     this.tolu = Keypair.fromSecret(session.tolu);
     this.queues = new Map(); // one tx at a time per signer (sequence numbers)
     this.clients = new Map();
+    // Seconds this device's clock is behind the ledger's (see clockSkew). Time
+    // limits are written with this clock and judged by the ledger's.
+    this.behind = 0;
     // The visitor's own wallet, when Ada signs with it (see wallet.js).
     this.wallet = session.wallet ? makeWallet(session.wallet) : null;
   }
@@ -200,7 +211,9 @@ export class Chain {
   }
   /** Pays the fees that are too big for the signer's own transaction. */
   get purse() {
-    return (this._purse ||= new Purse({ key: this.tolu, server: (this.rpc ||= new Server(RPC)), fund: fill, submit: (tx) => this.submitSigned(tx) }));
+    // One request nobody answers must not hold up every later payment.
+    const server = (this.rpc ||= new Server(RPC)), ask = (what) => (address) => busyRetry(() => server[what](address));
+    return (this._purse ||= new Purse({ key: this.tolu, server: { getAccountEntry: ask("getAccountEntry"), getAccount: ask("getAccount") }, fund: fill, submit: (tx) => this.submitSigned(tx), behind: () => this.behind }));
   }
   get toluId() { return this.tolu.publicKey(); }
 
@@ -217,6 +230,17 @@ export class Chain {
       this.clients.set(k, p);
     }
     return this.clients.get(k);
+  }
+
+  /** Build and simulate a call; nothing is signed. Throws what the contract refuses. */
+  async call(contractId, kp, method, args, source) {
+    for (let i = 1; ; i++) {
+      const tx = await busyRetry(async () => (await this.client(contractId, kp, source))[method](args, { timeoutInSeconds: VALID_FOR + this.behind }));
+      try { refused(tx, contractId); return tx; } catch (e) {
+        if (i >= 4 || !NOT_YET_KNOWN[method]?.includes(e.kind)) throw e;
+        await sleep(1500);
+      }
+    }
   }
 
   /** Run `fn` after any earlier transaction by the same signer. */
@@ -239,8 +263,7 @@ export class Chain {
     if (this.wallet && kp === this.mum && OWNER_SIGNED.has(method)) return this.queue(kp, () => this.walletWrite(contractId, method, args));
     return this.queue(kp, async () => {
       for (let attempt = 1; ; attempt++) {
-        const tx = await busyRetry(async () => (await this.client(contractId, kp))[method](args));
-        refused(tx, contractId);
+        const tx = await this.call(contractId, kp, method, args);
         try { return await this.send(tx); } catch (e) {
           if (attempt >= WRITE_TRIES || !(e instanceof TxFailed)) throw e;
           console.warn(`${method} failed on the ledger; simulating again`);
@@ -255,11 +278,7 @@ export class Chain {
   /** Ada's call, approved in the visitor's own wallet. No automatic retry:
    * each try would be another prompt. */
   async walletWrite(contractId, method, args) {
-    try {
-      const tx = await busyRetry(async () => (await this.client(contractId, this.mum, this.mumId))[method](args));
-      refused(tx, contractId);
-      return await this.walletSend(tx);
-    } finally { this.wallet.disarm(); }
+    try { return await this.walletSend(await this.call(contractId, this.mum, method, args, this.mumId)); } finally { this.wallet.disarm(); }
   }
   /** Check the call before the wallet sees it, and check that what comes
    * back is the very same transaction (same hash), only signed. */
@@ -281,9 +300,7 @@ export class Chain {
   }
 
   async passkeyWrite(contractId, method, args) {
-    const tx = await busyRetry(async () => (await this.client(contractId, this.mum))[method](args));
-    refused(tx, contractId);
-    return this.passkeySend(tx);
+    return this.passkeySend(await this.call(contractId, this.mum, method, args));
   }
   /** Check the call is exactly what the app asked for and that the passkey
    * would authorise nothing else, then have the passkey sign only its
@@ -304,7 +321,7 @@ export class Chain {
     const server = (this.rpc ||= new Server(RPC));
     const raw = new TransactionBuilder(await busyRetry(() => server.getAccount(this.mum.publicKey())), { fee: INCLUSION_FEE, networkPassphrase: PASS })
       .addOperation(Operation.invokeHostFunction({ func, auth }))
-      .setTimeout(120).build();
+      .setTimeout(120 + this.behind).build();
     const sim = await busyRetry(() => server.simulateTransaction(raw));
     if (rpc.Api.isSimulationError(sim)) {
       const m = /Error\(Contract, #(\d+)\)/.exec(String(sim.error));
@@ -348,9 +365,10 @@ export class Chain {
     for (let i = 0; ; i++) {
       // Resending the same signed transaction is safe: same hash, so the
       // network treats it as a duplicate, never as a second payment.
-      try { sub = await busyRetry(() => server.sendTransaction(signed)); } catch (e) {
-        // The connection dropped. It may have arrived all the same, so never
-        // say "not sent" (a second try could pay twice): resend, then look for it.
+      try { sub = await within(server.sendTransaction(signed)); } catch (e) {
+        // No answer, or an error from a server in between ("503" too: so no
+        // busyRetry here). It may have arrived all the same, so never say
+        // "not sent" (a second try could pay twice): resend, then look for it.
         console.warn("sendTransaction", e?.message);
         dropped = true;
         if (i < 3) { await sleep(1500); continue; }
@@ -369,6 +387,12 @@ export class Chain {
     if (sub.status === "ERROR" && /insufficient_?balance/i.test(plainText(sub.errorResult))) {
       throw new Error("not enough test XLM for the network fee");
     }
+    if (sub.status === "ERROR" && /too_?late/i.test(plainText(sub.errorResult))) {
+      // Approved too slowly, or this device's clock is wrong: with the ledger's
+      // time known, the next try is valid for long enough.
+      await this.clockSkew().catch(() => {});
+      throw new TooLate(`Transaction not accepted: too late (${hash})`);
+    }
     if (sub.status === "ERROR" || sub.status === "TRY_AGAIN_LATER") throw new TxFailed(`Transaction not accepted: ${sub.status.toLowerCase()} (${hash})`);
     const got = await this.await(hash, signed);
     if (!got) throw new Error(`Testnet hasn't confirmed ${hash.slice(0, 8)}… yet. It may still go through: check the balance in a minute before you try again.`);
@@ -383,12 +407,13 @@ export class Chain {
     return { hash, result, ledger: got.ledger };
   }
 
-  /** Ask about `hash` every second for 30 s, then every 2 s up to ~90 s.
-   * Returns the final response, or null if it never showed up. */
+  /** Ask about `hash` every second for 30 s, then every 2 s up to ~90 s, and a
+   * few times after that: a phone that slept has used up its time without
+   * looking. Returns the final response, or null if it never showed up. */
   async await(hash, signed) {
     const server = (this.rpc ||= new Server(RPC));
     const until = Date.now() + 90_000;
-    for (let i = 0; Date.now() < until; i++) {
+    for (let i = 0, extra = 3; Date.now() < until || extra-- > 0; i++) {
       await sleep(i < 30 ? 1000 : 2000);
       try {
         const r = await within(server.getTransaction(hash), 8000);
@@ -448,9 +473,7 @@ export class Chain {
   /** Simulate a payment: what the network would do, without sending. */
   async preview(to, amount) {
     return this.queue(this.mum, async () => {
-      // Like every other request: a time limit (no answer must not leave Send waiting for ever) and a retry when testnet is busy.
-      const tx = await busyRetry(async () => (await this.client(CONTRACTS.vault, this.mum, this.sourceOf(this.mum))).pay({ owner: this.mumId, to, amount: usd(amount) }));
-      refused(tx, CONTRACTS.vault);
+      const tx = await this.call(CONTRACTS.vault, this.mum, "pay", { owner: this.mumId, to, amount: usd(amount) }, this.sourceOf(this.mum));
       return { tx, result: unwrap(tx.result) };
     });
   }
@@ -493,7 +516,9 @@ export class Chain {
   async clockSkew() {
     const r = await busyRetry(() => (this.rpc ||= new Server(RPC)).getTransaction("0".repeat(64)));
     const d = Number(r.latestLedgerCloseTime) - Date.now() / 1000;
-    return Number.isFinite(d) ? d : 0;
+    if (!Number.isFinite(d)) return 0;
+    this.behind = Math.min(Math.max(0, Math.ceil(d)), 86_400); // a day at most: never sign something valid for years
+    return d;
   }
   radar() { return this.read(CONTRACTS.firewall, "radar", {}); }
 }
@@ -621,4 +646,6 @@ export class ContractError extends Error {
   }
 }
 export class TxFailed extends Error {}
+/** Refused because its time limit had passed on the ledger's clock. */
+export class TooLate extends TxFailed {}
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

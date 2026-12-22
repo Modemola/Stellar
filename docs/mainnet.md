@@ -4,10 +4,10 @@ Pause runs on testnet. Nothing of ours is on mainnet yet. This page says what wo
 
 ## Why we're staying on testnet for now
 
-Uploading the contracts is the cheap part: about 61 XLM (below). A launch we could stand behind costs far more, and we have no funding yet. So we chose to stay on testnet until a grant pays for doing it properly:
+Uploading the contracts is the cheap part: about 68 XLM (below). A launch we could stand behind costs far more, and we have no funding yet. So we chose to stay on testnet until a grant pays for doing it properly:
 
 1. **The vault would hold people's savings, and nobody outside the team has audited it.** An audit is the largest cost by far: Stellar's Audit Bank reports [over 40 audits for more than $3 million](https://stellar.org/blog/developers/soroban-security-audit-bank-raising-the-standard-for-smart-contract-security), which averages about $75,000 each. We can't pay that ourselves, and we won't ask families to trust an unaudited vault.
-2. **The bills keep coming.** Storage rent (about 186 XLM a year), a paid network provider and a scheduled job to keep the rent topped up all need someone to pay for them every month, not once.
+2. **The bills keep coming.** Storage rent (about 206 XLM a year), a paid network provider and a scheduled job to keep the rent topped up all need someone to pay for them every month, not once.
 3. **An empty firewall helps nobody.** Its value is the warnings in it. Without a partner wallet, a mainnet copy would be an address to point at, not a product.
 4. **Testnet already shows what we claim.** The same contract code runs there, with every rule on, and every claim links to a transaction, a contract or a command.
 
@@ -21,15 +21,15 @@ After `stellar contract build`, `cd scripts && npm ci && npm run mainnet-cost` a
 
 | Contract | Upload, with the first 120 days of rent | Rent per year after that |
 |---|---|---|
-| `firewall` | 22.3 XLM | about 68 XLM |
-| `vault` | 38.8 XLM | about 118 XLM |
-| **Together** | **61.1 XLM** | **about 186 XLM** |
+| `firewall` | 22.1 XLM | about 67 XLM |
+| `vault` | 45.7 XLM | about 139 XLM |
+| **Together** | **67.8 XLM** | **about 206 XLM** |
 
 These are the network's quotes, which include a safety margin (on testnet, the firewall upload offered 12.5 XLM and was [charged 10.8](https://stellar.expert/explorer/testnet/tx/6c259986bd2bb5921ca1dfe8999a31d9d1fce745cdbeeb2bc7688135970a8847)). Creating the contracts, the council account and the roles adds a few XLM.
 
 - **Asking for a verdict is free.** `check` runs as a simulation: no fee, no signature. That is all a wallet needs to warn its users.
 - **Storage rent has to be prepaid by someone.** A contract's code pays rent, and ours top it up when called, at the caller's expense. On testnet we found that a quiet spell lands on the next visitor: a vault left idle for a day and a half would have charged 4.6 XLM to open instead of 0.4. Now `npm run renew` prepays everything to the network's maximum of 180 days, and `npm run verify` fails if it runs low. On mainnet that is one scheduled job.
-- **The rate can rise.** Mainnet charges the minimum rent today because its stored data (1.6 GB) is well under its target (3 GB). Testnet passed its own target on Dec 22 and charged about 2,500 times as much that afternoon, still climbing. Mainnet would do the same if it filled up, so whoever pays the rent has to watch this.
+- **The rate can rise.** Mainnet charges the minimum rent today because its stored data (1.6 GB) is well under its target (3 GB). Testnet passed its own target on Dec 22 and charged about 2,500 times as much that afternoon, until the network raised the target that evening. Mainnet would do the same if it filled up, so whoever pays the rent has to watch this.
 
 ## What stays the same, and what changes
 

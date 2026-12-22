@@ -42,6 +42,7 @@ group("describe(error)", () => {
     expect(describe(coded(9))).toMatch(/20 payments paused/);
     expect(describe(coded(6))).toBe("That payment was already settled.");
     expect(describe(coded(1, CONTRACTS.faucet))).toMatch(/faucet/);
+    expect(describe(coded(2, CONTRACTS.faucet))).toMatch(/all of today's test dollars/);
     expect(describe(coded(15))).toMatch(/\$100 stays in Ada's vault/);
     expect(describe(coded(16))).toMatch(/can block straight away/);
   });
@@ -51,6 +52,10 @@ group("describe(error)", () => {
   it("turns network failures into the offline message", () => {
     expect(describe(new TypeError("Failed to fetch"))).toBe(OFFLINE);
     expect(describe(new Error("NetworkError when attempting to fetch resource."))).toBe(OFFLINE);
+    for (const safari of [new Error("Load failed"), new TypeError("Load failed")]) expect(describe(safari)).toBe(OFFLINE);
+  });
+  it("doesn't blame the connection when the account can't pay the network fee", () => {
+    expect(describe(new Error("not enough test XLM for the network fee"))).toMatch(/enough test XLM.*Friendbot.*Nothing was sent/);
   });
   it("never shows [object Object], undefined or an empty sentence", () => {
     for (const e of [{}, { code: -32600 }, null, undefined, new Error(""), "", Object.create(null)]) {
@@ -101,7 +106,7 @@ group("saved sessions", () => {
   const good = () => ({ vault: CONTRACTS.vault, mum: Keypair.random().secret(), tolu: Keypair.random().secret(), stage: "medicine", log: [], done: ["accounts"] });
   it("accept a well-formed session", () => expect(validSession(good())).toBe(true));
   it("reject damaged ones, so the page starts fresh instead of going blank", () => {
-    for (const bad of [{ ...good(), mum: "S123" }, { ...good(), tolu: undefined }, { ...good(), log: null }, { ...good(), stage: 3 }, { ...good(), done: "x" }]) {
+    for (const bad of [{ ...good(), mum: "S123" }, { ...good(), tolu: undefined }, { ...good(), log: null }, { ...good(), log: [null] }, { ...good(), stage: 3 }, { ...good(), done: "x" }]) {
       expect(validSession(bad)).toBe(false);
     }
   });

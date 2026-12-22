@@ -308,7 +308,7 @@ New visitors could not finish set-up: "Testnet asked for an unusually high fee (
 
 **Found on the way, and older than the spike.** Friendbot sometimes answers "timed out" for an account it did fill. Asked again, it now says "account already funded", which the app didn't recognise, so set-up stopped and blamed Friendbot. Both wordings now count as a yes, and a refused request is tried four times.
 
-**What is left.** Deploying your own copy with `npm run deploy` uploads contract code, which is far larger than a visitor's record: about 6,500 test XLM in all on the morning of Dec 22 and 13,500 that afternoon, and growing at the same pace, so within days it will pass what the script can gather (80,000 at a time) and will stop with a message saying so. The live demo and the app run from a clone don't need it: the deployed contracts have their rent paid for about 180 days.
+**What is left.** Deploying your own copy with `npm run deploy` uploads contract code, which is far larger than a visitor's record: about 6,500 test XLM in all on the morning of Dec 22 and 13,500 that afternoon, and growing at the same pace, so within days it would pass what the script can gather (80,000 at a time) and stop with a message saying so. (That evening testnet raised its storage target from 7 to 9 GB and the price fell to about 25 test XLM; at the current growth it fills up again in about three days.) The live demo and the app run from a clone don't need it: the deployed contracts have their rent paid for about 180 days.
 
 ## Accessibility, broken networks and odd input (Dec 22)
 
