@@ -3,8 +3,10 @@
 //! Hands out a fixed amount of a testnet token so anyone (a judge, a tester)
 //! can try Pause with no setup. The faucet contract is the token's admin, so
 //! no issuer key is needed after deployment. Each address can claim once
-//! per cooldown, and the total minted per day is capped: draining it with
-//! fresh addresses can only stop it until the next day, never for good.
+//! per cooldown, and must sign for it. The total minted per day is capped, far
+//! above what visitors use: whoever drains the cap stops every new visitor
+//! until the next day, so it has to be out of reach for one person (see
+//! `FAUCET` in scripts/deploy.mjs).
 //!
 //! `fund_vault` puts the test dollars straight into an owner's Pause vault
 //! in one transaction, so a new user needs no trustline and no extra steps.
@@ -72,8 +74,11 @@ impl FaucetContract {
         s.set(&Key::Minted, &0i128);
     }
 
-    /// Mint the faucet amount to `to`. Returns the amount.
+    /// Mint the faucet amount to `to`, who must ask for it themselves:
+    /// otherwise anyone could use up somebody else's turn, or the day's limit
+    /// in the name of addresses that don't exist. Returns the amount.
     pub fn claim(env: Env, to: Address) -> Result<i128, Error> {
+        to.require_auth();
         let amount = Self::take(&env, &to)?;
         StellarAssetClient::new(&env, &Self::token(&env)).mint(&to, &amount);
         Ok(amount)

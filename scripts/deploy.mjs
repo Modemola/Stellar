@@ -45,7 +45,10 @@ const VAULT_CONFIG = {
 };
 const ROLE_DELAY = 60n; // a new vault, attester or vouch counts only after this long
 const MIN_FLAG = dollars(50); // smallest payment that counts as a signal (a flag or a vouch)
-const FAUCET = { amount: dollars(2000), cooldown: 3600n, cap: dollars(2_000_000) }; // cap is per day
+// The cap is per day. Whoever drains it stops every new visitor until the next
+// day, so it must be out of reach: $2 million was 1,000 claims, 12 transactions
+// and about 420 free test XLM. This is a million claims, and the dollars are play money.
+const FAUCET = { amount: dollars(2000), cooldown: 3600n, cap: dollars(2_000_000_000) };
 
 const out = { network: "testnet", rpc: RPC_URL, deployedAt: new Date().toISOString(), txs: {} };
 const log = (k, hash) => {
@@ -174,7 +177,7 @@ Object.assign(out, {
     firewallMinFlagUsd: 50,
     firewallRoleDelaySecs: Number(ROLE_DELAY),
     faucetUsdPerClaim: 2000,
-    faucetUsdPerDay: 2_000_000,
+    faucetUsdPerDay: Number(FAUCET.cap) / 1e7,
     knownAfterFamilies: 3,
     knownCautionFamilies: 2, // a known recipient needs 2 families' blocks to be paused; a stranger 1
     note: "Every rule is on; testnet clocks and amounts are scaled down so the story fits in minutes. Realistic values (as in the contract tests): 1h/24h holds, 24h settings delay (and a new guardian's settling-in time), a family's block counts after 2 payments and 7 days with $200 in the vault without a break, 7-day delay before a new vault, attester or vouch counts. Anti-smear limits are the real values: warnings about 3 accounts and 10 new vouches per family per 30 days, stake locked 30 days after a counted block; a recipient is 'known' after 3 established families with distinct guardians each paid it at least $50, and a known recipient is paused only after blocks from 2 distinct families (a stranger after 1). Vault rules are fixed at deploy (no admin, no upgrade).",
