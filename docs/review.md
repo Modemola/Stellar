@@ -285,7 +285,7 @@ New visitors could not finish set-up: "Testnet asked for an unusually high fee (
 
 **First fix, the same hour:** the limit went to 400 test XLM. Test XLM is free and each account here starts with 10,000 of it, so on testnet the limit only has to stop an absurd fee. Mainnet has its own storage target and prices and would need a tight limit.
 
-**Second fix, because the first runs out.** Testnet was growing by about 27 MB an hour. At that pace the fee would pass 429 XLM, the most an ordinary transaction's fee field can hold, within a day, and the SDK can't even assemble such a transaction. Past 150 XLM the app now lets Ada sign with a fee of 100 stroops, and Tolu's throwaway key in the same browser pays the real fee through a fee-bump transaction, whose field is far larger (`apps/family/src/fees.js`). The app's limit is now 4,000 test XLM.
+**Second fix, because the first runs out.** Testnet was growing by about 27 MB an hour. At that pace the fee would pass 429 XLM, the most an ordinary transaction's fee field can hold, within a day, and the SDK can't even assemble such a transaction. Past 150 XLM the app now lets Ada sign with a fee of 100 stroops, and Tolu's throwaway key in the same browser pays the real fee through a fee-bump transaction, whose field is far larger (`apps/family/src/fees.js`). The app's limit went to 4,000 test XLM.
 
 | Check | Result |
 |---|---|
@@ -293,7 +293,22 @@ New visitors could not finish set-up: "Testnet asked for an unusually high fee (
 | The full story, the passkey story and both wallet stories with every fee forced through a fee-bump (`e2e/bigfee.cjs`) | Pass on testnet |
 | Unit tests: the big fee is set aside, the signed call inside is unchanged, the limit still refuses | Pass |
 
-**What is left.** Creating a *passkey* wallet goes through the passkey kit, which pays in the ordinary way, so that option would stop above 429 XLM. So would deploying your own copy of the contracts with `npm run deploy`: contract code is large, and its rent rises by the same factor. The deployed contracts have their rent paid for about 180 days, so the live demo needs neither.
+**Third fix, to last past the deadline.** `npm run health` reads testnet's storage and works out the price ahead: opening a vault cost 88 test XLM on Dec 22 and, if testnet keeps growing by about 600 MB a day, will cost about 5,000 on Dec 29. A whole story costs roughly two and a half times that, more than one account's free 10,000.
+
+- When the throwaway account that pays big fees runs short, it asks Friendbot for up to eight new accounts and merges them into itself, in one transaction. The visitor sees only a slightly longer wait.
+- The app offers half as much again as the estimate instead of double (only the real price is charged), and its limit is now 60,000 test XLM a call, so opening a vault works up to a price of 40,000.
+- The passkey wallet is now sent by the app instead of the passkey kit, so it takes the same route. Before the fee key signs, the app checks it is one new contract running the audited smart-account code, with that one passkey as its only signer and no policies. The kit then verifies the wallet's creation on the ledger, as before.
+- The scripts share the same code (`apps/family/src/fees.js`), so `npm run renew` and `npm run seed` keep working too.
+
+| Check | Result |
+|---|---|
+| Story, passkey and web wallet with testnet quoting 6,000 XLM a call (`FEE=6000`, `e2e/bigfee.cjs`) | Pass on testnet, with one top-up each |
+| The same with 600 XLM a call: story, passkey, extension wallet | Pass on testnet, no top-up needed |
+| Unit tests: tops up once with enough for the next call, never counts the same money twice, stops at its limit and says why, refuses a wallet with other code, a second signer, another verifier or a policy | Pass |
+
+**Found on the way, and older than the spike.** Friendbot sometimes answers "timed out" for an account it did fill. Asked again, it now says "account already funded", which the app didn't recognise, so set-up stopped and blamed Friendbot. Both wordings now count as a yes, and a refused request is tried four times.
+
+**What is left.** Deploying your own copy with `npm run deploy` uploads contract code, which is far larger than a visitor's record: about 6,500 test XLM in all on Dec 22, and growing at the same pace, so within days it will pass what the script can gather (80,000 at a time) and will stop with a message saying so. The live demo and the app run from a clone don't need it: the deployed contracts have their rent paid for about 180 days.
 
 ## Accessibility, broken networks and odd input (Dec 22)
 
