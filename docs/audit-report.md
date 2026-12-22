@@ -261,12 +261,12 @@ Speed, both builds side by side on the same quiet machine, CPU slowed 4×:
 
 **Load tests.** There is no server of ours to load: the site is static files, and everything else is public testnet, which isn't ours to flood. Tested instead: how the app behaves when testnet is slow, silent, wrong, full or says "too many requests".
 
-**Soak.** Three bots at a time (a slowed phone, a desktop that also goes offline and starts over, and the other-wallet page fed with hostile input) used every screen at random on real testnet: twice 12 minutes side by side, then 10 minutes on the final build, about 5,100 actions in all. No page error, no stuck button; over the 6 to 7 minutes compared, memory after a forced clean-up grew by 0.25 to 0.67 MB, and no listeners piled up.
+**Soak.** Three bots at a time (a slowed phone, a desktop that also goes offline and starts over, and the other-wallet page fed with hostile input) used every screen at random on real testnet: twice 12 minutes side by side, then twice 10 minutes, the last time on exactly the build in this branch, about 6,600 actions in all. No page error, no stuck button; over the 6 to 7 minutes compared, memory after a forced clean-up grew by 0.25 to 0.67 MB, and no listeners piled up.
 
 ## 5. Checked and fine
 
 - **Money:** 66,000 random steps against a separate model of the rules, plus the tests that compare the books with the token's own ledger after every step. No way found to take, lose or lock money, in any contract.
-- **Every journey, on the final build and the final contracts, on real testnet:** the story on a phone and a desktop; passkey (7 prompts, the authenticator's own count agrees); extension wallet; the real web wallet; undo, let through, pause runs out, reload while paused, while ringing and during set-up, going offline.
+- **Every journey, on the final build and the final contracts, on real testnet:** the story on a phone and a desktop; passkey (7 prompts, the authenticator's own count agrees); extension wallet; the real web wallet (two of six runs that evening stopped on that wallet's own page, which didn't show its button within 30 seconds; the app wasn't involved, and the next two runs passed); undo, let through, pause runs out, reload while paused, while ringing and during set-up, going offline.
 - **Every error and empty state:** 56 checks (no network, silent network, a login page instead of testnet, server errors, wiped testnet, wrong, mistyped and secret keys pasted, no JavaScript).
 - **Accessibility:** 16 states each on a 390 px phone (light), a 1280 px desktop (dark) and a 320 px phone (dark): no violations, focus never lost. No sideways scrolling at 200% and 400% zoom; readable in forced colours; nothing moves with reduced motion on.
 - **A visitor who comes back from the previous deployment** gets a fresh start without an error.
