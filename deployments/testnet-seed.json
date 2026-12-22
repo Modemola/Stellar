@@ -1,80 +1,80 @@
 {
-  "ranAt": "2026-12-21T21:19:49.760Z",
+  "ranAt": "2026-12-22T04:15:35.421Z",
   "purpose": "Three established families with distinct guardians pay the demo pharmacy $60 each, so it is known to the network.",
-  "pharmacy": "GAW6KZ755GHN3VHZGCEKHTDY2G5JA6WME52NIFNZ6XM4LAARXQGZZCUM",
+  "pharmacy": "GBLUA7W47R2UXQ4GG7I7KH2IBNETP2YYCB3KBWYWXUIPHUVE376QYS2Y",
   "vouches": 3,
   "steps": [
     {
       "what": "family 1: opens a vault",
-      "tx": "0d90b9bec1b8455302c292a0b12487501e671b6649ddad37e538420a3d403e03"
+      "tx": "fdb966863f77140ad87d52cc1ff42eacb855fec29078636863ed8b64f12a0308"
     },
     {
       "what": "family 1: $2,000 from the test faucet",
-      "tx": "cc5c9b4823b045d5a5af0af89338de55ec11e735ec23fe631ec56e578a6010d6"
+      "tx": "9c231a426f2b9b01b30c3073d95b3fac29b05f5c92584486f89037c04e1870ec"
     },
     {
       "what": "family 1: guardian accepts",
-      "tx": "abba73bcb9918f44a5c3373fe9447083666d39007a5f9fe896efe8a49585b38a"
+      "tx": "fa0a469c06efe06a943d59ba96334229a34651bf1fc30817855128d99b0cbc1b"
     },
     {
       "what": "family 1: first payment, $20",
-      "tx": "cad4ed80ab22ed82f74911e16f42dc6dfc990a3138155296866fec7848556c83"
+      "tx": "28ec8321e71e09d8150a6ed73443b6167c351146933a7cee1241d867b31f4dda"
     },
     {
       "what": "family 2: opens a vault",
-      "tx": "cc64ece50c8c1a471200fd394a1ca908463f36e75ad9c964298403f0b7a4fd46"
+      "tx": "2a8ba165e9a26ad7f58e5ab84c74de8c88abe04a4da5d15831ffc262c6542fe3"
     },
     {
       "what": "family 2: $2,000 from the test faucet",
-      "tx": "08fc1d549a8559e9029b4379afcad5674c61a72beb26ad42cb9b2cb570a82afe"
+      "tx": "1496f9e30bb3b4155f1c9871e9f06d3a35e72f54cf4db31e594042ae047aaabc"
     },
     {
       "what": "family 2: guardian accepts",
-      "tx": "34a8096a8611e95ed95869afbb7f12bf030ca58c4b7ab94a48e3d1f1bf6bca01"
+      "tx": "a1bbd18435bb75e30ba5d7dac9190bac94a557de28a680c930567e717cbc4bc0"
     },
     {
       "what": "family 2: first payment, $20",
-      "tx": "86735b7e538e0b56b5e1d50576fc248571254c8cd07ff93871b4c4c442d361ba"
+      "tx": "60d0b57b1ea7995b18cee097ad37e0aef100eeea8d2ae301aed2b52e918c8296"
     },
     {
       "what": "family 3: opens a vault",
-      "tx": "f5c34b2ce8d3ee55ac9d0171eac9a46eee432b53d1b2a7b9c008f926d459564f"
+      "tx": "0a9a418b1e5e0cc6ca335d3d29b5dca90504537ec20ece0099e8e55b70dfe029"
     },
     {
       "what": "family 3: $2,000 from the test faucet",
-      "tx": "32b099dacac5dced71949f6c463e3d1d91c5e884f366e8153fb96ca7d10e67f2"
+      "tx": "2066872d760a07e4f4fa7c4ddfbd8287badec90ad073245a4b6ab8d78af0a66a"
     },
     {
       "what": "family 3: guardian accepts",
-      "tx": "c8ec8d1aa27fe8afd542d611c292f2ee79591a104a7eec02eab4f31d64edb0cf"
+      "tx": "7a8d582aba597c65b4b473022c42eb4ba30109baa383f0c00df9c65abe3b93bd"
     },
     {
       "what": "family 3: first payment, $20",
-      "tx": "df9c93e69e3a6ceeca95397057f4e071c514b79cf28376ba6361fffdc306d0ff"
+      "tx": "c445148c7ed2e7794d19da83ea60eacd372f2cb2a5d6c4ef7ccddf6751e8b944"
     },
     {
       "what": "family 1: established, pays the pharmacy $60 (short pause: new to the network)",
-      "tx": "edd8fe8a4e963380b84f9d246ab44668045cd7cef2d9059560186f5388c296dc"
+      "tx": "6b98139ec63a7bc405b9e4333148037105650ca82a16b408f5d2836a2a425073"
     },
     {
       "what": "family 2: established, pays the pharmacy $60 (short pause: new to the network)",
-      "tx": "3983b83926421aa2af6f66e177dc2264c0eea89c70cdf4ec0addd6b8bd3c49ed"
+      "tx": "2d2cc3c7638c3215513d9dae6e575e3ad61caa329daab97ea1261165cd4c0f52"
     },
     {
       "what": "family 3: established, pays the pharmacy $60 (short pause: new to the network)",
-      "tx": "d21f6133b6f3012e80d00e38fe17bd7479295fb81a6b3f291bb8bd9095723d55"
+      "tx": "73d9cfb6fd756198b5a0be9a6e36618e70dc940aba2eca2ee3456fd31e17a042"
     },
     {
       "what": "family 1: pause over, payment released (vouches)",
-      "tx": "d4fd581463b765625acb85ca6878a0b706290838587ccf7b9db5a3fb2363908e"
+      "tx": "117f78af7c6f418d358e56332924f0b95494060a8f495b80f026a37408b1ea28"
     },
     {
       "what": "family 2: pause over, payment released (vouches)",
-      "tx": "cd52f6b541f24d8958a0441761f7cba05afe902de274daaaf7754af7a1d75621"
+      "tx": "89e66fc5a69d05ecc475dca8baf31b857f83977b068c6803578486bd6111da3e"
     },
     {
       "what": "family 3: pause over, payment released (vouches)",
-      "tx": "6c9707708f99c7a113b175a80e5701ab872c02bb0c2275182060e913ed28a9d3"
+      "tx": "f422e0ae900693aac568544ddb1f804c01f716bc324aaa1c173d7d4622e447d3"
     }
   ]
 }

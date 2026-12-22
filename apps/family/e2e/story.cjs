@@ -131,7 +131,8 @@ const shots = process.env.SHOTS || "";
   }
   const wp = await ctx.newPage();
   await wp.goto(link);
-  await wp.waitForSelector("#wverdict.lv2", { timeout: 40000 });
+  // Danger from 3 families' blocks; before that (a fresh deployment), caution.
+  await wp.waitForSelector("#wverdict.lv2, #wverdict.lv1", { timeout: 40000 });
   mark("warning link opens: " + (await wp.locator("#whead").textContent()) + " · " + (await wp.locator("#wfacts").textContent()).slice(0, 70));
   if (shots) await wp.screenshot({ path: `${shots}/${W}-7warn.png`, fullPage: true });
   await wp.close();

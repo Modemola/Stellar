@@ -2,15 +2,15 @@
 
 When a scammer talks someone into sending money, Pause holds the payment, a family member blocks it, and **that one block warns every Stellar wallet** about the scammer. It runs on Stellar testnet today.
 
-![Left: Tolu's phone after she blocks a $900 "Bank Security Team" scam: "You stopped a $900 scam. Your block joins 32+ families on Stellar", with a red "Share the warning" button. Right: the picture it shares: "DANGER. Don't pay Bank Security Team. Blocked by 32+ families on Stellar. Check it live: modemola.github.io/Stellar/warn".](docs/img/block.png)
+![Left: Tolu's phone after she blocks a $900 "Bank Security Team" scam: "You stopped a $900 scam. Now flagged by 19 families on Stellar", with a red "Share the warning" button. Right: the picture it shares: "DANGER. Don't pay Bank Security Team. Blocked by 19 families on Stellar. Check it live: modemola.github.io/Stellar/warn".](docs/img/block.png)
 
 *Real screens from the live app. Tolu blocks a $900 "bank" scam from her own phone, the money goes back to her mother Ada, and the account is flagged for every wallet that checks the shared firewall. Then she shares the warning: a link that asks the firewall live when anyone opens it.*
 
 **The 60-second tour**
 
-1. Open **https://modemola.github.io/Stellar/**. Within about 2 seconds a card reads the shared firewall live and shows the verdict, **DANGER**: "Bank Security Team" is flagged by 32+ families (most from our own test runs).
+1. Open **https://modemola.github.io/Stellar/**. Within about 2 seconds a card reads the shared firewall live and shows the verdict, **DANGER**: "Bank Security Team" is flagged by every family that has blocked it, about 20 on Dec 22, all from our own test runs (the count grows with each run).
 2. Play Ada's story (under a minute): press **Send** for the pharmacy (already filled in; it goes at once), answer the fake bank's call, send $900 (it pauses), then tap **Go to Tolu's phone** and **Block**.
-3. Tap **Share the warning**. You get a link and a picture for any chat. Whoever opens the link sees the network's live answer, not the sender's word: [open one now](https://modemola.github.io/Stellar/warn.html?a=GDIA7RDPVJ2X27UQJ3OZE4MYSRYI7JV3T6YCJCA3AW77UTU3XT35IHWO).
+3. Tap **Share the warning**. You get a link and a picture for any chat. Whoever opens the link sees the network's live answer, not the sender's word: [open one now](https://modemola.github.io/Stellar/warn.html?a=GAPKNLWFTBV2525RKHC67MLNZAADNQ3RBNQK4JI3UDPBRHNYOJ3YEJ22).
 4. Tap **What another wallet sees**: a wallet that never met Ada checks the same account and gets the warning.
 
 Contract IDs and transactions are in [What's on testnet](#whats-on-testnet). `./check.sh --chain` runs every test and confirms the deployed contracts are this code.
@@ -55,9 +55,9 @@ A three-step strip at the top ("The network checks", "Risky payments pause", "On
 
 | Piece | What it does | Contract |
 |---|---|---|
-| `firewall` | Shared scam-signal registry. `check(recipient, amount, typical, balance)` returns **clear / caution / danger**, and the strongest signal wins. The signals: distinct families who blocked payments to that recipient (last 30 days), "new to the network" (fewer than 3 established families have paid it), and "unusual amount for you". Only registered vaults can add flags. | [`CAIOKK7Q…HHHGMNEX`](https://stellar.expert/explorer/testnet/contract/CAIOKK7Q7XDGW7J3LI7HJWQZ764LKBVJP3IW6XGUCEBPZQIEHHHGMNEX) |
-| `vault` | Holds money. Clear payments go at once; risky ones wait. The owner can undo; the guardian can block (money returns, recipient is flagged) or approve early; if nobody acts, the payment goes through when the timer ends. No admin, and its rules are fixed at deploy. | [`CAENYACX…VZAYWMFU`](https://stellar.expert/explorer/testnet/contract/CAENYACXRYONL5LFFCC6R3MKPWCEX26Z7H6XGN3GVMJKAMOIVZAYWMFU) |
-| `faucet` | Test dollars (USDP) for anyone. `fund_vault` puts them straight into a vault in one transaction. It is the token's only minter: the issuer account is locked. | [`CBY2PVY3…FEJPOFOZ`](https://stellar.expert/explorer/testnet/contract/CBY2PVY3A273NIWCXXLFMJMA3E5L6CPSPAUCEBAJ6EADMYIIFEJPOFOZ) |
+| `firewall` | Shared scam-signal registry. `check(recipient, amount, typical, balance)` returns **clear / caution / danger**, and the strongest signal wins. The signals: distinct families who blocked payments to that recipient (last 30 days; one is enough for a stranger, but an account families already pay needs two), "new to the network" (fewer than 3 established families have paid it), and "unusual amount for you". Only registered vaults can add flags. | [`CC54KJDQ…CKAF4XMN`](https://stellar.expert/explorer/testnet/contract/CC54KJDQYPTRLTI3DXWBROGSOK6N775A4ENOPT7XN3XGWHXOCKAF4XMN) |
+| `vault` | Holds money. Clear payments go at once; risky ones wait. The owner can undo; the guardian can block (money returns, recipient is flagged) or approve early; if nobody acts, the payment goes through when the timer ends. No admin, and its rules are fixed at deploy. | [`CCXUJAH2…IN2BVM3S`](https://stellar.expert/explorer/testnet/contract/CCXUJAH2AG5QIZSFHOXZQT44QQNRKOPEJRKODGENQ6OBCNQ7IN2BVM3S) |
+| `faucet` | Test dollars (USDP) for anyone. `fund_vault` puts them straight into a vault in one transaction. It is the token's only minter: the issuer account is locked. | [`CDSEC5F2…IIQJ5JVZ`](https://stellar.expert/explorer/testnet/contract/CDSEC5F2R4HQ3QMTZONP4DYMC6O2R6MK5AF4JSS6JOZX7C53IIQJ5JVZ) |
 
 All IDs and deployment transactions are in [`deployments/testnet.json`](deployments/testnet.json).
 
@@ -72,15 +72,16 @@ All IDs and deployment transactions are in [`deployments/testnet.json`](deployme
 ### Proof, transaction by transaction
 
 - [`scripts/smoke.mjs`](scripts/smoke.mjs) replays the story with fresh accounts. Latest run: [`deployments/testnet-smoke.json`](deployments/testnet-smoke.json). It covers:
-  - $300 to an account no established family has paid [paused](https://stellar.expert/explorer/testnet/tx/aadd4902ed5ae6f0d5d7495c9d40fee7e579d86319ae5559379add591454f20a), Tolu (guardian for a few seconds) refused when trying to let it through early, and Mum [undoing it](https://stellar.expert/explorer/testnet/tx/ceb6054338098a174da855622420ca27775680ebff7a7e982fd71ff47d3654f4);
-  - a $30 payment [sent at once](https://stellar.expert/explorer/testnet/tx/36298c5d0a9fcd9df93624f04720c2241400c64c3ef5c22836a8f91ed56b5a11);
-  - a brand-new sock-puppet account [trying and failing](https://stellar.expert/explorer/testnet/tx/f5f77d9ae331cbb9c08536ced8529027dbc48656c6eebac64a63f6a4c8a7439b) to flag the pharmacy;
-  - the $900 scam payment [paused as danger](https://stellar.expert/explorer/testnet/tx/237fc69d8b1a34d47e417b9645f15f2b0bf08ebd71a65b27542487c777da2e8c);
-  - Tolu's [block, which flags the scammer](https://stellar.expert/explorer/testnet/tx/8da04a7370be7146f37622acf220829723bbe94bf0aae0639c81567216077eeb);
+  - $300 to an account no established family has paid [paused](https://stellar.expert/explorer/testnet/tx/f8c51622934435bad7efbd7dc89a39b6bef31c520deb87329cfec7ee56f158c5), Tolu (guardian for a few seconds) refused when trying to let it through early, and Mum [undoing it](https://stellar.expert/explorer/testnet/tx/7fab4b13fe531b5c83037d6674f4fcba6c3d8698cf58bd74056e4d0a829dda37);
+  - a $30 payment [sent at once](https://stellar.expert/explorer/testnet/tx/6d07597a05d2211e2a23ad64a57af0520fa9be1f1adc1f7a0693953e15029a3f);
+  - a brand-new sock-puppet account [trying and failing](https://stellar.expert/explorer/testnet/tx/385313955fdb402d598dbfa941d85c00427f9ec9602e6ab5af3183676b2fc47f) to flag the pharmacy;
+  - the $900 scam payment [paused as danger](https://stellar.expert/explorer/testnet/tx/226b990c7fa26242de83992a1d0dd0d60a3d5c3ad303f971add344e8a80bbf99);
+  - Tolu's [block, which flags the scammer](https://stellar.expert/explorer/testnet/tx/4dd32d537398f7616811424878e840c038115fe882f5d1b69c91dca3f78135b1);
   - a second wallet's `check` seeing the flag.
-- **The demo's pharmacy and its "Bank Security Team" scam account are testnet accounts our own deploy script created** ([pharmacy](https://stellar.expert/explorer/testnet/tx/f4de1e5fda2c9ea10d73d54a014e365fa5ed954e44c1bee24a1b8fea05c79cc4), [scam account](https://stellar.expert/explorer/testnet/tx/b75e05bb0706cd2658cdca217a66f411b89c9be42f5ff5cc8d2dc96cbd70e113)). They only receive money, and their keys were thrown away once they were set up, so no one can move money out of them. **The pharmacy was replaced on Dec 21:** our own soak test blocked a payment to the first one, and a block flags an account for 30 days with no way to undo it (by design). [`scripts/new-pharmacy.mjs`](scripts/new-pharmacy.mjs) set up a fresh one the same way and `npm run seed` gave it good standing again; the old account is listed under `retiredPayees` in `deployments/testnet.json` and shows in the radar as "retired". The soak test now can't block anyone but the scam account.
+- **The demo's pharmacy and its "Bank Security Team" scam account are testnet accounts our own deploy script created** ([pharmacy](https://stellar.expert/explorer/testnet/tx/764b7b5b5cac645a7aad9a01d5d28e750c7c434a8335f888e95c8034d0af91a8), [scam account](https://stellar.expert/explorer/testnet/tx/b07e77e32719efca24d10ffea6299c927d2d33355a3d0bc979c0e5deb6cc1eae)). They only receive money, and their keys were thrown away once they were set up, so no one can move money out of them. On Dec 21 our own soak test blocked a payment to the first demo pharmacy, and that one block paused it for every visitor. That led to the two-family rule below and a fresh deployment on Dec 22.
+- **One family can't smear a business.** [`scripts/rule.mjs`](scripts/rule.mjs) shows the rule on testnet with a fresh shop (never the demo pharmacy): three established families pay it, so it is known to the network; one family's guardian [blocks a payment to it](https://stellar.expert/explorer/testnet/tx/4563c03d53151cd5f2fb561cc1178b71dc50b6ed3431c45c10cdeb9ec1d2a4bf); an ordinary $30 still [goes straight through](https://stellar.expert/explorer/testnet/tx/ba5a98b6da4d455fb9185f234a59f4720d0a51d57465fd2230cc8d47cf92b36c) (1 flag, clear); after a second, independent family [blocks too](https://stellar.expert/explorer/testnet/tx/96aae27cc6adc323b643cbbdffb6772dee1f53a19ba5557586d6c1d53d9b1155), the same $30 [pauses as caution](https://stellar.expert/explorer/testnet/tx/e43a8b336aafe8becf1e7589c140ccd90cca73f114081ef146be988a7d3a3632). Every transaction: [`deployments/testnet-rule.json`](deployments/testnet-rule.json).
 - [`scripts/seed.mjs`](scripts/seed.mjs) gives the demo pharmacy its good standing the same way any recipient earns it: three established families with their own guardians each pay it $60 through the vault (each payment first waits the short pause, because the pharmacy is still new) ([`deployments/testnet-seed.json`](deployments/testnet-seed.json)). The scam account gets no seed: every flag on it comes from a real block in the app.
-- **Passkeys, in the app itself.** Choose the passkey during set-up and Ada's vault is owned by a passkey smart account (OpenZeppelin's audited account contract, through smart-account-kit). [`e2e/passkey.cjs`](apps/family/e2e/passkey.cjs) plays it in a real Chromium with a virtual authenticator against testnet: set-up, an instant payment, the scam pause and Tolu's block, a reload (the wallet reconnects), and an undo. That is 7 passkey signatures, and the run checks the authenticator's count. The earlier standalone test, with every transaction, is in [`deployments/testnet-passkey.json`](deployments/testnet-passkey.json) ([`docs/spike.md`](docs/spike.md)).
+- **Passkeys, in the app itself.** Choose the passkey during set-up and Ada's vault is owned by a passkey smart account (OpenZeppelin's audited account contract, through smart-account-kit). [`e2e/passkey.cjs`](apps/family/e2e/passkey.cjs) plays it in a real Chromium with a virtual authenticator against testnet: set-up, an instant payment, the scam pause and Tolu's block, a reload (the wallet reconnects), and an undo. That is 7 passkey signatures, and the run checks the authenticator's count. The earlier standalone test (run against the previous deployment, whose contracts are still on testnet), with every transaction, is in [`deployments/testnet-passkey.json`](deployments/testnet-passkey.json) ([`docs/spike.md`](docs/spike.md)).
 - **The app's end-to-end test** ([`apps/family/e2e/story.cjs`](apps/family/e2e/story.cjs)) plays the story as a first-time visitor against testnet, at phone and desktop sizes. [`e2e/paths.cjs`](apps/family/e2e/paths.cjs) covers the other paths a real user hits: undo, guardian lets it through, reload mid-pause, going offline during set-up, the pause running out on its own, and screens from 320 px to 1440 px.
 
 ### Testnet clocks
@@ -98,10 +99,10 @@ All IDs and deployment transactions are in [`deployments/testnet.json`](deployme
 
 Requirements: Rust (stable) with the `wasm32v1-none` target, [Stellar CLI](https://github.com/stellar/stellar-cli) 30+, Node 22+.
 
-**One command:** `./check.sh` runs every check CI runs, without touching testnet: the contracts' format, lint, 81 tests and wasm build, then the app's install, 34 unit tests and build. `./check.sh --chain` also confirms the deployed contracts run exactly this code. Step by step:
+**One command:** `./check.sh` runs every check CI runs, without touching testnet: the contracts' format, lint, 86 tests and wasm build, then the app's install, 41 unit tests and build. `./check.sh --chain` also confirms the deployed contracts run exactly this code. Step by step:
 
 ```sh
-cargo test                        # 81 contract tests, including the property-based ones
+cargo test                        # 86 contract tests, including the property-based ones
 stellar contract build            # the three .wasm files
 
 cd scripts && npm ci
@@ -109,11 +110,12 @@ npm run verify                    # the deployment matches this repo (see above)
 npm run smoke                     # replays the story on testnet (~1 min)
 npm run deploy                    # optional: deploy your own copy
 npm run seed                      # then: give the pharmacy its good standing
+npm run rule                      # shows on testnet that one family's block can't pause a known shop (~4 min)
 npm run new-pharmacy -- "<why>"   # only if the demo pharmacy gets flagged: a fresh one (then seed again)
 npm run check-recipient -- <G… or C…> 120   # what an AI agent runs before paying (JSON; exit 0 pay, 2 ask, 3 refuse)
 
 cd ../apps/family && npm ci
-npm test                          # 34 unit tests: error messages, signing checks (key and passkey), pinned code, saved sessions, the agent rule
+npm test                          # 41 unit tests: error messages, signing checks (key and passkey), pinned code, saved sessions, the agent rule, share links, the flag rule
 npm run dev                       # the app, at http://localhost:5200
 npm run build && npm run preview  # production build, at http://localhost:5201
 npm i -g playwright && npx playwright install chromium   # once, for the e2e scripts below
@@ -134,9 +136,10 @@ The tests check each of these (`contracts/*/src/test.rs`):
 - **New accounts get a short pause.** A payment of $50 or more to an account no established family has paid yet waits the short, undoable pause (1 hour for real). "Send half your savings to this new account now" can't go out instantly. Verified businesses and known shops aren't slowed.
 - **The strongest signal wins.** A flag can never make a risky payment look safer.
 - **Storage is bounded.** The firewall keeps the 32 newest blocks per account and drops older ones, so the app shows "32+" from there on. Danger needs only 3.
+- **One family can't smear a business.** One family's block puts a stranger (an account still new to the network) under caution, but an account that 3 established families already pay is paused only once **2 different families** have blocked it. Danger still needs 3. A scam account that buys good standing first gains little: it needs 3 established families with their own guardians, each paying it $50 or more, and is then paused after 2 blocks instead of 1. Shown on testnet by `npm run rule` (above).
 - **Flags only ever pause, never block.** A business flagged unfairly can be *verified* by a registered attester, which caps it at a short caution pause.
 - **Good standing is as hard to fake as a flag.** A recipient stops being "new to the network" only after **3** established families, with 3 different guardians, have each paid it at least $50. Dust payments count for nothing, and a family vouches for at most 10 new recipients per 30 days.
-- **Smearing costs real money, and is limited.** A family's block warns the network at most 3 times per 30 days, and after each counted block the family's stake ($100 on testnet) is locked in its vault for 30 days. Pushing one honest shop to danger takes 3 established families; one family can't smear an unlimited number of shops with the same stake.
+- **Smearing costs real money, and is limited.** A family's block warns the network at most 3 times per 30 days, and after each counted block the family's stake ($100 on testnet) is locked in its vault for 30 days. Pausing an honest shop that families already pay takes 2 established families and pushing it to danger takes 3; one family can't smear an unlimited number of shops with the same stake.
 - **Guardians can't take money.** Only the owner's signature moves funds. A guardian can't approve a payment to themselves, and blocking only returns money to the owner.
 - **Being talked out of protection is slow.** While there is a guardian, removing or replacing them waits out a delay the guardian can see, and the guardian can object once to add one more delay (time to call the owner; never a veto). Trusting a new payee always waits the delay, guardian or not, and a trusted payee still waits the short pause when the payment is a danger. Large withdrawals are held too, and "large" counts everything sent out in the last 24 hours, so splitting it into halves doesn't help.
 - **A scammer can't gain by becoming the guardian.** A new guardian can block at once (that only returns money), but can't let anything through early or approve a settings change until they have held the role for the settings delay. By then the pause has done its job.
@@ -157,7 +160,7 @@ An agent that pays on its own can be talked into paying a scammer by a web page,
 
 ```sh
 cd scripts && npm ci
-npm run -s check-recipient -- GDIA7RDPVJ2X27UQJ3OZE4MYSRYI7JV3T6YCJCA3AW77UTU3XT35IHWO 900
+npm run -s check-recipient -- GAPKNLWFTBV2525RKHC67MLNZAADNQ3RBNQK4JI3UDPBRHNYOJ3YEJ22 900
 # {"decision":"refuse","level":"danger","flags":…,"reasons":["Blocked by … families using Pause in the last 30 days"],…}   exit code 3
 ```
 
