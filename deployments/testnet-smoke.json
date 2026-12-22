@@ -1,60 +1,60 @@
 {
-  "ranAt": "2026-12-22T04:17:19.804Z",
+  "ranAt": "2026-12-22T19:35:55.296Z",
   "accounts": {
-    "mum": "GAIYP3SIWJUTZGU6R4R74JP7U6FA65JNR42FPD3LX737KTWK76XCMCC7",
-    "tolu": "GDRDXRDJKYNVSZZONNWNWNC7NCXA4H5PIZDLDXDCVYASUXYR2MQWFMVF",
-    "shop": "GDST75QI3RJBTYCAILXMTBY3FSPLRVOWIZ5NNNTRBYKRD67BD2E6TIUA",
-    "scammer": "GCJFYIG6JVA2W7IVD6BML5XUMXB2BGYUPHLUAFZMMUKUDXLBX2SPYKVG",
-    "sock": "GC4OOKRUB5RGVUSEVXMIYDROEPL3P65J6BHETXJL7TJQYFNVWDS45BTJ"
+    "mum": "GDA275MK7FNXVOGDSAQMFJUSFCBU5K6ORR6UTG732WAX5W3SZ3L2LSA4",
+    "tolu": "GBMTD6R6BI67LOIKSWVSHYBV6Q5JBY6OAFRBJNHMEYRQ3JQ35YRITEWD",
+    "shop": "GAKNMR4PJ5GLCSO2CS7HJ2PNB5IZXFB3OWPXAFSA3ZEVWNNSZJ5FRFS3",
+    "scammer": "GD77CHDQL5GA4KN7F36S35DPLRSHRI7VW7JKGRCN2HHY6SNUT3VFSTOG",
+    "sock": "GD2RZPXBXG5VWXMP3VGGATL2TLEZLUUNDHTDFYFZAWH6Z4MOARQIZXLV"
   },
   "steps": [
     {
       "what": "Mum claims $2,000 test dollars",
-      "tx": "55214a0daa992a1f4cbad3f3d92aa4448eb855c526476f4484b2f961cc5cc64d"
+      "tx": "30ebdf8e1229bfee65a0599ab8bc7f05329966289a989c83b86301c2f30c5f38"
     },
     {
       "what": "Mum opens a Pause vault",
-      "tx": "4e12c3f50f4b49e4cf4c87d81229e132f533a642f856870192397fee9eb476b2"
+      "tx": "d7d6d4d95e21a8887cddd9078845eb1c09363ddc5ded2592412baaddfe54558a"
     },
     {
       "what": "Mum deposits $1,240",
-      "tx": "acc1b9ef802f7b77e171297f808a1691b9963ca5af2ba767bdcc995f1e582228"
+      "tx": "b051d811494d1c6b2e9e7204547f6f1e2c620bf3202cbdce209caed599c25b58"
     },
     {
       "what": "Mum invites Tolu as guardian",
-      "tx": "f33ee2899995d717e84dd72e782607f87f95bce37f72c0c41567ec18887fa215"
+      "tx": "8681c3a4438692bb0aea0245ca71063c0608b42d643b641b7b417d9f0ec4fe4f"
     },
     {
       "what": "Tolu accepts",
-      "tx": "2f10c61f244fb9190b6081d4e163bd95f8947e17f48577deb472926ff5d8595d"
+      "tx": "7f7e8dd372803ca54fd669daa3f5202eda0f9dcba269cf1c9e33f2d9f4d83d22"
     },
     {
       "what": "Mum sends $300 to an account nobody established has paid: PAUSED",
-      "tx": "f8c51622934435bad7efbd7dc89a39b6bef31c520deb87329cfec7ee56f158c5"
+      "tx": "c0ae5a7dab925117600a6ecd69447c2d46f48ec9280c9deee4af57f545e5b070"
     },
     {
       "what": "Mum undoes it: the $300 is back",
-      "tx": "7fab4b13fe531b5c83037d6674f4fcba6c3d8698cf58bd74056e4d0a829dda37"
+      "tx": "7de3139e705be7e512a7530f3e3589b30f544e3a7b23d5d8427399a146d747e9"
     },
     {
       "what": "Mum pays the pharmacy $30: sent at once",
-      "tx": "6d07597a05d2211e2a23ad64a57af0520fa9be1f1adc1f7a0693953e15029a3f"
+      "tx": "a274f505187245b9f85146ab1e2731b546dd08df9dd5467e99016ae3c1cf4180"
     },
     {
       "what": "A brand-new sock-puppet account tries to flag the pharmacy: ignored",
-      "tx": "385313955fdb402d598dbfa941d85c00427f9ec9602e6ab5af3183676b2fc47f"
+      "tx": "900c674b7556403f6afbdf1b1e5c450bf5e01cf4082eb3256c24efbd1504d096"
     },
     {
       "what": "Mum sends $900 to 'Bank Security Team': PAUSED",
-      "tx": "226b990c7fa26242de83992a1d0dd0d60a3d5c3ad303f971add344e8a80bbf99"
+      "tx": "02ae7cbe64cd0dd54f88033cba3c6618ac70542208a3bdbdf17a1e1ed84daf05"
     },
     {
       "what": "Tolu blocks it: money back to Mum, scammer flagged",
-      "tx": "4dd32d537398f7616811424878e840c038115fe882f5d1b69c91dca3f78135b1"
+      "tx": "3c340880ee7d6b7b30422a2c29c878c26edb1e24fde68a98593ee8fcf66ef639"
     }
   ],
   "partnerCheck": {
-    "recipient": "GCJFYIG6JVA2W7IVD6BML5XUMXB2BGYUPHLUAFZMMUKUDXLBX2SPYKVG",
+    "recipient": "GD77CHDQL5GA4KN7F36S35DPLRSHRI7VW7JKGRCN2HHY6SNUT3VFSTOG",
     "level": 1,
     "flags": 1
   },

@@ -63,7 +63,12 @@ export async function renew(entries, kp) {
   let paid = 0;
   const left = new Map(await daysLeft(entries));
   for (const [label, key] of entries) {
-    if (left.get(label) === null) throw new Error(`${label} isn't on the ledger`);
+    if (left.get(label) === null) {
+      // A recipient's record begins with their first signal (seed, pocket).
+      if (!label.endsWith(" record")) throw new Error(`${label} isn't on the ledger`);
+      console.log(`${label.padEnd(18)} not there yet: nothing to prepay`);
+      continue;
+    }
     if (left.get(label) > FULL_DAYS) continue;
     const { hash, got } = await submitOps(kp, [Operation.extendFootprintTtl({ extendTo: MAX_TTL })], { TransactionBuilder, BASE_FEE },
       { data: new SorobanDataBuilder().setReadOnly([key]).build() }).catch((e) => { throw new Error(`${label}: ${e.message}`); });
