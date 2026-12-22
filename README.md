@@ -1,6 +1,6 @@
 # Pause: one family's block warns every wallet on Stellar
 
-When a scammer talks someone into sending money, Pause holds the payment, a family member blocks it, and **that one block warns every Stellar wallet** about the scammer. It runs on Stellar testnet today.
+When a scammer talks someone into sending money, Pause holds the payment, a family member blocks it, and **that one block warns every Stellar wallet** about the scammer. A shop that families already pay needs blocks from two families, so no one can smear a business alone. It runs on Stellar testnet today.
 
 ![Left: Tolu's phone after she blocks a $900 "Bank Security Team" scam: "You stopped a $900 scam. Now flagged by 19 families on Stellar", with a red "Share the warning" button. Right: the picture it shares: "DANGER. Don't pay Bank Security Team. Blocked by 19 families on Stellar. Check it live: modemola.github.io/Stellar/warn".](docs/img/block.png)
 
