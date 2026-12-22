@@ -49,7 +49,7 @@ The tests check each of these (`contracts/*/src/test.rs`):
   - a guardian is replaced or a payee trusted only after the public delay, or early with the current guardian's agreement.
 
   A fixed-seed test proves the random runs reach blocks, approvals, objections and guardian swaps, not only refusals. Nine bugs were planted in the vault one at a time (no signature, early release, a brand-new guardian approving, anyone blocking, danger paid at once, an undo losing money, settings skipping the delay, anyone undoing, a guardian paying themselves), and these tests alone caught every one. More runs: `PROPTEST_CASES=5000 cargo test -p vault props`.
-- **The tests catch real mistakes.** 41 safety rules were each broken on purpose, one at a time, and a test failed every time: 16 earlier, 12 from the review fixes and 13 from the security audit (see [`docs/review.md`](review.md)). The property-based tests above caught their 9 planted bugs on their own too.
+- **The tests catch real mistakes.** 41 safety rules were each broken on purpose, one at a time, and a test failed every time: 16 earlier, 12 from the review fixes and 13 from the security pass (see [`docs/review.md`](review.md)). The property-based tests above caught their 9 planted bugs on their own too.
 
 ## Who controls what
 
@@ -66,7 +66,7 @@ The tests check each of these (`contracts/*/src/test.rs`):
 
 ## Security in the contracts and the app
 
-Money moves only with the owner's signature: no admin, guardian, partner or RPC server can move it anywhere else. The contracts were attacked by an independent reviewer (phishing, a rogue guardian, a captured admin, sock puppets); every finding is fixed and has a test. See [`docs/review.md`](review.md) and [`SECURITY.md`](../SECURITY.md).
+Money moves only with the owner's signature: no admin, guardian, partner or RPC server can move it anywhere else. The contracts were attacked by a separate AI review agent (phishing, a rogue guardian, a captured admin, sock puppets); every finding is fixed and has a test. See [`docs/review.md`](review.md) and [`SECURITY.md`](../SECURITY.md).
 
 The web app also assumes the network could lie to it:
 - it trusts a contract's interface only if the code's SHA-256 matches the hash pinned in `deployments/testnet.json`;
@@ -78,4 +78,4 @@ The web app also assumes the network could lie to it:
 
 The quick demo's test keys live in the browser (they are throwaway testnet keys, made per visitor). With the passkey option, Ada's money answers only to her passkey; her browser key only pays fees.
 
-What is still not solved, and why, is in [`docs/threat-model.md`](threat-model.md). An independent review of the contracts and the app, what it found and how each finding was fixed and tested, is in [`docs/review.md`](review.md).
+What is still not solved, and why, is in [`docs/threat-model.md`](threat-model.md). A review of the contracts and the app by separate AI agents, what it found and how each finding was fixed and tested, is in [`docs/review.md`](review.md).

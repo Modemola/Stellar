@@ -16,7 +16,7 @@ Regulators are already moving that loss onto payment firms. Since 7 October 2024
 
 ### What we built
 
-Two Soroban contracts and an app, live on testnet:
+Three Soroban contracts and an app, live on testnet:
 
 - **`firewall`**: a shared registry that any wallet can ask about a recipient before a payment. It answers *clear*, *caution* or *danger*; the strongest signal wins. Its signals are hard to fake:
   - how many distinct, established families blocked a real escrowed payment to that account in the last 30 days. One block warns about a stranger; an account families already pay needs blocks from two different families, so one person can't smear a business (shown on testnet: `npm run rule`, `deployments/testnet-rule.json`);
@@ -59,11 +59,12 @@ Any Stellar wallet can enforce the signal with about 10 lines of code. The partn
 - `npm run verify` reads the chain and confirms:
   - the deployed wasm matches this repo;
   - the admin is a 2-of-3 multisig;
-  - the token issuer is locked.
+  - the token issuer is locked;
+  - both wallets are registered, and storage rent is prepaid.
 - `npm run smoke` replays the whole story with fresh accounts. Its transactions are in `deployments/testnet-smoke.json`.
 - Passkeys in the app: `node e2e/passkey.cjs` plays set-up, a payment, the scam pause and block, a reload and an undo with a passkey wallet on testnet (7 passkey signatures, counted by the authenticator). The earlier standalone test: `deployments/testnet-passkey.json`.
-- `cargo test`: 81 contract tests. They include property-based tests: 256 random sequences of up to 80 steps by owners, guardians, strangers and the clock. After every step they check the token ledger: the vault owes exactly what it holds; only the owner spends; only the current, settled-in guardian lets money through; pauses never end early; settings wait the delay. Nine bugs planted on purpose were each caught by these tests alone, and 41 safety rules broken one at a time were each caught by the suite.
-- An independent review, a security audit (contracts, web app, keys and CI) and a soak test with bots on testnet: every finding, fix and test is in `docs/review.md`. Money moves only with the owner's signature; the web app checks every transaction before signing and trusts contract code only if it matches pinned hashes.
+- `cargo test`: 106 contract tests. They include property-based tests: 256 random sequences of up to 80 steps by owners, guardians, strangers and the clock. After every step they check the token ledger: the vault owes exactly what it holds; only the owner spends; only the current, settled-in guardian lets money through; pauses never end early; settings wait the delay. Nine bugs planted on purpose were each caught by these tests alone, and 41 safety rules broken one at a time were each caught by the suite.
+- A review and a security pass (contracts, web app, keys and CI) by separate AI agents that hadn't written the code, and a soak test with bots on testnet: every finding, fix and test is in `docs/review.md`. There has been no outside human or professional audit yet. Money moves only with the owner's signature; the web app checks every transaction before signing and trusts contract code only if it matches pinned hashes.
 - The app has end-to-end tests on testnet:
   - the main story;
   - undo, approve, reload (also mid-set-up and mid-call), offline, keyboard only, and the pause running out (also while offline);
@@ -85,6 +86,8 @@ cd apps/family && npm ci && npm run dev    # open http://localhost:5200
 **Wallets and payment apps on Stellar are the buyers.** When their customer is scammed, they pay for it in refunds, support costs and lost trust. The UK refund rule above already splits each scam refund 50:50 between the sending and the receiving firm. That rule covers bank transfers, not crypto, but it shows where the cost is heading: onto the firms that could have seen the scam coming. A sending firm that sees a flagged account before the money leaves avoids the loss. A receiving firm that sees one of its own accounts being flagged can act before the money is cashed out.
 
 **Adopting it is cheap.** Reading a verdict is one contract call, run as a free simulation, with no fee and no signature. The [partner page](https://modemola.github.io/Stellar/partner.html) shows the ~10 lines a wallet needs, and AI agents can use `check-recipient`. A wallet that also runs vaults for its users adds their blocks to the shared signal, so each wallet that joins makes the warnings better for every other wallet.
+
+**Path to mainnet.** Nothing of ours is on mainnet yet, but the plan is concrete and costed: mainnet itself quotes about 61 XLM to upload the firewall and vault, and about 186 XLM a year in storage rent (`npm run mainnet-cost`, read-only). The contracts stay the same; the money becomes USDC and the clocks become the realistic ones the tests already use. The firewall holds no money, so it goes first with a council of three organisations; the vault goes last, after an outside audit. `docs/mainnet.md` also lists what could go wrong, including the empty registry on day one.
 
 **Not proven yet:** no wallet or payment firm has integrated Pause, and no one outside the team has tested it yet.
 

@@ -384,9 +384,9 @@ export function checkBuilt(built, contractId, method, wallet) {
       same(root.function?.contract_fn, call);
   };
   const ok = !!call && call.contract_address === contractId && call.function_name === method &&
-    (wallet ? auth.length > 0 && auth.every(byWallet) : auth.every((a) => a.credentials === "source_account")) &&
-    BigInt(built.fee) <= MAX_FEE;
+    (wallet ? auth.length > 0 && auth.every(byWallet) : auth.every((a) => a.credentials === "source_account"));
   if (!ok) throw new Error("The transaction testnet prepared isn't the one this app asked for, so it wasn't signed.");
+  if (BigInt(built.fee) > MAX_FEE) throw new Error(`Testnet asked for an unusually high fee (${(Number(built.fee) / 1e7).toFixed(1)} test XLM), so this wasn't signed. Nothing was sent.`);
 }
 
 export function unwrap(v) {

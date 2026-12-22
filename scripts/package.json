@@ -12,7 +12,9 @@
     "check-recipient": "node check-recipient.mjs",
     "new-pharmacy": "node new-pharmacy.mjs",
     "rule": "node rule.mjs",
-    "pocket": "node pocket.mjs"
+    "pocket": "node pocket.mjs",
+    "renew": "node renew.mjs",
+    "mainnet-cost": "node mainnet-cost.mjs"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0"
