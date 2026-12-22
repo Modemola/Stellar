@@ -697,10 +697,10 @@ impl FirewallContract {
 
     /// Add a signal, or refresh it where it stands if the same vault already
     /// recorded the same family and guardian. A vault that is over `max`
-    /// loses its own oldest; other vaults' signals are never touched.
+    /// loses the one it said longest ago; other vaults' are never touched.
     fn put(signals: &mut Vec<Signal>, new: Signal, max: u32) {
         let mut own = 0;
-        let mut oldest = None;
+        let mut oldest: Option<(u32, u64)> = None;
         for (i, s) in (0u32..).zip(signals.iter()) {
             if s.vault != new.vault {
                 continue;
@@ -710,9 +710,11 @@ impl FirewallContract {
                 return;
             }
             own += 1;
-            oldest = oldest.or(Some(i));
+            if oldest.is_none_or(|(_, at)| s.at < at) {
+                oldest = Some((i, s.at));
+            }
         }
-        if let Some(i) = oldest.filter(|_| own >= max) {
+        if let Some((i, _)) = oldest.filter(|_| own >= max) {
             signals.remove(i);
         }
         signals.push_back(new);

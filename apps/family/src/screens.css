@@ -308,7 +308,7 @@
 /* Tolu's activity: rows from the top, with a label and an empty state. */
 .ui #pg .feed{justify-content:flex-start;min-height:76px}
 .ui #pg .feed::before{content:"Alerts";font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
-.ui #pg .feed:not(:has(> *))::after{content:"Nothing yet. You hear from Pause only when it matters.";color:var(--mute);font-size:14px;line-height:1.4}
+.ui #pg .feed:empty::after{content:"Nothing yet. You hear from Pause only when it matters.";color:var(--mute);font-size:14px;line-height:1.4}
 
 /* Phones (main page): the story's first button sits above the fold. The
    pitch moves to the three-step strip, the live badge joins the brand row,
@@ -362,7 +362,7 @@
 /* On a phone an incoming call takes the whole screen, as a real one does. */
 @media(max-width:760px) and (min-height:500px){
   .phone.oncall{contain:none}
-  .ui .stage:has(.oncall:not([hidden])){z-index:50}
+  .ui .stage.calling{z-index:50}
   .ui .phone .call{position:fixed;z-index:50;border-radius:0;overscroll-behavior:contain;touch-action:pan-y;padding:max(46px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(34px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left))}
   .ui .phone .caps{overflow-y:auto;scrollbar-width:none}
 }

@@ -182,11 +182,11 @@ group("what went wrong, in plain words", () => {
 group("the demo pharmacy", () => {
   const ask = (levels) => async (a) => ({ level: levels[PHARMACIES.findIndex((p) => p.address === a)] });
   it("is the first one without a warning", async () => {
-    expect(PHARMACIES).toHaveLength(3);
-    expect(await pickPharmacy(ask([0, 0, 0]))).toBe(PHARMACIES[0]);
-    expect(await pickPharmacy(ask([1, 0, 0]))).toBe(PHARMACIES[1]);
-    expect(await pickPharmacy(ask([2, 1, 0]))).toBe(PHARMACIES[2]);
-    expect(await pickPharmacy(ask([1, 1, 1]))).toBe(PHARMACIES[0]);
+    // Your own deployment starts with one; ours has two spares.
+    const last = PHARMACIES.length - 1, levels = (clear) => PHARMACIES.map((_, i) => (i === clear ? 0 : 1 + (i % 2)));
+    expect(await pickPharmacy(ask(PHARMACIES.map(() => 0)))).toBe(PHARMACIES[0]);
+    for (const i of [0, last]) expect(await pickPharmacy(ask(levels(i)))).toBe(PHARMACIES[i]);
+    expect(await pickPharmacy(ask(levels(-1)))).toBe(PHARMACIES[0]); // a warning on every one
   });
   it("is the main one when testnet doesn't answer", async () => {
     expect(await pickPharmacy(async () => { throw new Error("offline"); })).toBe(PHARMACIES[0]);

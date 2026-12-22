@@ -326,7 +326,8 @@ export class Chain {
       try {
         return await this.feeKeySend({ func, auth, contractId, method, check: (ready) => checkBuilt(ready, contractId, method, this.mumId), parse: (v) => tx.options.parseResultXdr(v) });
       } catch (e) {
-        if (attempt >= WRITE_TRIES || !(e instanceof TxFailed)) throw e;
+        if (!(e instanceof TxFailed)) throw e;
+        if (attempt >= WRITE_TRIES) throw Object.assign(e, { stillApproved: true });
         console.warn(`${method} failed on the ledger; sending the same approval again`);
         await sleep(300 + Math.random() * 1200);
       }
@@ -501,10 +502,12 @@ export class Chain {
     return first.catch((e) => {
       if (!(e instanceof TxFailed)) throw e;
       // The network's answer changed after this one was simulated. Nothing
-      // moved; with a prompt, Ada is asked once more (onRetry lets the app
-      // say why). A wallet that opens its own
-      // tab can only do that after another tap, so there the visitor retries.
-      if (this.wallet && !this.wallet.asksWithoutTap) throw e;
+      // moved, so ask again; a wallet that needs a prompt gets one more
+      // (onRetry lets the app say why). Two leave it to the visitor: a wallet
+      // that opens its own tab needs a tap for that, and a passkey's approval
+      // was sent three times already and stays good for a few minutes, so a
+      // second one could make two payments (see passkeySend).
+      if (this.usesPasskey || (this.wallet && !this.wallet.asksWithoutTap)) throw e;
       if (this.asksAda) this.onRetry?.();
       return this.write(CONTRACTS.vault, this.mum, "pay", { owner: this.mumId, to, amount: usd(amount) });
     });
@@ -642,7 +645,7 @@ export function unwrap(v) {
 // these, so read the code from the simulation instead.
 const ERRORS = {
   [CONTRACTS.vault]: [, "NoAccount", "AccountExists", "BadAmount", "InsufficientFunds", "BadRecipient", "NoHold", "NotGuardian", "NotYet",
-    "TooManyHolds", "TooManyTrusted", "NoChange", "ChangePending", "GuardianIsRecipient", "BadGuardian", "StakeLocked", "GuardianTooNew"],
+    "TooManyHolds", "TooManyTrusted", "NoChange", "ChangePending", "GuardianIsRecipient", "BadGuardian", "StakeLocked", "GuardianTooNew", "ChangeDiffers"],
   [CONTRACTS.firewall]: [, "NotVault", "NotAttester", "AmountTooSmall", "NotPendingAdmin", "VerifiedByOther", "RoleRetiring"],
   [CONTRACTS.faucet]: [, "TooSoon", "CapReached"],
 };

@@ -496,6 +496,41 @@ fn one_block_does_not_delay_payments_waiting_for_a_known_shop() {
     assert!(t.vault.release(&r.hold_id));
 }
 
+/// ...and the block that turns a known business into a warning does, even if
+/// one family had already blocked it when the payment was made.
+#[test]
+fn the_block_that_starts_a_warning_protects_payments_already_waiting() {
+    let t = setup();
+    let fams = t.families(6);
+    let shop = t.addr();
+    for (o, _) in &fams[..3] {
+        let r = t.vault.pay(o, &shop, &60);
+        t.wait_out(r.hold_id);
+        t.vault.release(&r.hold_id);
+    }
+    t.skip(WEEK);
+    let block = |i: usize| {
+        let (o, g) = &fams[i];
+        t.vault.block(g, &t.vault.pay(o, &shop, &1_000).hold_id)
+    };
+    assert_eq!(block(4), 1);
+    let r = t.vault.pay(&fams[3].0, &shop, &1_000); // paused as unusual only
+    assert_eq!((r.verdict.level, r.verdict.flags), (Level::Caution, 1));
+    assert_eq!(block(5), 2); // now the network itself warns
+    t.wait_out(r.hold_id);
+    assert!(!t.vault.release(&r.hold_id), "waits again instead");
+    let told = std::format!("{:?}", t.env.events().all().events());
+    assert!(told.contains("held"), "and the guardian is told");
+    t.wait_out(r.hold_id);
+    assert!(t.vault.release(&r.hold_id), "once: nothing new since");
+
+    // A payment made after the warning has already waited for it.
+    let r = t.vault.pay(&fams[3].0, &shop, &60);
+    assert_eq!((r.verdict.level, r.verdict.flags), (Level::Caution, 2));
+    t.wait_out(r.hold_id);
+    assert!(t.vault.release(&r.hold_id));
+}
+
 /// A dead or broken firewall stops new payments, never money: everything
 /// that is paused can still be finished, undone or withdrawn.
 #[test]

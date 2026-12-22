@@ -264,6 +264,8 @@ pub struct Hold {
     pub flags: u32,
     pub new_to_network: bool,
     pub unusual: bool,
+    /// Other families' blocks were already a warning when the wait began.
+    pub warned: bool,
     pub created_at: u64,
     pub release_at: u64,
 }
@@ -639,16 +641,10 @@ impl VaultContract {
             return Err(Error::NotYet);
         }
         if hold.kind == HoldKind::Payment {
-            // (A firewall that fails must never keep the money from moving.)
-            let warned = Self::firewall(&env)
-                .try_check(&hold.to, &hold.amount, &0, &0)
-                .ok()
-                .and_then(Result::ok)
-                .filter(|v| {
-                    let first_flag = hold.flags == 0 && v.flags > 0 && v.level > Level::Clear;
-                    first_flag || v.level > hold.level
-                });
-            if let Some(v) = warned {
+            let news = Self::ask_network(&env, &hold.to, hold.amount)
+                .filter(|v| (!hold.warned && Self::warns(v)) || v.level > hold.level);
+            if let Some(v) = news {
+                hold.warned |= Self::warns(&v);
                 hold.flags = v.flags;
                 hold.level = hold.level.max(v.level);
                 hold.release_at =
@@ -992,6 +988,20 @@ impl VaultContract {
         out.saturating_mul(2) > acct.balance.saturating_add(acct.out.total)
     }
 
+    /// What the network says about a payment, whoever makes it. (Nothing if
+    /// the firewall fails: that must never keep paused money from moving.)
+    fn ask_network(env: &Env, to: &Address, amount: i128) -> Option<Verdict> {
+        Self::firewall(env)
+            .try_check(to, &amount, &0, &0)
+            .ok()
+            .and_then(Result::ok)
+    }
+
+    /// Are blocks part of the reason for this answer of the network?
+    fn warns(v: &Verdict) -> bool {
+        v.flags > 0 && v.level > Level::Clear
+    }
+
     /// What the shared firewall stores instead of an address.
     fn hash(env: &Env, who: &Address) -> BytesN<32> {
         env.crypto().sha256(&who.clone().to_xdr(env)).into()
@@ -1011,6 +1021,10 @@ impl VaultContract {
         if acct.holds.len() >= MAX_HOLDS {
             return Err(Error::TooManyHolds);
         }
+        // One block of a known shop is no warning yet, though the payment may
+        // wait for its amount. (Never asked for a withdrawal: no flags there.)
+        let warned = verdict.flags > 0
+            && Self::ask_network(env, to, amount).is_some_and(|v| Self::warns(&v));
         let id = Self::next_hold_id(env, owner, acct);
         let now = env.ledger().timestamp();
         let hold = Hold {
@@ -1023,6 +1037,7 @@ impl VaultContract {
             flags: verdict.flags,
             new_to_network: verdict.new_to_network,
             unusual: verdict.unusual,
+            warned,
             created_at: now,
             release_at: now + wait,
         };

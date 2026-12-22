@@ -347,20 +347,22 @@ function stage() {
 const READY = { medicine: ["pharm", 30], scam: ["scam", 900] };
 const again = () => { S.prefilled = null; stage(); };
 /** After a failed payment: have it ready again, unless it may still go through. */
-const afterFailure = (e) => (/hasn't confirmed/.test(e?.message) ? stage() : again());
+const mayStillLand = (e) => e?.stillApproved || /hasn't confirmed/.test(e?.message);
+const afterFailure = (e) => (mayStillLand(e) ? stage() : again());
 /** The scam payment is on the ledger (paused): the guided story is over. */
 function storyDone() {
   if (session.stage !== "scam") return;
   if (S.sel === "scam" && S.amt === 900) S.sel = S.amt = null; // got ready again by a reload
   session.stage = "free"; saveSession(session); stage();
 }
-/** Step 1's payment is on its way. Kept over a reload, so that a refresh in
- * those seconds waits for it instead of offering the same $30 again. */
+/** Step 1's payment is on its way. Kept over a reload, and when testnet never
+ * said what became of it, so that the story waits for it instead of offering
+ * the same $30 again: a few seconds, or until it can't land any more. */
 function paying(on) { if (on) session.paying = { n: Number(S.acct?.payments ?? 0), at: Date.now() }; else { delete session.paying; $("task")._h = null; } saveSession(session); }
 function paidBeforeReload(acct) {
   if (!session.paying || S.sending) return;
   const landed = acct.payments > session.paying.n;
-  if (!landed && Math.abs(Date.now() - session.paying.at) < 40_000) return;
+  if (!landed && Math.abs(Date.now() - session.paying.at) < (session.paying.unsure ? 310_000 : 40_000)) return;
   paying(false);
   if (landed && session.stage === "medicine") afterMedicine(); else again();
 }
@@ -384,7 +386,7 @@ function callState(st) {
   callT.forEach(clearTimeout); callT = []; clearInterval(callTick);
   const c = $("call"), acts = $("cacts"), caps = $("caps");
   c.classList.toggle("ringing", st === "ring"); c.classList.toggle("talking", st === "talk");
-  $("po").classList.toggle("oncall", st !== "off");
+  $("po").classList.toggle("oncall", st !== "off"); $("po").closest(".stage").classList.toggle("calling", st !== "off");
   if (st === "off") { c.hidden = true; cover(); return; }
   c.hidden = false; cover();
   if (fullCall.matches) $("otoast").classList.remove("on"); // it would sit on Decline and Answer
@@ -850,6 +852,7 @@ async function refresh() {
       const [acct, holds] = await Promise.all([chain.account(), chain.holds()]);
       const first = !S.acctReady;
       S.acctReady = true; fails = missing = 0; setDown(false);
+      if (!$("gone").hidden) { $("gone").hidden = true; cover(); } // it is there after all
       // Still listing a pause that our own transaction has settled: this node is
       // a ledger behind. Wait for the next answer.
       if (holds.some((h) => S.receipts.get(String(h.id))?.hash)) return;
@@ -888,7 +891,8 @@ async function refresh() {
       if (e instanceof ContractError) {
         // This browser remembers a vault that testnet doesn't have: it was
         // wiped. Ask three times, in case one node is just behind.
-        if (e.kind === "NoAccount" && !S.acctReady && ++missing >= 3) { $("gone").hidden = false; cover(); focusOn($("gone-h")); }
+        // (Not while set-up is on screen: it waits for a new vault itself.)
+        if (e.kind === "NoAccount" && !S.acctReady && $("setup").hidden && ++missing >= 3) { $("gone").hidden = false; cover(); focusOn($("gone-h")); }
       } else {
         console.warn("refresh", e);
         if (++fails >= (S.acctReady ? 2 : 1)) setDown(true);
@@ -940,14 +944,17 @@ async function send() {
     if (step1) { paying(true); stage(); }
     S.sending++;
     try {
-      const { hash, result } = await chain.submit(pre.tx, p.address, amt).finally(() => step1 && paying(false));
+      const { hash, result } = await chain.submit(pre.tx, p.address, amt);
+      if (step1) paying(false);
       // A second try can end in a pause: the network may have learned something in between.
       const sent = result?.sent !== false;
       addFeed("o", `${money(amt)} to ${p.label}`, ...(sent ? ["Sent instantly", "instant", hash] : ["Paused", "undone", hash, String(result.hold_id)]));
       toast("otoast", sent ? `Sent ${money(amt)} to ${p.label}. The network said: clear.` : `The network's answer changed, so ${money(amt)} to ${p.label} is paused instead.`);
       if (sent && step1) afterMedicine(); else if (session.stage === "scam") again(); else stage();
-    } catch (e) { S.bal += amt; renderBal(true); problem("otoast", e); afterFailure(e); }
-    finally { S.sending--; }
+    } catch (e) {
+      if (step1 && mayStillLand(e)) { session.paying.unsure = true; saveSession(session); } else if (step1) paying(false);
+      S.bal += amt; renderBal(true); problem("otoast", e); afterFailure(e);
+    } finally { S.sending--; }
     refresh();
     return;
   }
