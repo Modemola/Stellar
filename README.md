@@ -32,7 +32,7 @@ The full walkthrough, step by step: [`docs/how-it-works.md`](docs/how-it-works.m
 - **Families** use it for free. An older parent keeps their own money, and a grown-up child is their guardian.
 - **Wallets and payment apps on Stellar are the buyers.** When a customer is scammed, the firm pays in refunds, support and lost trust, and regulators are moving that cost onto firms: since 7 October 2024, UK firms must refund bank-transfer scam victims up to £85,000, **split 50:50 between the sending and receiving firm** ([Payment Systems Regulator](https://www.psr.org.uk/news-and-updates/latest-news/news/psr-confirms-its-decision-on-app-scams-reimbursement/)). That rule covers bank transfers, not crypto, but it shows where the cost is heading.
 - **Adopting it is cheap.** Reading a verdict is one free, read-only contract call: the [partner page](https://modemola.github.io/Stellar/partner.html) shows the ~10 lines a wallet needs. A wallet that also writes its users' blocks makes the warnings better for every other wallet.
-- **Mainnet is costed, not deployed.** Mainnet quotes about 61 XLM to upload the firewall and vault (`npm run mainnet-cost` asks it live). The firewall holds no money, so it would go first; the vault waits for an outside audit. The order, the changes and the risks: [`docs/mainnet.md`](docs/mainnet.md).
+- **On testnet by choice, until a grant pays for a safe launch.** Uploading to mainnet is cheap (about 61 XLM; `npm run mainnet-cost` asks it live). The outside audit a vault for family savings needs is not. The plan, the costs, the funding route and the risks: [`docs/mainnet.md`](docs/mainnet.md).
 - **Not proven yet:** no wallet or payment firm has integrated Pause, and no one outside the team has tested it yet.
 
 ## What's on testnet
