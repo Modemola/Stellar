@@ -22,25 +22,24 @@
 //!   be cancelled or reported, but that report warns nobody. So no one can
 //!   use Pocket to smear a clean shop that families already pay;
 //! * only an **established** owner's report counts: `min_payments` completed
-//!   payments, `min_age` seconds since opening, and `min_stake` kept in
-//!   Pocket (not counting the reported payment);
+//!   payments, and `min_stake` kept in Pocket for `min_age` seconds;
 //! * each counted report keeps `min_stake` locked for `signal_window`, and an
-//!   owner warns the network at most `max_reports` times per window;
+//!   owner warns the network about at most `max_reports` accounts per window;
 //! * the firewall stores a hash of the owner as both "family" and "decider",
 //!   the same hash the Pause vault uses for a person, so someone with a Pause
 //!   vault and a Pocket counts once, not twice.
 //!
 //! Money rules the tests prove: only the owner's signature spends, cancels,
 //! reports or withdraws; a paused payment goes only to the recipient the
-//! owner chose, or back to the owner; Pocket's token balance always equals
-//! what owners have plus what is paused. Pauses are numbered per owner, so
+//! owner chose, or back to the owner; Pocket never holds less of the token
+//! than what owners have plus what is paused. Pauses are numbered per owner, so
 //! two people's payments landing in the same ledger never compete for a
 //! number. No admin, no upgrade: the rules are fixed at deployment.
 #![no_std]
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype, token,
-    xdr::ToXdr, Address, BytesN, Env, Vec,
+    xdr::ToXdr, Address, BytesN, Env, Map, Vec,
 };
 
 #[cfg(test)]
@@ -116,11 +115,11 @@ pub struct Config {
     /// An owner's reports warn the network after this many completed
     /// payments...
     pub min_payments: u32,
-    /// ...and this many seconds since opening...
+    /// ...and this many seconds of keeping...
     pub min_age: u64,
-    /// ...while keeping at least this much in Pocket.
+    /// ...at least this much in Pocket.
     pub min_stake: i128,
-    /// Counted reports per owner per `signal_window`.
+    /// Accounts an owner can warn the network about per `signal_window`.
     pub max_reports: u32,
     /// Seconds for the report limit and the stake lock.
     pub signal_window: u64,
@@ -136,8 +135,11 @@ pub struct Account {
     /// Number for this owner's next pause.
     pub next: u32,
     pub holds: Vec<u32>,
-    /// When this owner's recent counted reports happened.
-    pub reports: Vec<u64>,
+    /// Whom this owner warned the network about lately, and when.
+    pub reports: Map<Address, u64>,
+    /// Since when at least `min_stake` has been in Pocket without a break
+    /// (paused payments count: that money hasn't left).
+    pub staked_since: Option<u64>,
     /// `min_stake` can't leave Pocket before this time (0: not locked).
     pub stake_until: u64,
 }
@@ -220,17 +222,18 @@ impl PocketContract {
         if env.storage().persistent().has(&Key::Account(owner.clone())) {
             return Err(Error::AccountExists);
         }
-        let acct = Account {
+        let mut acct = Account {
             balance: 0,
             held: 0,
             payments: 0,
             opened_at: env.ledger().timestamp(),
             next: 1,
             holds: Vec::new(&env),
-            reports: Vec::new(&env),
+            reports: Map::new(&env),
+            staked_since: None,
             stake_until: 0,
         };
-        Self::save(&env, &owner, &acct);
+        Self::save(&env, &owner, &mut acct);
         Ok(())
     }
 
@@ -242,7 +245,7 @@ impl PocketContract {
         let mut acct = Self::load(&env, &owner)?;
         Self::token(&env).transfer(&owner, env.current_contract_address(), &amount);
         acct.balance += amount;
-        Self::save(&env, &owner, &acct);
+        Self::save(&env, &owner, &mut acct);
         Ok(())
     }
 
@@ -251,7 +254,7 @@ impl PocketContract {
         let mut acct = Self::load(&env, &owner)?;
         Self::spendable(&env, &acct, amount)?;
         acct.balance -= amount;
-        Self::save(&env, &owner, &acct);
+        Self::save(&env, &owner, &mut acct);
         Self::token(&env).transfer(&env.current_contract_address(), &owner, &amount);
         Ok(())
     }
@@ -271,7 +274,7 @@ impl PocketContract {
         acct.balance -= amount;
         if verdict.level == Level::Clear {
             acct.payments += 1;
-            Self::save(&env, &owner, &acct);
+            Self::save(&env, &owner, &mut acct);
             Self::token(&env).transfer(&env.current_contract_address(), &to, &amount);
             return Ok(PayResult {
                 sent: true,
@@ -293,7 +296,7 @@ impl PocketContract {
         acct.next += 1;
         acct.held += amount;
         acct.holds.push_back(n);
-        Self::save(&env, &owner, &acct);
+        Self::save(&env, &owner, &mut acct);
         let hold = Hold {
             owner: owner.clone(),
             n,
@@ -338,15 +341,15 @@ impl PocketContract {
     pub fn report(env: Env, owner: Address, hold: u32) -> Result<u32, Error> {
         owner.require_auth();
         let h = Self::get_hold(&env, &owner, hold)?;
-        // Read before the refund, so the balance excludes this payment.
-        let acct = Self::load(&env, &owner)?;
-        Self::close(&env, &h, false)?;
+        let mut acct = Self::close(&env, &h, false)?;
         let cfg = Self::config(&env);
         let now = env.ledger().timestamp();
-        let reports = Self::recent(&env, &acct.reports, now, cfg.signal_window);
+        acct.reports = Self::recent(&env, &acct.reports, now, cfg.signal_window);
         let doubted = h.verdict.new_to_network || h.verdict.flags > 0;
+        // The same scammer trying again doesn't use up another report.
+        let room = acct.reports.len() < cfg.max_reports || acct.reports.contains_key(h.to.clone());
         let mut flags = 0;
-        if doubted && Self::established(&env, &acct) && reports.len() < cfg.max_reports {
+        if doubted && Self::established(&env, &acct) && room {
             let me = Self::hash(&env, &owner);
             // A firewall refusal (e.g. under its minimum amount) must never
             // stop the money going back to the owner.
@@ -358,11 +361,9 @@ impl PocketContract {
                 &h.amount,
             ) {
                 flags = n;
-                let mut a = Self::load(&env, &owner)?;
-                a.reports = reports;
-                a.reports.push_back(now);
-                a.stake_until = now + cfg.signal_window;
-                Self::save(&env, &owner, &a);
+                acct.reports.set(h.to.clone(), now);
+                acct.stake_until = now + cfg.signal_window;
+                Self::save(&env, &owner, &mut acct);
             }
         }
         Reported {
@@ -382,7 +383,8 @@ impl PocketContract {
         if env.ledger().timestamp() < h.release_at {
             return Err(Error::NotYet);
         }
-        Self::close(&env, &h, true)
+        Self::close(&env, &h, true)?;
+        Ok(())
     }
 
     // ---------------------------------------------------------------- views
@@ -428,9 +430,15 @@ impl PocketContract {
             .ok_or(Error::NoAccount)
     }
 
-    fn save(env: &Env, owner: &Address, acct: &Account) {
+    fn save(env: &Env, owner: &Address, acct: &mut Account) {
+        // The stake's age: a stake that left starts again when it comes back.
+        acct.staked_since = if acct.balance + acct.held < Self::config(env).min_stake {
+            None
+        } else {
+            acct.staked_since.or(Some(env.ledger().timestamp()))
+        };
         let key = Key::Account(owner.clone());
-        env.storage().persistent().set(&key, acct);
+        env.storage().persistent().set(&key, &*acct);
         env.storage()
             .persistent()
             .extend_ttl(&key, TTL_THRESHOLD, TTL);
@@ -444,8 +452,9 @@ impl PocketContract {
             .ok_or(Error::NoHold)
     }
 
-    /// Settle a pause: to the recipient (`send`) or back to the owner.
-    fn close(env: &Env, h: &Hold, send: bool) -> Result<(), Error> {
+    /// Settle a pause: to the recipient (`send`) or back to the owner, whose
+    /// account it returns.
+    fn close(env: &Env, h: &Hold, send: bool) -> Result<Account, Error> {
         let mut acct = Self::load(env, &h.owner)?;
         acct.held -= h.amount;
         if let Some(i) = acct.holds.first_index_of(h.n) {
@@ -456,14 +465,14 @@ impl PocketContract {
         } else {
             acct.balance += h.amount;
         }
-        Self::save(env, &h.owner, &acct);
+        Self::save(env, &h.owner, &mut acct);
         env.storage()
             .persistent()
             .remove(&Key::Hold(h.owner.clone(), h.n));
         if send {
             Self::token(env).transfer(&env.current_contract_address(), &h.to, &h.amount);
         }
-        Ok(())
+        Ok(acct)
     }
 
     /// Can `amount` leave the owner's balance now?
@@ -484,16 +493,20 @@ impl PocketContract {
 
     fn established(env: &Env, acct: &Account) -> bool {
         let cfg = Self::config(env);
+        let now = env.ledger().timestamp();
         acct.payments >= cfg.min_payments
-            && env.ledger().timestamp().saturating_sub(acct.opened_at) >= cfg.min_age
             && acct.balance >= cfg.min_stake
+            && acct
+                .staked_since
+                .is_some_and(|since| now.saturating_sub(since) >= cfg.min_age)
     }
 
-    fn recent(env: &Env, times: &Vec<u64>, now: u64, window: u64) -> Vec<u64> {
-        let mut out = Vec::new(env);
-        for t in times.iter() {
-            if now.saturating_sub(t) < window {
-                out.push_back(t);
+    /// Entries still inside the window.
+    fn recent(env: &Env, all: &Map<Address, u64>, now: u64, window: u64) -> Map<Address, u64> {
+        let mut out = Map::new(env);
+        for (who, at) in all.iter() {
+            if now.saturating_sub(at) < window {
+                out.set(who, at);
             }
         }
         out

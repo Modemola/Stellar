@@ -253,7 +253,8 @@ fn a_scammer_made_guardian_cannot_rush_their_own_payment() {
     // Nor can they rush a settings change, such as trusting the mule.
     t.vault.propose(&o, &Change::Trust(mule.clone()));
     assert_eq!(
-        t.vault.try_approve_change(&scammer, &o),
+        t.vault
+            .try_approve_change(&scammer, &o, &Change::Trust(mule.clone())),
         Err(Ok(Error::GuardianTooNew))
     );
     // The owner still has the whole pause to undo it.
@@ -334,13 +335,16 @@ fn dust_blocks_do_not_flag_but_still_refund() {
 fn families_without_money_at_stake_cannot_flag() {
     let t = setup();
     let g = t.addr();
-    let o = t.family(&g); // 1,960 in the vault
+    // Two payments and a week old, but only 190 in the vault, under the 200 stake.
+    let o = t.owner(230, Some(&g));
+    t.vault.pay(&o, &t.addr(), &20);
+    t.vault.pay(&o, &t.addr(), &20);
+    t.skip(7 * DAY);
     let target = t.addr();
-    // Pay almost everything: only 160 would be left in the vault, under the 200 stake.
-    let id = t.vault.pay(&o, &target, &1_800).hold_id;
+    let id = t.vault.pay(&o, &target, &100).hold_id;
     assert_eq!(t.vault.block(&g, &id), 0);
     assert_eq!(t.fw.flags(&target), 0);
-    assert_eq!(t.balance(&o), 1_960);
+    assert_eq!(t.balance(&o), 190);
 }
 
 #[test]
@@ -618,7 +622,7 @@ fn owner_can_cancel_a_change_and_guardian_can_approve_early() {
     assert!(t.vault.pending_change(&o).is_none());
     t.vault.propose(&o, &Change::Trust(p.clone()));
     assert!(!t.vault.account(&o).trusted.contains(&p));
-    t.vault.approve_change(&g, &o);
+    t.vault.approve_change(&g, &o, &Change::Trust(p.clone()));
     assert!(t.vault.account(&o).trusted.contains(&p));
 }
 
@@ -655,7 +659,7 @@ fn untrusting_is_instant() {
     t.skip(DAY);
     let p = t.addr();
     t.vault.propose(&o, &Change::Trust(p.clone()));
-    t.vault.approve_change(&g, &o);
+    t.vault.approve_change(&g, &o, &Change::Trust(p.clone()));
     t.vault.untrust(&o, &p);
     assert!(t.vault.account(&o).trusted.is_empty());
 }
@@ -853,10 +857,9 @@ fn a_dust_payment_does_not_make_a_scammer_look_known() {
     let sock = t.family(&t.addr());
     let scammer = t.addr();
     assert!(t.vault.pay(&sock, &scammer, &1).sent);
-    // Even a real amount from that one family isn't enough on its own.
-    let r = t.vault.pay(&sock, &scammer, &60);
-    t.skip(DAY);
-    t.vault.release(&r.hold_id);
+    assert_eq!(t.fw.recipient(&scammer).vouches.len(), 0);
+    // Even a real amount from one family isn't enough on its own.
+    t.pay_through(&t.family(&t.addr()), &scammer, 60);
     assert_eq!(t.fw.recipient(&scammer).vouches.len(), 1);
     let tolu = t.addr();
     let mum = t.family(&tolu);
@@ -894,11 +897,11 @@ fn splitting_a_large_withdrawal_into_halves_is_still_held() {
     let r1 = t.vault.withdraw(&mum, &5_000); // exactly half: not over it
     assert!(r1.sent);
     let r2 = t.vault.withdraw(&mum, &2_500);
-    assert!(!r2.sent, "over half of the day's starting balance in total");
+    assert!(!r2.sent, "over half of what there was, in total");
     assert_eq!(r2.verdict.level, Level::Danger);
     let h = t.vault.hold(&r2.hold_id);
     assert_eq!(h.release_at - h.created_at, DAY);
-    // A new day starts a new window.
+    // A day later, what left has faded.
     t.vault.cancel(&mum, &r2.hold_id);
     t.skip(DAY);
     assert!(t.vault.withdraw(&mum, &1_000).sent);
@@ -934,7 +937,7 @@ fn refunded_payments_do_not_count_toward_the_daily_outflow() {
         assert!(!r.sent);
         t.vault.cancel(&mum, &r.hold_id);
     }
-    assert_eq!(t.vault.account(&mum).out_total, 0);
+    assert_eq!(t.vault.account(&mum).out.total, 0);
     assert!(t.vault.withdraw(&mum, &4_000).sent);
 }
 
