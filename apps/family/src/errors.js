@@ -35,5 +35,6 @@ export function describe(e) {
   if (/friendbot/i.test(m)) return m;
   // A slow ledger isn't a failure: the payment may still land.
   if (/hasn't confirmed/.test(m)) return m;
+  if (/unusually high fee/.test(m)) return m;
   return "Something went wrong on testnet: " + m.slice(0, 160);
 }

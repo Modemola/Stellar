@@ -1,6 +1,6 @@
 # Security
 
-Pause runs on **Stellar testnet** with test money only. It has had an independent review but no professional audit, so don't put real value in it.
+Pause runs on **Stellar testnet** with test money only. It has been reviewed by separate AI agents that hadn't written the code, but not by an outside person or a professional auditor, so don't put real value in it.
 
 ## Reporting a problem
 
