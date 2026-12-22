@@ -1,5 +1,6 @@
 // Passkey wallet x Pause vault, end to end on testnet.
-// Every owner action (open, invite guardian, pay, withdraw) is signed by a passkey smart-account wallet. The guardian is a plain key.
+// Every owner action (open, invite guardian, pay, withdraw) is signed by a
+// passkey smart-account wallet. The guardian is a plain key.
 import { SmartAccountKit, MemoryStorage } from "smart-account-kit";
 import { Keypair, contract, Networks } from "@stellar/stellar-sdk";
 import dep from "../../deployments/testnet.json";
