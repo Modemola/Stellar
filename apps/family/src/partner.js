@@ -30,8 +30,7 @@ const params = new URLSearchParams(location.search);
 $("addr").value = params.get("addr") || PAYEES.scam.address;
 // An address that arrived in a link is the sender's claim, not ours: never let
 // this page read as a trust badge for it.
-let fromLink = params.has("addr") && !Object.keys(NAMES).includes(params.get("addr"));
-$("addr").addEventListener("input", () => { fromLink = false; });
+const linked = (params.get("addr") || "").trim();
 
 const ICON = [
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -44,6 +43,7 @@ const lvl = (n) => Math.min(2, Math.max(0, Number(n) | 0));
 // Someone asked for an address may paste their secret key. Never keep it on
 // screen, never send it anywhere, and tell them.
 $("addr").addEventListener("input", () => {
+  edited();
   if (!isSecret($("addr").value.trim())) return;
   $("addr").value = "";
   note("That was a secret key, not an address, so it was cleared from the page. It wasn't sent anywhere. Never paste it into a website; if it guards real money, move the money to a new account.");
@@ -52,6 +52,14 @@ function note(text) { const out = $("verdict"); out.className = "verdict on l1";
 
 let checkSeq = 0; // only the latest question may answer
 const ASK = "Check with the firewall";
+// The answer on screen is about what was typed before: take it down, and
+// ignore one that is still on its way.
+function edited() {
+  checkSeq++;
+  $("verdict").className = "verdict"; $("verdict").replaceChildren();
+  $("check").removeAttribute("aria-disabled"); $("check").textContent = ASK;
+}
+$("amt").addEventListener("input", edited);
 async function check() {
   const out = $("verdict"), b = $("check");
   const my = ++checkSeq;
@@ -72,7 +80,7 @@ async function check() {
     if (v.new_to_network) r.push(v.level ? "New to the network: not yet paid by 3 established families" : "New to the network: not yet paid by 3 established families. No warnings is not the same as safe; a payment of $50 or more to it gets a short pause");
     if (v.verified) r.push("Verified by a registered attester (capped at caution)");
     if (!r.length) r.push("Paid by established families, and no one has blocked it");
-    if (fromLink) r.push("This address came from a link. Check it matches the one you meant to pay");
+    if (recipient === linked && !NAMES[recipient]) r.push("This address came from a link. Check it matches the one you meant to pay");
     const L = lvl(v.level);
     out.className = `verdict on l${L}`;
     out.innerHTML = `<div class="vtop"><span class="vic">${ICON[L]}</span><div><b class="big">${HEAD[L]}</b>${NAMES[recipient] ? `<span class="vname">Known in the demo as <b>${esc(NAMES[recipient])}</b></span>` : `<span class="vname">${esc(short(recipient))}</span>`}</div></div>

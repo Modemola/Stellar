@@ -102,4 +102,7 @@ if (!addr) {
   $("waddr").textContent = grouped(addr);
   ask();
   setInterval(() => { if (!document.hidden) ask(); }, 30000);
+  // Reopened hours later (a phone unlocked, the back button): ask at once, so "Live" is true.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) ask(); });
+  addEventListener("pageshow", (e) => { if (e.persisted) ask(); });
 }
