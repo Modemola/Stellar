@@ -556,11 +556,12 @@ function tickHolds() {
 const feed = { o: [], g: [] };
 let feedSeq = 0;
 // `key` ties a row to a pause, so "Paused" becomes "Blocked by Tolu" in place.
+// Whole dollars are shown without cents, so that a row fits a phone.
 function addFeed(which, t, s, k, hash, key) {
   const list = feed[which], old = key && list.find((e) => e.key === key);
   if (old) { list.splice(list.indexOf(old), 1); list.push({ ...old, t, s, k, hash: hash || old.hash, changed: true }); }
   else list.push({ t, s, k, hash, key, n: ++feedSeq, fresh: true });
-  const row = (e) => `<div class="${e.fresh ? "row-new" : ""}"><span>${esc(e.t)}</span><span class="status st-${e.k}${e.changed ? " bump" : ""}">${esc(e.s)}${e.hash ? txLink(e.hash, `<span aria-hidden="true">↗</span><span class="sr">Explorer: ${esc(e.t)}</span>`) : ""}</span></div>`;
+  const row = (e) => `<div class="${e.fresh ? "row-new" : ""}"><span>${esc(e.t.replace(/\.00\b/, ""))}</span><span class="status st-${e.k}${e.changed ? " bump" : ""}">${esc(e.s)}${e.hash ? txLink(e.hash, `<span aria-hidden="true">↗</span><span class="sr">Explorer: ${esc(e.t)}</span>`) : ""}</span></div>`;
   $(which === "o" ? "ofeed" : "gfeed").innerHTML = list.slice(-4).reverse().map(row).join("");
   for (const e of list) { e.fresh = false; e.changed = false; }
 }
