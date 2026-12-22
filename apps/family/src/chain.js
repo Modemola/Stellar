@@ -486,7 +486,11 @@ const OWNER_SIGNED = new Set(["open", "propose", "pay", "cancel", "withdraw", "c
  * would sign must be for that wallet, for exactly this call with exactly
  * these arguments, and nothing nested inside it: a lying server can't slip
  * "and also transfer the tokens" past the passkey prompt. */
-export const MAX_FEE = 50_000_000n; // 5 XLM (test XLM; a payment costs well under 0.1)
+// Usually far under 1 test XLM, but rent climbs steeply while all of testnet's
+// storage is over its target (it passed 7 GB on Dec 22, 2026, and opening a
+// vault went from 0.5 to 5.6 XLM in hours). Test XLM is free and each account
+// here starts with 10,000, so the limit only has to stop an absurd fee.
+export const MAX_FEE = 4_000_000_000n; // 400 test XLM; mainnet needs a tight one
 export function checkBuilt(built, contractId, method, wallet) {
   // This SDK's XDR objects serialise to plain JSON, which is stable to check.
   const plain = (x) => JSON.parse(JSON.stringify(x, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
