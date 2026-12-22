@@ -8,16 +8,17 @@
 // docs/spike.md, every transaction in deployments/testnet-passkey.json).
 // Fees are paid by Ada's throwaway testnet key, which never signs for her
 // money: only the passkey can.
+import { rpc } from "@stellar/stellar-sdk";
 import { SmartAccountKit, LocalStorageAdapter } from "smart-account-kit";
 // (The kit's own signAndSubmit re-simulates without a resource margin, so
 // about half of the payments failed on the ledger with "resource limit
 // exceeded". The app does that last step itself, as for key-signed calls.)
-import { PASS, RPC } from "./chain.js";
+import { ACCOUNT_WASM_HASH, PASS, RPC, WEBAUTHN_VERIFIER, setAside, sleep } from "./chain.js";
 
-// The smart-account code and WebAuthn verifier on testnet that the kit
-// deploys and checks against (the kit refuses wallets running other code).
-const ACCOUNT_WASM_HASH = "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1";
-const WEBAUTHN_VERIFIER = "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F";
+// The kit makes its own RPC client inside the SDK while it builds a wallet, so
+// a fee too big to assemble (see fees.js) has to be set aside there as well.
+const { simulateTransaction } = rpc.Server.prototype;
+rpc.Server.prototype.simulateTransaction = async function (...args) { return setAside(await simulateTransaction.apply(this, args)); };
 
 /** Is there any way to use a passkey in this browser? */
 export const passkeysPossible = () => typeof window !== "undefined" && !!window.PublicKeyCredential && window.isSecureContext;
@@ -26,13 +27,14 @@ export class Passkey {
   /** `feeKey`: Ada's funded testnet keypair, which pays fees and deploys the
    * wallet. `saved`: { credentialId, contractId } from an earlier visit. */
   constructor(feeKey, saved) {
+    this.storage = new LocalStorageAdapter();
     this.kit = new SmartAccountKit({
       rpcUrl: RPC,
       networkPassphrase: PASS,
       accountWasmHash: ACCOUNT_WASM_HASH,
       webauthnVerifierAddress: WEBAUTHN_VERIFIER,
       deployerSecret: feeKey.secret(),
-      storage: new LocalStorageAdapter(),
+      storage: this.storage,
       indexerUrl: false,
       horizonUrl: false,
       rpName: "Pause demo",
@@ -41,13 +43,19 @@ export class Passkey {
     this.ready = null;
   }
 
-  /** Make Ada's passkey and deploy her wallet (one passkey prompt). */
-  async create() {
-    const w = await this.kit.createWallet("Pause demo", "Ada", { autoSubmit: true, forceMethod: "rpc" });
-    if (!w?.contractId || !w?.credentialId) throw new Error("The passkey wallet wasn't created. Please try again.");
+  /** Make Ada's passkey (one prompt) and her wallet, which `send` puts on
+   * testnet. Then connect, which checks the wallet on the ledger. */
+  async create(send) {
+    const w = await this.kit.createWallet("Pause demo", "Ada", { autoSubmit: false });
+    if (!w?.contractId || !w?.credentialId || !w?.signedTransaction) throw new Error("The passkey wallet wasn't created. Please try again.");
+    const { hash, ledger } = await send(w.signedTransaction);
+    // The kit only trusts a wallet whose creation it can look up and check.
+    await this.storage.update(w.credentialId, { creationTransactionHash: hash, creationLedger: ledger, deploymentStatus: "deployed" });
     this.saved = { credentialId: w.credentialId, contractId: w.contractId };
-    this.ready = Promise.resolve();
-    return this.saved;
+    // A testnet node can be a ledger behind and not know the wallet yet.
+    for (let i = 0; ; i++) {
+      try { await this.connect(); return this.saved; } catch (e) { if (i >= 5) throw e; await sleep(1000); }
+    }
   }
 
   /** After a reload: reconnect to the wallet made earlier in this browser. */
