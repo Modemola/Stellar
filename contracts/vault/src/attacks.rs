@@ -643,3 +643,37 @@ fn a_payment_that_cannot_be_received_can_always_be_undone() {
     t.vault.block(&g, &b);
     assert_eq!(t.bal(&mum), 1_960);
 }
+
+/// Nobody can get in the way of somebody else's payment: the records it
+/// touches depend on its own family only, not on what others do meanwhile.
+#[test]
+fn others_pauses_dont_change_the_record_a_payment_needs() {
+    let run = |others: u32| {
+        let t = setup();
+        let (guardian, to) = (t.addr(), t.addr());
+        let (ada, sock) = (t.owner(2_000, &guardian), t.owner(2_000, &guardian));
+        for _ in 0..others {
+            let r = t.vault.pay(&sock, &to, &900);
+            t.vault.cancel(&sock, &r.hold_id);
+        }
+        let r = t.vault.pay(&ada, &to, &900);
+        let s = t.vault.pay(&sock, &to, &900);
+        assert_ne!(r.hold_id, s.hold_id);
+        r.hold_id
+    };
+    assert_eq!(run(0), run(40));
+}
+
+/// Every pause gets its own id, also when one finishes and the next starts.
+#[test]
+fn pause_ids_are_never_used_twice() {
+    let t = setup();
+    let to = t.addr();
+    let o = t.owner(100_000, &t.addr());
+    let mut seen = std::collections::BTreeSet::new();
+    for _ in 0..60 {
+        let r = t.vault.pay(&o, &to, &1_000);
+        assert!(seen.insert(r.hold_id) && r.hold_id != 0);
+        t.vault.cancel(&o, &r.hold_id);
+    }
+}
