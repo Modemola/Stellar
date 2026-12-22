@@ -109,14 +109,15 @@ group("saved sessions", () => {
 
 group("slow ledger", () => {
   it("keeps the 'hasn't confirmed yet' message as it is: the payment may still land", () => {
-    const m = "Testnet hasn't confirmed ab12cd34… yet. Refresh in a minute to see if it went through.";
+    const m = "Testnet hasn't confirmed ab12cd34… yet. It may still go through: check the balance in a minute before you try again.";
     expect(describe(new Error(m))).toBe(m);
   });
 });
 
 // ------------------------------------------------ signing safety (Dec 21)
 import { Account, Address, Keypair as KP, Operation, TransactionBuilder, Networks as N, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { checkBuilt, checkWasm, MAX_FEE } from "./chain.js";
+import { bidFor, checkBuilt, checkWasm, MAX_FEE } from "./chain.js";
+import { feeOf, needsPayer, ORDINARY_MAX, paidBy, setAside, withResourceFee } from "./fees.js";
 import dep from "../../../deployments/testnet.json";
 
 function built(contractId, method, fee = "100000") {
@@ -126,6 +127,37 @@ function built(contractId, method, fee = "100000") {
     .setTimeout(30).build();
 }
 
+/** The same call as testnet prepares it, with its footprint and a fee. */
+const contractCall = (method, resourceFee = "1000") => {
+  const raw = built(CONTRACTS.vault, method, "100");
+  return TransactionBuilder.cloneFrom(raw, { fee: "100", networkPassphrase: N.TESTNET }).setSorobanData(new SorobanDataBuilder().setResources(1000, 0, 0).setResourceFee(resourceFee).build()).build();
+};
+
+group("a fee too big for an ordinary transaction", () => {
+  const big = 6_000_000_000n; // 600 XLM; the ordinary fee field holds 429
+  it("is set aside, so the call can still be assembled", () => {
+    const sim = (fee) => ({ transactionData: new SorobanDataBuilder().setResourceFee(fee), minResourceFee: String(fee) });
+    const usual = setAside(sim(ORDINARY_MAX));
+    expect([usual.bigFee, usual.minResourceFee]).toEqual([undefined, String(ORDINARY_MAX)]);
+    const huge = setAside(sim(big));
+    expect([huge.bigFee, huge.minResourceFee]).toEqual([big, "100"]);
+    expect(huge.transactionData.build().resourceFee).toBe(100n);
+    expect(bidFor({ simulation: usual }, "as built")).toBe("as built");
+  });
+  it("is paid by the other key, around the same signed call", () => {
+    const ada = KP.random(), tolu = KP.random();
+    const call = bidFor({ simulation: { bigFee: big } }, contractCall("cancel"));
+    expect([call.fee, feeOf(call), needsPayer(call)]).toEqual(["100", big * 2n + 10_000n, true]);
+    expect(() => checkBuilt(call, CONTRACTS.vault, "cancel")).not.toThrow();
+    call.sign(ada);
+    const sent = paidBy(tolu, call);
+    expect(sent.feeSource).toBe(tolu.publicKey());
+    expect(BigInt(sent.fee)).toBeGreaterThan(big * 2n);
+    expect(sent.innerTransaction.hash().toString()).toBe(call.hash().toString());
+    expect(needsPayer(contractCall("cancel", "50000"))).toBe(false);
+  });
+});
+
 group("before signing", () => {
   it("accepts exactly the call the app asked for", () => {
     expect(() => checkBuilt(built(CONTRACTS.vault, "cancel"), CONTRACTS.vault, "cancel")).not.toThrow();
@@ -133,10 +165,9 @@ group("before signing", () => {
   it("refuses another contract, another method, or a huge fee", () => {
     expect(() => checkBuilt(built(CONTRACTS.firewall, "cancel"), CONTRACTS.vault, "cancel")).toThrow(/wasn't signed/);
     expect(() => checkBuilt(built(CONTRACTS.vault, "withdraw"), CONTRACTS.vault, "cancel")).toThrow(/wasn't signed/);
-    expect(() => checkBuilt(built(CONTRACTS.vault, "cancel", String(MAX_FEE + 1n)), CONTRACTS.vault, "cancel")).toThrow(/wasn't signed/);
     let tooHigh;
-    try { checkBuilt(built(CONTRACTS.vault, "cancel", "4200000000"), CONTRACTS.vault, "cancel"); } catch (e) { tooHigh = e; }
-    expect(describe(tooHigh)).toBe("Testnet asked for an unusually high fee (420.0 test XLM), so this wasn't signed. Nothing was sent.");
+    try { checkBuilt(withResourceFee(contractCall("cancel"), MAX_FEE + 10_000_000n), CONTRACTS.vault, "cancel"); } catch (e) { tooHigh = e; }
+    expect(describe(tooHigh)).toBe("Testnet asked for an unusually high fee (4001.0 test XLM), so this wasn't signed. Nothing was sent.");
   });
   it("refuses authorisation that would need another signature", () => {
     const b = built(CONTRACTS.vault, "cancel");
@@ -210,7 +241,7 @@ group("before the passkey signs", () => {
     const args = PAY_ARGS();
     const real = passkeyCall(args, [authEntry(WALLET, CONTRACTS.vault, "pay", args)]);
     const v2 = (a) => { const j = JSON.parse(JSON.stringify(a)); j.credentials = { address_v2: j.credentials.address }; return { toJSON: () => j }; };
-    const fake = { operations: [{ ...real.operations[0], auth: real.operations[0].auth.map(v2) }], fee: real.fee };
+    const fake = { toEnvelope: () => real.toEnvelope(), operations: [{ ...real.operations[0], auth: real.operations[0].auth.map(v2) }], fee: real.fee };
     expect(() => checkBuilt(fake, CONTRACTS.vault, "pay", WALLET)).not.toThrow();
   });
 });

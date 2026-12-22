@@ -69,16 +69,16 @@ async function bot(browser, name, opts) {
     const r = await page.evaluate(() => {
       const text = document.body.innerText;
       const bad = text.match(/\b(undefined|NaN|null)\b|\[object \w+\]|Infinity/);
-      const busy = [...document.querySelectorAll("button:disabled")].filter((b) => b.offsetParent && /…$/.test(b.textContent.trim())).map((b) => b.id || b.textContent.trim());
+      const busy = [...document.querySelectorAll("button:disabled,button[aria-disabled=true]")].filter((b) => b.offsetParent && !b.closest("[inert]") && /…$/.test(b.textContent.trim())).map((b) => b.id || b.textContent.trim());
       const setup = document.getElementById("setup");
       const bal = document.getElementById("bal")?.textContent || "";
-      return { bad: bad && bad[0], busy, setupOpen: !!setup && !setup.hidden, setupErr: !!document.getElementById("setup-err")?.textContent.trim(), bal, xss: !!window.__xss, overflow: document.documentElement.scrollWidth - innerWidth };
+      return { bad: bad && bad[0], busy, setupOpen: !!setup && !setup.hidden && document.getElementById("wallets").hidden, setupErr: !!document.getElementById("setup-err")?.textContent.trim(), bal, xss: !!window.__xss, overflow: document.documentElement.scrollWidth - innerWidth };
     }).catch(() => null);
     if (!r) return;
     if (r.bad) problem(`page shows "${r.bad}"`);
     if (r.xss) problem("input ran as code (XSS)");
     if (r.overflow > 1) problem(`page scrolls sideways by ${r.overflow}px`);
-    if (r.bal && !/^\$[\d,]+(\.\d\d)?$/.test(r.bal.replace(/\s/g, ""))) problem(`balance looks wrong: "${r.bal}"`);
+    if (r.bal && !/^\$[\d,]+(\.\d\d)?$|^Loading…$|^Can'tloaditnow$/.test(r.bal.replace(/\s/g, ""))) problem(`balance looks wrong: "${r.bal}"`);
     const now = Date.now();
     for (const id of r.busy) { if (!busySince.has(id)) busySince.set(id, now); else if (now - busySince.get(id) > 120e3) problem(`"${id}" stuck busy for over 2 minutes`); }
     for (const id of busySince.keys()) if (!r.busy.includes(id)) busySince.delete(id);
@@ -86,7 +86,7 @@ async function bot(browser, name, opts) {
   };
 
   const clickable = () => page.evaluate((sel) => [...document.querySelectorAll(sel)]
-    .filter((b) => b.offsetParent && !b.disabled && !b.closest("[hidden]"))
+    .filter((b) => b.offsetParent && !b.disabled && b.getAttribute("aria-disabled") !== "true" && !b.closest("[hidden],[inert]"))
     .map((b, i) => { b.dataset.soak = i; return { i, id: b.id, text: b.textContent.trim().slice(0, 30) }; }), opts.buttons || "button").catch(() => []);
   const click = async (c, n = 1) => {
     const el = page.locator(`[data-soak="${c.i}"]`).first();
@@ -107,12 +107,15 @@ async function bot(browser, name, opts) {
       else if (chaos) { await reload(); note("reload"); }
     } else {
       const all = await clickable();
-      const buttons = all.filter((b) => b.id !== "reset");
+      // Opening the wallet chooser pauses set-up, so once is enough per page:
+      // the bots are here to use the app behind it. Passkeys need an
+      // authenticator this browser lacks (passkey.cjs has one).
+      const buttons = all.filter((b) => b.id !== "reset" && b.id !== "use-passkey" && !(b.id === "use-wallet" && log.chooserIn === segment));
       // The story's key buttons count three times, so payments, pauses,
       // blocks and undos happen often, not just chip taps.
       const KEY = /^(btn-send|btn-undo|g-block|g-approve|call-answer|call-end|call-back|setup-retry)$/;
       const weighted = buttons.flatMap((x) => (KEY.test(x.id) ? [x, x, x] : [x]));
-      if (roll < 0.55 && buttons.length) { const c = pick(weighted); await click(c); note("tap " + (c.id || c.text)); }
+      if (roll < 0.55 && buttons.length) { const c = pick(weighted); await click(c); if (c.id === "use-wallet") log.chooserIn = segment; note("tap " + (c.id || c.text)); }
       else if (roll < 0.65 && buttons.length) { const c = pick(buttons); await click(c, 2); note("double-tap " + (c.id || c.text)); }
       else if (roll < 0.72) { await page.mouse.wheel(0, (R() - 0.4) * 1500); note("scroll"); }
       else if (roll < 0.77) { for (let i = 0; i < 1 + R() * 6; i++) await page.keyboard.press("Tab"); await page.keyboard.press(R() < 0.5 ? "Enter" : "Space"); note("keyboard"); }
@@ -167,6 +170,8 @@ function leakCheck(log) {
   let fail = false;
   for (const l of logs) {
     const leak = leakCheck(l);
+    // A bot that never paid anyone hasn't tested the app.
+    if (l.name !== "partner" && !Object.keys(l.counts).some((k) => k.endsWith("tap btn-send"))) l.problems.push("the bot never sent a payment");
     const bad = l.errors.length || l.problems.length || !leak.ok;
     fail ||= bad;
     console.log(`\n${bad ? "FAIL" : "PASS"}  ${l.name.padEnd(8)} ${l.actions} actions, ${l.reloads} reloads · memory ${leak.ok ? "steady" : "GROWING"} ${leak.note}`);
