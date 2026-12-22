@@ -476,6 +476,32 @@ fn a_block_protects_payments_that_are_already_waiting() {
     assert_eq!(t.fw.recipient(&scam).vouches.len(), 0);
 }
 
+/// News never makes a danger look smaller: $900 to a stranger stays a danger
+/// when the first block, by itself only a caution, comes in while it waits.
+#[test]
+fn a_first_block_never_turns_a_waiting_danger_into_a_caution() {
+    let t = setup();
+    let fams = t.families(2);
+    let scam = t.addr();
+    let r = t.vault.pay(&fams[0].0, &scam, &900);
+    assert_eq!((r.verdict.level, r.verdict.flags), (Level::Danger, 0));
+    let (o, g) = &fams[1];
+    t.vault.block(g, &t.vault.pay(o, &scam, &900).hold_id);
+    assert_eq!(
+        t.fw.check(&scam, &900, &0, &0).level,
+        firewall::Level::Caution
+    );
+    t.wait_out(r.hold_id);
+    assert!(!t.vault.release(&r.hold_id), "waits again instead");
+    let h = t.vault.hold(&r.hold_id);
+    assert_eq!((h.flags, h.level), (1, Level::Danger));
+    assert_eq!(h.release_at, t.env.ledger().timestamp() + DAY);
+    // A danger nobody stopped in time speaks for nobody.
+    t.wait_out(r.hold_id);
+    assert!(t.vault.release(&r.hold_id));
+    assert_eq!(t.fw.recipient(&scam).vouches.len(), 0);
+}
+
 /// ...but one family's block doesn't hold up payments to a known business.
 #[test]
 fn one_block_does_not_delay_payments_waiting_for_a_known_shop() {

@@ -130,7 +130,7 @@ export function loadSession() {
 }
 export function validSession(s) {
   return typeof s === "object" && StrKey.isValidEd25519SecretSeed(s.mum) && StrKey.isValidEd25519SecretSeed(s.tolu) &&
-    Array.isArray(s.log) && s.log.every((x) => typeof x?.k === "string") && typeof s.stage === "string" && (s.done === undefined || Array.isArray(s.done)) &&
+    Array.isArray(s.log) && s.log.every((x) => typeof x?.k === "string") && typeof s.stage === "string" && (s.done === undefined || Array.isArray(s.done)) && (s.off === undefined || (!!s.off && typeof s.off === "object")) &&
     (s.pharmacy === undefined || PHARMACIES.some((p) => p.address === s.pharmacy)) &&
     (s.passkey === undefined || validPasskey(s.passkey)) &&
     (s.wallet === undefined || (validWallet(s.wallet) && s.passkey === undefined));
@@ -316,18 +316,19 @@ export class Chain {
    *
    * If the ledger rejects it, send the same approval again. It works only
    * once, but until then it is good, and public: with a second approval there
-   * would be two good ones, and whoever is paid could send the first too. */
+   * would be two good ones, and whoever is paid could send the first too. So
+   * whatever goes wrong from there on carries `stillApproved`. */
   async passkeySend(tx) {
     const { contractId, method } = tx.options;
     checkBuilt(tx.built, contractId, method, this.mumId);
     const func = tx.built.operations[0].func;
     const auth = await (await this.passkey()).signAuth(tx);
+    let sent = false;
     for (let attempt = 1; ; attempt++) {
       try {
-        return await this.feeKeySend({ func, auth, contractId, method, check: (ready) => checkBuilt(ready, contractId, method, this.mumId), parse: (v) => tx.options.parseResultXdr(v) });
+        return await this.feeKeySend({ func, auth, contractId, method, check: (ready) => { checkBuilt(ready, contractId, method, this.mumId); sent = true; }, parse: (v) => tx.options.parseResultXdr(v) });
       } catch (e) {
-        if (!(e instanceof TxFailed)) throw e;
-        if (attempt >= WRITE_TRIES) throw Object.assign(e, { stillApproved: true });
+        if (!(e instanceof TxFailed) || attempt >= WRITE_TRIES) throw sent ? Object.assign(e, { stillApproved: true }) : e;
         console.warn(`${method} failed on the ledger; sending the same approval again`);
         await sleep(300 + Math.random() * 1200);
       }
@@ -496,8 +497,15 @@ export class Chain {
     });
   }
   /** Submit a previewed payment; if the ledger rejects it, pay again from
-   * a fresh simulation (the result is the same unless the network changed). */
-  submit(tx, to, amount) {
+   * a fresh simulation (the result is the same unless the network changed).
+   * An error after which this very payment could still be carried out has
+   * `mayLand`: making it again too soon could pay twice. */
+  async submit(tx, to, amount) {
+    try { return await this.pay(tx, to, amount); } catch (e) {
+      throw e.stillApproved || /hasn't confirmed/.test(e.message) ? Object.assign(e, { mayLand: true }) : e;
+    }
+  }
+  pay(tx, to, amount) {
     const first = this.queue(this.mum, () => (this.wallet ? this.walletSend(tx) : this.usesPasskey ? this.passkeySend(tx) : this.send(tx)));
     return first.catch((e) => {
       if (!(e instanceof TxFailed)) throw e;

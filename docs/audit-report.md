@@ -182,9 +182,9 @@ Checked and found fine: script in link parameters, framing, the content policy o
 
 ### The tests themselves
 
-1,098 small bugs were planted in the contracts, one at a time, to see whether a test notices. Before: 188 went unnoticed, among them **removing the signature check** from `block`, `approve`, `open` and the admin handover. 49 tests were added; now 30 go unnoticed, and none of those changes what the contract does. Lines covered: firewall 99.75%, vault 99.73%, Pocket and faucet 100%. Contract tests: 106 before, 200 now. App unit tests: 85 before, 112 now.
+1,098 small bugs were planted in the contracts, one at a time, to see whether a test notices. Before: 188 went unnoticed, among them **removing the signature check** from `block`, `approve`, `open` and the admin handover. 49 tests were added then; now 30 go unnoticed, and none of those changes what the contract does. Lines covered: firewall 99.75%, vault 99.73%, Pocket and faucet 100%. Contract tests: 106 before, 201 now. App unit tests: 85 before, 114 now.
 
-New browser tests: `e2e/screens.cjs` (every state on nine sizes) and `e2e/states.cjs` (25 situations testnet can't be told to produce, on a stand-in network with the real contracts' interfaces).
+New browser tests: `e2e/screens.cjs` (every state on nine sizes) and `e2e/states.cjs` (26 situations testnet can't be told to produce, on a stand-in network with the real contracts' interfaces).
 
 ### Claims and documents
 
@@ -216,14 +216,29 @@ A last review went over every change on this branch at maximum effort: 12 findin
 | L1 | Medium | `npm run pocket` crashed once on real testnet. Another family's block had landed between preparing Bola's report and sending it, so the ledger refused it (it needed to write 2,592 bytes and had paid for 2,388). The app already copes with that; the scripts didn't, so `npm run smoke` could fail while someone else plays. | The scripts ask again and send a new transaction, at most three times and only when the ledger said no (`scripts/lib.test.mjs`: fails without the fix; runs in CI). |
 | L2 | Low | A second-wallet run that stopped half-way could only be started over, with one more registered wallet left behind. | `npm run pocket` picks it up where it stopped, and records all of it. |
 
+### Third review, of the last fixes only
+
+A fresh reviewer attacked only what the second review had led to: 256 generated sequences against the new waiting rule, 10 planted bugs, the app on the stand-in network. **The contracts held:** never more than two extra waits, always released, no money rule touched, no new deployment needed. The app did not hold everywhere:
+
+| # | Severity | Problem | Now |
+|---|---|---|---|
+| T1 | Important | With a passkey, a dropped connection right after a first refusal still led to a second approval while the first was good. Only the third refusal was covered. | Whatever goes wrong after an approval was sent, that payment can't be made again for 5 minutes, in any step, by hand or after a reload. The step says when it is ready again (`states.cjs`, "the scam payment, and no news of it"; unit tests). |
+| T2 | Important | The "wait 5 minutes" message also came for an undo, where waiting would let the payment go out. | Only for payments. An undo can be tried again at once. |
+| T3 | Important | The step card said "Sending… a few seconds" for up to 5 minutes. | "Not confirmed. Ready again at 9:46 PM." |
+| T4 | Minor | `verify` no longer noticed when a seeded pharmacy's record had run out. | It fails for that, and only mentions records that can't exist yet. |
+| T5 | Minor | No test noticed when news turned a waiting danger into a caution. | `a_first_block_never_turns_a_waiting_danger_into_a_caution`. |
+| T6 | Minor | The second-wallet script didn't wait for the public delay when picked up again. | It does. |
+
+Kept as it is: a warning that runs out after 30 days and starts anew within one and the same wait doesn't add another wait, because the payer was warned when paying ([threat model](threat-model.md), row 28); and a stranger's first warning makes their payments about half as expensive again to compute, still far below the network's limit, so one that was prepared just before may have to be sent once more.
+
 ## 4. Before and after
 
 | | Before (`a3fa954`) | After |
 |---|---|---|
-| Contract tests | 106 | 200 |
-| App unit tests | 85 | 112 |
+| Contract tests | 106 | 201 |
+| App unit tests | 85 | 114 |
 | Script unit tests | none | 3 |
-| Situations tested on a stand-in network | none | 25 (60 checks) |
+| Situations tested on a stand-in network | none | 26 (67 checks) |
 | Screens checked for overflow, cut-off text, small or covered buttons | by hand | 217, on nine sizes, by a script |
 | Planted contract bugs that no test noticed | 188 of 1,098 | 30, none of which changes what a contract does |
 

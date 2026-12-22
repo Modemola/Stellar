@@ -202,6 +202,24 @@ const url = process.argv[2] || "http://localhost:5201/", only = process.argv[3] 
       tell(Object.values(net.st.vaults)[0].payments === 1, "… with one payment made, not two", Object.values(net.st.vaults)[0].payments);
       return net;
     },
+    async "the scam payment, and no news of it"() {
+      const net = new FakeNet(), s = net.family({ stage: "scam" }), p = await open(net, s, { init: () => { const real = Date.now, on = () => +localStorage.getItem("later") || 0; Date.now = () => real() + on(); } });
+      await p.waitForFunction(() => /waits/.test(document.getElementById("btn-send").textContent)); net.stop(); await p.click("#btn-send");
+      while (!net.waiting.length) await wait(20);
+      net.waiting.length = 0; // it never lands
+      await wait(500); await p.evaluate(() => localStorage.setItem("later", 100_000));
+      await reads(p, "the $900 got lost: wait before making it again", "#otoast", /may still go through, so wait 5 minutes/, 12000);
+      await reads(p, "… the step says when", "#task .hint", /Not confirmed. Ready again at \d/, 3000);
+      await p.click("#pay-scam"); await p.click("#amt-900"); await p.click("#btn-send");
+      await reads(p, "… and by hand it can't be made twice either", "#otoast", /can't be made twice, try again at \d/, 3000);
+      net.start(); await p.reload(); await p.waitForSelector("#task .hint");
+      await reads(p, "… also after a reload", "#task .hint", /Not confirmed. Ready again at \d/, 6000);
+      const b = await text(p, "#btn-send"); tell(!/\$900/.test(b), "… which doesn't offer it", b);
+      await p.evaluate(() => localStorage.setItem("later", 100_000 + 320_000));
+      await reads(p, "… and once it can't go through any more, it is ready again", "#btn-send", /Send \$900.*waits/, 9000);
+      await reads(p, "… and the step says so", "#task .hint", /Send is ready below/, 3000);
+      return net;
+    },
     async "a slow node right after set-up"() {
       const net = new FakeNet(), s = net.family({ stage: "new", balance: 2000, typical: 0, payments: 0 }), real = net.answer.bind(net); let looks = 0;
       net.answer = (method, params) => { // the new vault isn't known here for the first three looks

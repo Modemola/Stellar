@@ -14,7 +14,7 @@
 // Without Rust everything but the comparison with your own build still runs.
 import { Address, Keypair, xdr } from "@stellar/stellar-sdk";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { built, client, read, server } from "./lib.mjs";
 import { LOW_DAYS, daysLeft, sharedEntries } from "./renew.mjs";
 
@@ -85,8 +85,16 @@ check(await read(fw, "is_vault", { vault: dep.contracts.vault }), "vault is an a
 if (dep.contracts.pocket) check(await read(fw, "is_vault", { vault: dep.contracts.pocket }), "Pocket (the second wallet) is an active firewall writer");
 
 // 5. Rent prepaid.
-// (A recipient's record begins with their first signal: no record, no rent.)
-const left = (await daysLeft(sharedEntries(dep))).filter(([label, days]) => days !== null || !label.endsWith(" record"));
+// A recipient's record begins with their first signal. Until then there is
+// nothing to pay for; one that `npm run seed` made must be there.
+const SEED = "../deployments/testnet-seed.json", seed = existsSync(SEED) ? JSON.parse(readFileSync(SEED, "utf8")) : {};
+const seeded = new Set([seed.pharmacy, ...[seed.spares ?? []].flat().flatMap((run) => Object.keys(run.vouches))]);
+const entries = sharedEntries(dep), left = (await daysLeft(entries)).filter(([label, days], i) => {
+  const who = entries[i][2];
+  if (days !== null || !who || seeded.has(who)) return true;
+  console.log(`      ${label}: not there yet, no signal about this account so far`);
+  return false;
+});
 const [lowest, days] = left.reduce((a, b) => ((b[1] ?? -1) < (a[1] ?? -1) ? b : a));
 check(days !== null && days > LOW_DAYS, `storage rent is prepaid: all ${left.length} shared entries have at least ${Math.floor(days ?? 0)} days left (lowest: ${lowest})`);
 

@@ -20,11 +20,12 @@ const REFUSED = {
 export const OFFLINE = "Can't reach Stellar testnet right now. Check your connection and try again.";
 
 export function describe(e) {
+  // A payment that can still be carried out (see Chain.submit): it either got
+  // lost on the way, or was refused while Ada's approval stays good.
+  if (e?.mayLand) return `${/hasn't confirmed/.test(e.message) ? "Testnet hasn't confirmed this yet. It may still go through" : "Testnet didn't accept this, so nothing was sent. What Ada approved stays good for a few minutes"}, so wait 5 minutes and check the balance before you make this payment again.`;
   if (e instanceof ContractError) return REFUSED[e.kind] || `The contract refused this (${e.kind || e.message}).`;
   if (e instanceof WalletError) return e.message; // already written for the visitor
   if (e instanceof TooLate) return "Testnet got this too late, so nothing was sent: it took more than 5 minutes to approve, or this device's clock is wrong. Please try again.";
-  // Not sent, but Ada's passkey approved it, and an approval lasts 5 minutes.
-  if (e?.stillApproved) return "Testnet didn't accept this, so nothing was sent. Your approval stays good for 5 minutes, so wait that long before you try again.";
   // The ledger rejected it: nothing moved. Usually testnet was busy (another
   // payment landed in the same ledger first).
   if (e instanceof TxFailed) return "Testnet was busy and didn't accept this, so nothing was sent. Please try again.";
