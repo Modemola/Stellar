@@ -196,6 +196,10 @@ async function setup() {
     if (picking) PHARM.address = session.pharmacy = (await picking).address;
     if (session.stage === "new") { session.stage = "medicine"; saveSession(session); }
     await refresh();
+    // A testnet node can be a ledger behind and not know the new vault yet:
+    // keep the sheet up a moment longer rather than show a balance we don't have.
+    for (let i = 0; i < 4 && !S.acctReady; i++) { await sleep(700); await refresh(); }
+    missing = 0;
     stage(); // render under the sheet, then fade the sheet: the fade is compositor-only
     await choosing; // don't pull the sheet away under the wallet chooser
     const inSetup = $("setup").contains(document.activeElement);

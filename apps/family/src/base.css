@@ -32,7 +32,7 @@ h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 6px}
 .lbl{color:var(--mute);font-size:14px}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .pay{display:grid;grid-template-columns:1fr;gap:8px}
-.pay button{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pay button{text-align:left;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
 .pay button[aria-pressed=true]{border-color:var(--acc);outline:2px solid var(--acc)}
 .tag{font-size:13px;color:var(--mute)}
 .tag.new{color:var(--badtxt);font-weight:600}
