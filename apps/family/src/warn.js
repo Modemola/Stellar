@@ -7,6 +7,7 @@ import { describe } from "./errors.js";
 import { CONTRACTS, PAYEES, PHARMACIES, RETIRED, WALLETS, acctUrl, readOnly, txUrl, usd } from "./chain.js";
 import { blockedBy, writersOf } from "./agent.js";
 import { createNet } from "./net.js";
+import { timeOfDay } from "./format.js";
 import { StrKey } from "@stellar/stellar-sdk";
 
 const $ = (id) => document.getElementById(id);
@@ -71,7 +72,7 @@ async function ask() {
     // Asked again every 30 s: redraw (and read out) only a changed answer.
     const key = JSON.stringify([L, facts]);
     if (key !== shown) show(L, L === 2 ? "Don't pay this account" : L === 1 ? "Be careful paying this account" : "No warnings on the network right now", facts);
-    lastAt = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    lastAt = timeOfDay(new Date(), { suffix: true });
     $("wlive").textContent = `Live · ${lastAt}`;
     const changed = key !== shown; shown = key;
     if (changed && L > 0) net.warn($("wcard"), { stay: L === 2 });

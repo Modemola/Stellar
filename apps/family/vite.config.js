@@ -41,6 +41,7 @@ export default {
   build: {
     target: ["safari15.4", "chrome100", "firefox100"],
     cssMinify: "lightningcss",
+    chunkSizeWarningLimit: 700, // the Stellar SDK: about 145 kB over the network
     rollupOptions: { input: { main: resolve("index.html"), partner: resolve("partner.html"), warn: resolve("warn.html") } },
   },
 };
