@@ -27,7 +27,7 @@ const data = (id, key) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractDa
 }));
 const record = (name, who) => xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(name), new Address(who).toScVal()]);
 
-/** Everything visitors share: [label, ledger key] for each instance, each
+/** Everything visitors share: [label, ledger key, whose record it is] for each instance, each
  *  contract's code, the wallets' roles and the demo accounts' records. */
 export function sharedEntries(dep) {
   const out = [];
@@ -42,7 +42,7 @@ export function sharedEntries(dep) {
   }
   const spares = Object.fromEntries((dep.sparePharmacies ?? []).map((p, i) => [`spare ${i + 1}`, p]));
   for (const [name, { address: who }] of Object.entries({ ...dep.payees, ...spares })) {
-    out.push([`${name} record`, data(firewall, record("Recipient", who))]);
+    out.push([`${name} record`, data(firewall, record("Recipient", who)), who]);
   }
   return out;
 }

@@ -334,35 +334,50 @@ const TASKS = {
 function stage() {
   // Have the step's payment ready, so it is one tap, not three (also after a
   // reload, and when it could not be sent: see again()).
-  const ready = !session.paying && READY[session.stage];
+  const step = READY[session.stage], off = step && offUntil(payees().find((p) => p.id === step[0])?.address);
+  const ready = !session.paying && !off && step;
   if (ready && S.prefilled !== session.stage && !S.busy && !S.sel && !S.amt) { S.prefilled = session.stage; [S.sel, S.amt] = ready; setTimeout(preview); }
   const t = $("task"), html = TASKS[session.stage === "ringing" && session.slow ? (session.slow === "amount" ? "ringingAmount" : "ringingSlow") : session.stage] || "";
   if (t._h !== html) { setHTML(t, html); t._h = html; }
-  // The task card must not keep saying "Press Send" while testnet confirms.
-  const hint = session.paying && session.stage === "medicine" && t.querySelector(".hint");
-  if (hint) { hint.textContent = "Sending… Stellar confirms it in a few seconds"; hint.classList.add("busy"); }
+  // The task card must not keep saying "Press Send" while testnet confirms,
+  // nor "Sending…" once testnet has gone quiet about it.
+  const hint = (off || session.paying && session.stage === "medicine") && t.querySelector(".hint");
+  if (hint) { hint.textContent = off ? `Not confirmed. Ready again at ${clockAt(off)}` : "Sending… Stellar confirms it in a few seconds"; hint.classList.toggle("busy", !off); }
   renderPayees(); renderHolds();
 }
 
 const READY = { medicine: ["pharm", 30], scam: ["scam", 900] };
 const again = () => { S.prefilled = null; stage(); };
-/** After a failed payment: have it ready again, unless it may still go through. */
-const mayStillLand = (e) => e?.stillApproved || /hasn't confirmed/.test(e?.message);
-const afterFailure = (e) => (mayStillLand(e) ? stage() : again());
+/** After a failed payment: have it ready again. But one that may still go
+ * through can't be made again until it no longer can: 5 minutes, also over a
+ * reload. `session.off` holds that moment for each account it was for. */
+function afterFailure(e, address) {
+  if (!e?.mayLand) return again();
+  session.off = { ...session.off, [address]: Date.now() + OFF_MS }; saveSession(session); stage();
+}
+const OFF_MS = 310_000;
+function offUntil(address) { const t = session.off?.[address]; return t > Date.now() && t <= Date.now() + OFF_MS ? t : 0; }
+const clockAt = (t) => timeOfDay(new Date(t + 59_999), { suffix: true }); // the first whole minute after it
+function offOver() {
+  const over = Object.keys(session.off ?? {}).filter((a) => !offUntil(a));
+  if (!over.length) return;
+  for (const a of over) delete session.off[a];
+  saveSession(session); $("task")._h = null; again();
+}
 /** The scam payment is on the ledger (paused): the guided story is over. */
 function storyDone() {
   if (session.stage !== "scam") return;
   if (S.sel === "scam" && S.amt === 900) S.sel = S.amt = null; // got ready again by a reload
   session.stage = "free"; saveSession(session); stage();
 }
-/** Step 1's payment is on its way. Kept over a reload, and when testnet never
- * said what became of it, so that the story waits for it instead of offering
- * the same $30 again: a few seconds, or until it can't land any more. */
+/** Step 1's payment is on its way. Kept over a reload, so that the story waits
+ * for it instead of offering the same $30 again: a few seconds, or until it
+ * can't land any more (offUntil). */
 function paying(on) { if (on) session.paying = { n: Number(S.acct?.payments ?? 0), at: Date.now() }; else { delete session.paying; $("task")._h = null; } saveSession(session); }
 function paidBeforeReload(acct) {
   if (!session.paying || S.sending) return;
   const landed = acct.payments > session.paying.n;
-  if (!landed && Math.abs(Date.now() - session.paying.at) < (session.paying.unsure ? 310_000 : 40_000)) return;
+  if (!landed && (Object.keys(session.off ?? {}).some(offUntil) || Math.abs(Date.now() - session.paying.at) < 40_000)) return;
   paying(false);
   if (landed && session.stage === "medicine") afterMedicine(); else again();
 }
@@ -884,7 +899,7 @@ async function refresh() {
       }
       if (!S.busy && !pendingCount()) { S.bal = dollars(acct.balance); }
       if ([...S.holds.values()].some((h) => !h.pending && h.to === SCAM.address)) storyDone();
-      paidBeforeReload(acct);
+      paidBeforeReload(acct); offOver();
       renderAll();
       if (first) { preview(); learnClock(); } // a payment may have been picked while loading
     } catch (e) {
@@ -929,6 +944,8 @@ async function preview() {
 async function send() {
   const p = payees().find((x) => x.id === S.sel), amt = S.amt;
   if (!canSend(p)) return;
+  const off = offUntil(p.address);
+  if (off) { toast("otoast", `Your last payment to ${p.label} may still go through. So it can't be made twice, try again at ${clockAt(off)}.`, true); return; }
   chain.wallet?.arm(); // straight from the tap; the payment is prepared meanwhile
   S.busy = true; renderWarn();
   const fromRect = $("btn-send").getBoundingClientRect();
@@ -952,8 +969,8 @@ async function send() {
       toast("otoast", sent ? `Sent ${money(amt)} to ${p.label}. The network said: clear.` : `The network's answer changed, so ${money(amt)} to ${p.label} is paused instead.`);
       if (sent && step1) afterMedicine(); else if (session.stage === "scam") again(); else stage();
     } catch (e) {
-      if (step1 && mayStillLand(e)) { session.paying.unsure = true; saveSession(session); } else if (step1) paying(false);
-      S.bal += amt; renderBal(true); problem("otoast", e); afterFailure(e);
+      if (step1 && !e?.mayLand) paying(false);
+      S.bal += amt; renderBal(true); problem("otoast", e); afterFailure(e, p.address);
     } finally { S.sending--; }
     refresh();
     return;
@@ -1011,7 +1028,7 @@ async function send() {
     if (p.id === "scam") storyDone(); else if (session.stage === "scam") again();
     renderHolds(); renderSlot();
   } catch (e) {
-    S.holds.delete(id); S.bal += amt; afterFailure(e); renderAll(); problem("otoast", e);
+    S.holds.delete(id); S.bal += amt; afterFailure(e, p.address); renderAll(); problem("otoast", e);
   }
 }
 

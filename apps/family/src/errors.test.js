@@ -1,7 +1,7 @@
 import { afterEach, describe as group, expect, it, vi } from "vitest";
 import { SorobanDataBuilder } from "@stellar/stellar-sdk";
 import { Keypair } from "@stellar/stellar-sdk";
-import { CONTRACTS, ContractError, busyRetry, families, refused, unwrap, pad, padSim, validSession, TxFailed } from "./chain.js";
+import { CONTRACTS, ContractError, busyRetry, families, refused, unwrap, pad, padSim, validSession, TooLate, TxFailed } from "./chain.js";
 import { describe, OFFLINE } from "./errors.js";
 
 // The shape testnet really returns when a contract refuses (checked against
@@ -291,7 +291,13 @@ group("a payment Ada approved with her passkey, and the ledger rejects", () => {
     const signAuth = vi.fn(async () => ["her signature"]);
     Object.defineProperty(c, "mumId", { value: WALLET });
     c.passkey = async () => ({ signAuth });
-    c.feeKeySend = vi.fn(async () => { const x = outcomes.shift(); if (x instanceof Error) throw x; return x; });
+    c.feeKeySend = vi.fn(async ({ check }) => {
+      const x = outcomes.shift();
+      if (x.beforeSending) throw x.beforeSending;
+      check(tx.built); // it is sent right after this
+      if (x instanceof Error) throw x;
+      return x;
+    });
     const tx = { built: passkeyCall(args, [authEntry(WALLET, CONTRACTS.vault, "pay", args)]), options: { contractId: CONTRACTS.vault, method: "pay" } };
     return { c, tx, signAuth };
   };
@@ -308,6 +314,28 @@ group("a payment Ada approved with her passkey, and the ledger rejects", () => {
     const slow = passkeyChain([new Error("Testnet hasn't confirmed abcdef01… yet."), { hash: "h" }]);
     await expect(slow.c.passkeySend(slow.tx)).rejects.toThrow("hasn't confirmed");
     expect(slow.c.feeKeySend).toHaveBeenCalledTimes(1);
+  });
+  it("says that the approval is still good, whatever went wrong after it was sent", async () => {
+    for (const x of [new TypeError("Failed to fetch"), new Error("Request failed with status code 503"), new Error("Testnet hasn't confirmed abcdef01… yet."), new ContractError(5, CONTRACTS.vault)]) {
+      const { c, tx } = passkeyChain([new TxFailed("busy"), { beforeSending: x }]);
+      await expect(c.passkeySend(tx), x.message).rejects.toMatchObject({ message: x.message, stillApproved: true });
+    }
+    const unsent = passkeyChain([{ beforeSending: new TypeError("Failed to fetch") }]);
+    const e = await unsent.c.passkeySend(unsent.tx).catch((x) => x);
+    expect(e.stillApproved).toBeUndefined(); // it never left this page: try again at once
+  });
+  it("makes only a payment wait for that: an undo can safely be tried again at once", async () => {
+    const lost = Object.assign(new TxFailed("busy"), { stillApproved: true });
+    const c = Object.create(Chain.prototype);
+    Object.assign(c, { s: { passkey: {} }, queues: new Map(), passkeySend: async () => { throw lost; } });
+    Object.defineProperties(c, { mum: { value: KP.random() }, usesPasskey: { value: true } });
+    expect(describe(lost)).toBe("Testnet was busy and didn't accept this, so nothing was sent. Please try again.");
+    const e = await c.submit({}, "GTO", 900).catch((x) => x);
+    expect(e.mayLand).toBe(true);
+    expect(describe(e)).toMatch(/nothing was sent.*wait 5 minutes and check the balance/);
+    const late = Object.assign(new TooLate("late"), { mayLand: true }); // never "please try again"
+    expect(describe(late)).toMatch(/wait 5 minutes/);
+    expect(describe(Object.assign(new Error("Testnet hasn't confirmed ab12cd34… yet."), { mayLand: true }))).toMatch(/may still go through, so wait 5 minutes/);
   });
 });
 

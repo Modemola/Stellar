@@ -108,10 +108,6 @@ async function addPocket() {
   dep.txs.pocket_deploy = created.hash;
   dep.txs.pocket_register = reg.hash;
   writeFileSync(DEP, JSON.stringify(dep, null, 2) + "\n");
-  process.stdout.write(`    (waiting ${dep.params.firewallRoleDelaySecs}s: a new wallet counts only after a public delay)`);
-  const reads = await client(firewall, deployer);
-  while (!(await read(reads, "is_vault", { vault: pocket }))) await sleep(5);
-  console.log(" active");
   return pocket;
 }
 
@@ -119,6 +115,12 @@ async function addPocket() {
 const bola = await fundedKey();
 const me = bola.publicKey();
 const fw = await client(firewall, bola); // reads only
+const active = () => read(fw, "is_vault", { vault: pocket });
+if (!(await active())) {
+  process.stdout.write(`    (waiting up to ${dep.params.firewallRoleDelaySecs}s: a new wallet counts only after a public delay)`);
+  do await sleep(5); while (!(await active()));
+  console.log(" active");
+}
 await submitOps(bola, [Operation.changeTrust({ asset: new Asset(dep.token.code, dep.token.issuer) })], tb, { classic: true });
 step("Bola claims $2,000 test dollars", (await invoke(await client(faucet, bola), "claim", { to: me })).hash);
 const pk = await client(pocket, bola);

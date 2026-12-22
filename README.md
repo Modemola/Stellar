@@ -63,7 +63,7 @@ The highlights, each with its transactions (all of them are in [`docs/proof.md`]
 Requirements: Rust through [rustup](https://rustup.rs) (it installs the exact version in `rust-toolchain.toml` by itself), the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30+ and Node 22+. On Windows, use WSL or Git Bash. With only Node, the app, its tests and almost every script still run ([which ones](docs/running.md)).
 
 ```sh
-./check.sh                  # every CI check (10 to 15 minutes the first time), no testnet needed: contract format, lint, 200 tests, wasm build; app install, 112 unit tests, build
+./check.sh                  # every CI check (10 to 15 minutes the first time), no testnet needed: contract format, lint, 201 tests, wasm build; app install, 114 unit tests, build
 ./check.sh --chain          # the same, plus: the deployed contracts run exactly this code
 
 cd scripts && npm ci
