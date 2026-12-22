@@ -391,8 +391,9 @@ function callState(st) {
   if (st === "ring") {
     caps.innerHTML = `<p class="chint">Step 2 of 3 · Answer it: many scams start with a call like this.</p>`; $("cnum").textContent = "Incoming call · +1 555 0199";
     acts.innerHTML = `<button class="c-no" id="call-decline" aria-label="Decline">${PHONE}<span>Decline</span></button><button class="c-ok" id="call-answer" aria-label="Answer">${PHONE}<span>Answer</span></button>`;
-    // Phones: keep Answer on screen (it is the next thing to tap).
-    if (S.tab === "o" && narrowMQ.matches && acts.getBoundingClientRect().bottom > innerHeight) acts.scrollIntoView({ block: "end", behavior: motion ? "smooth" : "instant" });
+    // Keep Answer on screen (it is the next thing to press).
+    const low = acts.getBoundingClientRect().bottom + 44 - innerHeight; // with the words under it
+    if (low > 0 && (S.tab === "o" || !narrowMQ.matches)) scrollBy({ top: low, behavior: motion ? "smooth" : "instant" });
     take($("call-answer"));
   } else if (st === "talk") {
     const t0 = Date.now();
@@ -971,8 +972,8 @@ async function send() {
   if (howToSign()) toast("otoast", `${howToSign()} to send it into the pause.`);
   try {
     const { hash, result } = await chain.submit(pre.tx, p.address, amt);
-    // Another family may have paused a payment between our simulation and
-    // the ledger, so the stored hold can have a later id than the preview's.
+    // Usually the preview's id. Not if this family paused another payment in
+    // between (a second tab), so take the one on the ledger.
     let real = result?.hold_id;
     if (real === undefined) {
       try {
