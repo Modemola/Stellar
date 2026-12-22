@@ -1,6 +1,7 @@
 // Turn anything a Stellar call can throw into one sentence a visitor
 // understands. Pure (no DOM), so it is unit-tested in errors.test.js.
 import { ContractError, TxFailed } from "./chain.js";
+import { WalletError } from "./wallet.js";
 
 const REFUSED = {
   InsufficientFunds: "Ada's vault doesn't have enough for that right now.",
@@ -19,6 +20,7 @@ export const OFFLINE = "Can't reach Stellar testnet right now. Check your connec
 
 export function describe(e) {
   if (e instanceof ContractError) return REFUSED[e.kind] || `The contract refused this (${e.kind || e.message}).`;
+  if (e instanceof WalletError) return e.message; // already written for the visitor
   // The ledger rejected it: nothing moved. Usually testnet was busy (another
   // payment landed in the same ledger first).
   if (e instanceof TxFailed) return "Testnet was busy and didn't accept this, so nothing was sent. Please try again.";
@@ -35,6 +37,7 @@ export function describe(e) {
   if (/friendbot/i.test(m)) return m;
   // A slow ledger isn't a failure: the payment may still land.
   if (/hasn't confirmed/.test(m)) return m;
+  if (/not enough test XLM/.test(m)) return "The account that signs doesn't have enough test XLM for the network fee. Get some free from Stellar's Friendbot, then try again. Nothing was sent.";
   if (/unusually high fee/.test(m)) return m;
   return "Something went wrong on testnet: " + m.slice(0, 160);
 }

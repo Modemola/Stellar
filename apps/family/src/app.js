@@ -9,12 +9,12 @@ import {
 } from "./chain.js";
 import { createNet } from "./net.js";
 import { drawCard, shareText, toBlob, warningUrl } from "./share.js";
+import { KINDS, makeWallet, short } from "./wallet.js";
 
 const $ = (id) => document.getElementById(id);
 const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 const money = (n) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const short = (a) => a.slice(0, 4) + "…" + a.slice(-4);
 // Only a real transaction hash (64 hex characters) ever becomes a link.
 const txLink = (h, label = "view on explorer ↗") => (/^[0-9a-f]{64}$/.test(h) ? `<a class="tx" href="${txUrl(h)}" target="_blank" rel="noopener">${label}</a>` : "");
 // Rebuild a container's HTML; if focus was on a control inside it, put it
@@ -34,7 +34,9 @@ const AMTS = [30, 120, 900];
 
 let session = loadSession();
 let chain = new Chain(session);
-chain.onRetry = () => toast("otoast", "Testnet was busy and didn't take that, so nothing was sent. Confirm with your passkey once more.");
+chain.onRetry = () => toast("otoast", `Testnet was busy and didn't take that, so nothing was sent. ${session.wallet ? "Approve it in your wallet" : "Confirm with your passkey"} once more.`);
+// What to add to a message while Ada's own signature is being asked for.
+const howToSign = () => (session.wallet ? "Approve it in your wallet" : session.passkey ? "Confirm with your passkey" : "");
 let S = fresh();
 
 function fresh() {
@@ -50,7 +52,7 @@ function fresh() {
 
 // ------------------------------------------------------------------ set-up
 const STEPS_ALL = [
-  ["accounts", "Make test accounts for Ada and Tolu"],
+  ["accounts", session.wallet ? "Make Tolu's test account and check yours" : "Make test accounts for Ada and Tolu"],
   ["passkey", "Ada makes her passkey"],
   ["open", "Open Ada's Pause vault"],
   ["faucet", "Add $2,000 test dollars to the vault"],
@@ -123,6 +125,7 @@ async function setup() {
   sheet.hidden = false; sheet.classList.remove("ok");
   const done = new Set(session.done || []);
   const state = Object.fromEntries([...done].map((k) => [k, "ok"]));
+  const mine = session; // choosing another way to sign replaces it, then reloads
   const step = async (k, fn) => {
     if (done.has(k)) return;
     state[k] = "run"; renderSteps(state);
@@ -132,6 +135,7 @@ async function setup() {
       if (!(await already(k, e))) throw e;
       console.warn(`set-up: "${k}" had already happened`);
     }
+    if (session !== mine) return new Promise(() => {}); // the page is about to reload
     took[k] = (performance.now() - t0) / 1000;
     if (r?.hash) session.log.push({ k, hash: r.hash, at: Date.now() });
     done.add(k); session.done = [...done]; saveSession(session);
@@ -143,20 +147,40 @@ async function setup() {
     // With a passkey, each prompt waits for a tap: some browsers only show a
     // passkey prompt straight after one, and Ada should know what she signs.
     if (session.passkey) await step("passkey", async () => { await tapToConfirm("Create Ada's passkey"); await chain.makePasskey(); saveSession(session); });
-    await step("open", async () => { if (session.passkey) await tapToConfirm("Open the vault with the passkey"); return chain.open(); });
+    // The visitor's own wallet may have been here before: ask it to sign only
+    // what is missing.
+    const had = session.wallet ? await chain.vaultState() : {};
+    await step("open", async () => {
+      if (had.open) return;
+      if (session.passkey) await tapToConfirm("Open the vault with the passkey");
+      if (session.wallet) await tapToConfirm("Open the vault with your wallet");
+      return chain.open();
+    });
     // Two different signers: these two run at the same time. Wait for both
     // to settle before showing an error, so "Try again" never repeats one
     // that is still in flight.
-    const invite = async () => { if (session.passkey) await tapToConfirm("Invite Tolu with the passkey"); return chain.invite(); };
+    const invite = async () => {
+      if (had.guarded || had.invited) return;
+      if (session.passkey) await tapToConfirm("Invite Tolu with the passkey");
+      if (had.stale) { await tapToConfirm("Cancel an old invitation first"); await chain.cancelChange(); had.stale = false; }
+      if (session.wallet) await tapToConfirm("Invite Tolu with your wallet");
+      return chain.invite();
+    };
     const both = await Promise.allSettled([step("faucet", () => chain.faucet()), step("invite", invite)]);
     const failed = both.find((x) => x.status === "rejected");
     if (failed) throw failed.reason;
     // Ada can start now; Tolu's acceptance finishes while she pays the pharmacy.
-    const accepting = step("accept", () => chain.accept());
+    const accepting = step("accept", async () => {
+      if (had.guarded) return;
+      if (had.replaces) await handOver();
+      return chain.accept();
+    });
     accepting.catch(() => {}); // handled below, once the sheet is closed
+    if (had.replaces) await accepting; // until then Tolu can't block anything
     if (session.stage === "new") { session.stage = "medicine"; saveSession(session); }
     await refresh();
     stage(); // render under the sheet, then fade the sheet: the fade is compositor-only
+    await choosing; // don't pull the sheet away under the wallet chooser
     await closeSetup();
     if (!done.has("accept")) $("gname").textContent = "Tolu is accepting…";
     try { await accepting; } catch (e) {
@@ -173,11 +197,48 @@ async function setup() {
   }
 }
 
+/** This wallet's vault is guarded by a Tolu made in another browser. The
+ * contract makes a change of guardian wait, so say why and count it down. */
+async function handOver() {
+  const { readyAt } = await chain.vaultState();
+  const why = $("setup-why"), before = why.textContent;
+  for (let left; (left = Math.ceil(readyAt + LEDGER_LAG - Date.now() / 1000)) > 0; await sleep(1000)) {
+    why.textContent = `Your vault already has a guardian from another browser. Changing guardians always waits, so a scammer can't rush it: ${left} s left.`;
+  }
+  why.textContent = before;
+}
+
+// --------------------------------------------------- the visitor's own wallet
+let choosing = null, chosen = null; // set while the chooser is open
+function chooseWallet(open) {
+  const el = $("wallets");
+  if (open === !el.hidden) return;
+  el.hidden = !open; $("wallets-err").hidden = true;
+  if (open) { setTab("o"); choosing = new Promise((ok) => { chosen = ok; }); $("wallets-h").focus({ preventScroll: true }); $("po").scrollIntoView({ block: "start", behavior: motion ? "smooth" : "instant" }); }
+  else { chosen?.(); choosing = chosen = null; $("use-wallet").focus({ preventScroll: true }); }
+}
+async function connectWallet(kind) {
+  const err = $("wallets-err"), b = $("w-" + kind);
+  if (b.getAttribute("aria-busy") === "true") return;
+  err.hidden = true; b.setAttribute("aria-busy", "true");
+  const w = makeWallet({ kind });
+  w.arm(); // straight from the tap, or the browser blocks the wallet's tab
+  try {
+    const address = await w.connect();
+    session = newSession({ wallet: { kind, address } });
+    location.reload();
+  } catch (e) {
+    w.disarm();
+    err.textContent = friendly(e); err.hidden = false;
+    b.removeAttribute("aria-busy");
+  }
+}
+
 /** Show one button in the set-up sheet and wait for Ada to tap it. */
 function tapToConfirm(label) {
   const b = $("pk-go");
   b.hidden = false; b.textContent = label; b.focus({ preventScroll: true });
-  return new Promise((done) => { b.onclick = () => { b.onclick = null; b.hidden = true; done(); }; });
+  return new Promise((done) => { b.onclick = () => { b.onclick = null; b.hidden = true; chain.wallet?.arm(); done(); }; });
 }
 
 async function closeSetup() {
@@ -693,16 +754,17 @@ async function preview() {
 async function send() {
   const p = payees().find((x) => x.id === S.sel), amt = S.amt;
   if (!p || !amt || S.busy) return;
+  chain.wallet?.arm(); // straight from the tap; the payment is prepared meanwhile
   S.busy = true; renderWarn();
   const fromRect = $("btn-send").getBoundingClientRect();
   let pre;
-  try { pre = await chain.preview(p.address, amt); } catch (e) { S.busy = false; renderWarn(); toast("otoast", friendly(e)); return; }
+  try { pre = await chain.preview(p.address, amt); } catch (e) { chain.wallet?.disarm(); S.busy = false; renderWarn(); toast("otoast", friendly(e)); return; }
   const r = pre.result;
   S.busy = false; S.sel = S.amt = null; S.verdict = null;
   S.bal -= amt;
   if (r.sent) {
     renderPayees(); renderBal(true);
-    toast("otoast", `Sending ${money(amt)} to ${p.label}…${session.passkey ? " Confirm with your passkey." : ""}`);
+    toast("otoast", `Sending ${money(amt)} to ${p.label}…${howToSign() ? ` ${howToSign()}.` : ""}`);
     // The task card must not keep saying "tap…" while testnet confirms.
     const step1 = session.stage === "medicine" && p.id === "pharm";
     const hint = step1 && $("task").querySelector(".hint");
@@ -738,7 +800,7 @@ async function send() {
   };
   if (dy && motion) afterScroll(go); else requestAnimationFrame(go);
   if (session.stage === "scam") { session.stage = "free"; saveSession(session); stage(); }
-  if (session.passkey) toast("otoast", "Confirm with your passkey to send it into the pause.");
+  if (howToSign()) toast("otoast", `${howToSign()} to send it into the pause.`);
   try {
     const { hash, result } = await chain.submit(pre.tx, p.address, amt);
     // Another family may have paused a payment between our simulation and
@@ -769,7 +831,7 @@ async function act(kind, id) {
   const h = S.holds.get(String(id));
   if (!h || S.acting.has(String(id))) return;
   S.acting.add(String(id)); renderHolds(); renderSlot();
-  if (kind === "undone" && session.passkey) toast("otoast", "Confirm with your passkey to undo it.");
+  if (kind === "undone") { chain.wallet?.arm(); if (howToSign()) toast("otoast", `${howToSign()} to undo it.`); }
   try {
     const r = kind === "undone" ? await chain.cancel(h.id) : kind === "blocked" ? await chain.block(h.id) : kind === "approved" ? await chain.approve(h.id) : await chain.release(h.id);
     S.acting.delete(String(id));
@@ -893,12 +955,15 @@ document.addEventListener("click", (e) => {
   else if (id === "g-share") share();
   else if (id === "share-copy") copyLink();
   else if (id === "setup-retry") setup();
+  else if (id === "use-wallet") chooseWallet(true);
+  else if (id === "wallets-back") chooseWallet(false);
+  else if (id === "w-extension" || id === "w-web") connectWallet(id.slice(2));
   else if (id === "use-passkey") {
     if (session.stage === "new" || confirm("Start over with Ada signing by passkey? This demo's test keys and history are discarded.")) { session = newSession({ passkey: true }); location.reload(); }
   }
   else if (id === "reset") {
     // Starting over throws away Ada's and Tolu's test keys: ask first.
-    if (session.stage === "new" || confirm("Start over with a new Ada and Tolu? This demo's test keys and history are discarded.")) { session = newSession(); location.reload(); }
+    if (session.stage === "new" || confirm(session.wallet ? "Start over with the in-app wallet? Your own wallet and its test vault stay as they are, and you can connect it again." : "Start over with a new Ada and Tolu? This demo's test keys and history are discarded.")) { session = newSession(); location.reload(); }
   }
 });
 addEventListener("resize", () => setTab(S.tab));
@@ -916,7 +981,17 @@ const net = createNet($("net"), () => [...document.querySelectorAll(".top .brand
 setTab("o");
 $("partner-link").href = `./partner.html?addr=${encodeURIComponent(SCAM.address)}`;
 renderPayees(); renderSlot(); renderBal(false); refreshRadar();
-$("use-passkey").hidden = !!session.passkey || !passkeysPossible();
+// Phones have no browser extensions: offer the wallet that works there first.
+if (matchMedia("(hover:none) and (pointer:coarse)").matches) $("w-extension").before($("w-web"));
+$("use-wallet").hidden = !!session.wallet;
+if (session.wallet) {
+  const who = `${KINDS[session.wallet.kind].name} ${short(session.wallet.address)}`;
+  $("vfoot-txt").textContent = `Protected · signed by ${who}`;
+  $("setup-why").textContent = `Signing with ${who}. Everything here is on Stellar's test network, so no real money can move.`;
+  document.querySelector("#setup h2").textContent = "Setting up your vault";
+  document.querySelector("#setup h2 + p").textContent = "Your wallet plays Ada. It opens her Pause vault on Stellar testnet and invites her daughter Tolu.";
+}
+$("use-passkey").hidden = !!session.wallet || !!session.passkey || !passkeysPossible();
 if (session.passkey) { $("vfoot-txt").textContent = "Protected · Ada signs with her passkey"; $("setup-why").textContent = "Ada's money answers only to her passkey. Her browser's test key just pays the fees."; }
 // Hooks for the e2e and animation tests. Never the keys: nothing here can sign.
 window.__pause = { S, CONTRACTS, SCAM: SCAM.address, TASKS, net: () => net, fly, render: () => { renderHolds(); renderSlot(); } };
