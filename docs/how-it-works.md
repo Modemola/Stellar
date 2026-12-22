@@ -22,6 +22,15 @@ cd apps/family && npm ci && npm run dev     # then open http://localhost:5200
 
 **With a passkey:** during set-up, tap **"Or let Ada sign with a passkey"**. Ada's vault is then owned by a passkey smart account (Face ID, fingerprint or a security key), and every one of her actions (opening the vault, inviting Tolu, each payment, undo) asks for the passkey. Her browser's test key only pays the fees. The quick demo stays the default because it needs no prompts.
 
+**With your own Stellar wallet:** tap **"Use my own wallet"** at the top ("My wallet" on a phone) and choose:
+
+| Wallet | Kind | Where |
+|---|---|---|
+| Freighter | Browser extension, set to Test Net | A computer |
+| Albedo | Web wallet, opens in its own tab | A computer or a phone |
+
+You play Ada, and your account owns the vault. The app asks your wallet to approve opening the vault, inviting Tolu, each payment and each undo. If your account isn't on testnet yet, the app fills it with test XLM. Tolu stays a test account in this browser, so you can play both sides. The app never sees your secret key, and a signature made for testnet isn't valid on mainnet. Come back later with the same wallet and the app picks up the vault you already have. From another browser, the new Tolu takes over as guardian after the vault's normal waiting time.
+
 A three-step strip at the top ("The network checks", "Risky payments pause", "One block warns every wallet") lights up as the story reaches each step.
 
 ## Why it is hard to game
@@ -72,10 +81,11 @@ The web app also assumes the network could lie to it:
 - it trusts a contract's interface only if the code's SHA-256 matches the hash pinned in `deployments/testnet.json`;
 - before signing, it checks the transaction is exactly one call to the pinned contract and method, authorised only by the signer, for a bounded fee;
 - with a passkey, before the prompt it checks that every authorisation the passkey would sign is for Ada's wallet, for exactly this call with exactly these arguments, with nothing nested inside (no hidden token transfer). The passkey signs only that; the app then re-simulates, adds its resource margin and checks the call and fee again before sending;
+- with your own wallet, it checks the transaction before asking, and checks that what comes back is that same transaction, now signed. Anything else isn't sent. It listens only to the web wallet's own address and its own window;
 - it computes transaction hashes itself, and only a 64-hex hash ever becomes a link;
 - a Content-Security-Policy allows only the app's own scripts and connections only to the testnet RPC and Friendbot;
 - it refuses to run inside another site's frame, and "Start over" asks first.
 
-The quick demo's test keys live in the browser (they are throwaway testnet keys, made per visitor). With the passkey option, Ada's money answers only to her passkey; her browser key only pays fees.
+The quick demo's test keys live in the browser (they are throwaway testnet keys, made per visitor). With the passkey option, Ada's money answers only to her passkey; her browser key only pays fees. With your own wallet, only your wallet can move Ada's money, and it pays its own fees.
 
 What is still not solved, and why, is in [`docs/threat-model.md`](threat-model.md). A review of the contracts and the app by separate AI agents, what it found and how each finding was fixed and tested, is in [`docs/review.md`](review.md).

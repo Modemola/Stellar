@@ -32,6 +32,7 @@ Three Soroban contracts and an app, live on testnet:
   - She shares the warning: a link anyone can open, which asks the firewall live, so the warning can't be faked or go stale, plus a picture for chats.
   - A different wallet now sees the warning.
   - Optional: Ada signs with a **passkey** (Face ID, fingerprint or a security key) instead of a browser key. Her vault is then owned by a passkey smart account, and every one of her actions asks for the passkey.
+  - Optional: connect **your own Stellar wallet** (a browser extension or a web wallet). Your account owns the vault, and your wallet approves each of Ada's payments.
 
   The count of families shown is real: each is a block on the shared firewall. Most come from our own automated test runs, and every visitor's block adds to it.
 
@@ -63,13 +64,14 @@ Any Stellar wallet can enforce the signal with about 10 lines of code. The partn
   - both wallets are registered, and storage rent is prepaid.
 - `npm run smoke` replays the whole story with fresh accounts. Its transactions are in `deployments/testnet-smoke.json`.
 - Passkeys in the app: `node e2e/passkey.cjs` plays set-up, a payment, the scam pause and block, a reload and an undo with a passkey wallet on testnet (7 passkey signatures, counted by the authenticator). The earlier standalone test: `deployments/testnet-passkey.json`.
+- Your own wallet in the app: `node e2e/wallet-real.cjs` plays the story signed by a real, independent web wallet on testnet (transactions in `docs/proof.md`). The extension wallet was tested with a stand-in that speaks its protocol, not with the real extension.
 - `cargo test`: 106 contract tests. They include property-based tests: 256 random sequences of up to 80 steps by owners, guardians, strangers and the clock. After every step they check the token ledger: the vault owes exactly what it holds; only the owner spends; only the current, settled-in guardian lets money through; pauses never end early; settings wait the delay. Nine bugs planted on purpose were each caught by these tests alone, and 41 safety rules broken one at a time were each caught by the suite.
 - A review and a security pass (contracts, web app, keys and CI) by separate AI agents that hadn't written the code, and a soak test with bots on testnet: every finding, fix and test is in `docs/review.md`. There has been no outside human or professional audit yet. Money moves only with the owner's signature; the web app checks every transaction before signing and trusts contract code only if it matches pinned hashes.
 - The app has end-to-end tests on testnet:
   - the main story;
   - undo, approve, reload (also mid-set-up and mid-call), offline, keyboard only, and the pause running out (also while offline);
   - screens from 320 px to 1440 px.
-- Performance at phone CPU speed: taps paint in under 40 ms, and fewer than 0.3% of frames are slow.
+- Performance at phone CPU speed: almost every tap paints in under 40 ms, and fewer than 1% of frames are slow (`docs/performance.md`).
 
 ### Run it
 
