@@ -26,8 +26,8 @@ step "App: install, unit tests, production build"
 (cd apps/family && npm ci --no-audit --no-fund && npm test && npm run build)
 for f in apps/family/e2e/*.cjs; do node --check "$f"; done
 
-step "Scripts: install and parse"
-(cd scripts && npm ci --no-audit --no-fund && for f in *.mjs; do node --check "$f"; done)
+step "Scripts: install, parse, unit tests"
+(cd scripts && npm ci --no-audit --no-fund && for f in *.mjs; do node --check "$f"; done && npm test)
 
 if [ "${1:-}" = "--chain" ]; then
   step "Testnet: the deployment matches this repo"

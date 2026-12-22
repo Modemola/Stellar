@@ -1,50 +1,50 @@
 {
   "ranAt": "2026-12-22",
   "how": "cd spikes/passkey && npm install && npx vite, then node run.cjs vault.html (headless Chromium with a virtual WebAuthn authenticator)",
-  "wallet": "CCVKKRXH366CNSXBXTZYY6KJBZE657SSSERPIPFT4AE5XYTEOHLZZVHW",
-  "vault": "CDPFPFIEW3YP6MNPDK2MKXE3GET7JLUMZH2AHAJ7GMHZBFFRJAEAKDAJ",
+  "wallet": "CBC6X26LQ37ZPLJZO4RAC7ATU2FFIXZ3XMM244PCWYHQPIOFPFAPS56H",
+  "vault": "CDT64T6FRVMOTJB4XAZHKM56LKAOHKPG4FXTB235P3IOQG3ASYB2ILZX",
   "steps": [
     {
       "what": "open vault",
-      "tx": "faf3ad67ddcb8a0ee828da6a239248be34aa1ddc02b008592b015ce0a8e21f2a",
+      "tx": "9f08d7cf75ddd030a3f6b6e2163b574b399da9bf056030e039fdda176344a51a",
       "signer": "passkey",
-      "ms": 4005
+      "ms": 5298
     },
     {
       "what": "faucet: $2,000 into the vault",
-      "tx": "0564597e566a64104e33032db74f6781ebb757b84bfbe73cb679ec7e2d01459f",
+      "tx": "f8b626c5e51d5ed9b91670790c579d86ad139ff02596aca4e6743ae923ffb4cf",
       "signer": "key",
-      "ms": 5697
+      "ms": 5843
     },
     {
       "what": "invite guardian",
-      "tx": "024a26bb71fad30fe98d84ab3f7e51fd7f2a774f90bbca8c7d0962dbe47ec0ed",
+      "tx": "89a2d8e529ac18aa6e3b9ff3aa1b470004126f8e58a10419a803a5b67c269637",
       "signer": "passkey",
-      "ms": 3975
+      "ms": 7549
     },
     {
       "what": "guardian accepts",
-      "tx": "e4eefc97d3d2f78cbe5de02aedd3b426db54bba4e57c5aadbbe614380c75264a",
+      "tx": "64e8de6b3e1d02a8dd589dc038ca743e7bc490d17bd4d674b8a469db0007dd9d",
       "signer": "key",
-      "ms": 5598
+      "ms": 5633
     },
     {
       "what": "pay $900 to a stranger",
-      "tx": "13461dd6485ea6eea3722e3159d5b4dd6582bb22a4447044cf3dbb4e040f7d2b",
+      "tx": "4246cccf9d8bec3dbc097117c5c64d4d1dcb172298661940e9abb699bdc326b4",
       "signer": "passkey",
-      "ms": 4126
+      "ms": 4325
     },
     {
       "what": "guardian blocks it",
-      "tx": "0296d20e88f73abf345cc81cd52dfd068ae9d878b630e54e865d491a45cdea5f",
+      "tx": "d7a1e1ef5fe8f8d5282b9e165a9abbefb0e37812e18c5dbc0d6497b9e138e9d9",
       "signer": "key",
-      "ms": 5595
+      "ms": 5572
     },
     {
       "what": "withdraw $100 (small: instant)",
-      "tx": "dd5be4e2de447eb7ea6c5063bc8dfc1236f7106737efa6297f8d35192fa2f501",
+      "tx": "d162a8d23447dc744d0bb48ffdbc80a3836cfb14955eae128961b895d7237fad",
       "signer": "passkey",
-      "ms": 3862
+      "ms": 4227
     }
   ],
   "after": {

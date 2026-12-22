@@ -29,7 +29,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { built, client, dollars, fundedKey, invoke, read, submitOps, EXPLORER, PASSPHRASE, RPC_URL } from "./lib.mjs";
 import { renew, sharedEntries } from "./renew.mjs";
 
-const DEP = "../deployments/testnet.json";
+const DEP = "../deployments/testnet.json", RECORD = "../deployments/testnet-pocket.json";
 const dep = JSON.parse(readFileSync(DEP, "utf8"));
 const tb = { TransactionBuilder, BASE_FEE };
 const { firewall, faucet, token } = dep.contracts;
@@ -49,8 +49,16 @@ const CONFIG = {
   min_stake: dollars(100), signal_window: 30n * 24n * 3600n,
 };
 
+const PARTS = [
+  ["pocket_upload", () => "Pocket's code uploaded"],
+  ["pocket_deploy", (id) => `Pocket deployed: ${id}`],
+  ["pocket_register", () => "the council (2 of 3 signatures) registers Pocket with the firewall"],
+];
 const isNew = process.argv.includes("--new") || !dep.contracts.pocket;
-const { pocket, wasmHash } = isNew ? await addPocket() : { pocket: dep.contracts.pocket };
+const pocket = isNew ? await addPocket() : dep.contracts.pocket;
+// A run that stopped after step 2 is picked up here, and recorded in full.
+const onRecord = existsSync(RECORD) && JSON.parse(readFileSync(RECORD, "utf8")).pocket === pocket;
+if (!isNew && !onRecord) steps.push(...PARTS.map(([key, what]) => ({ what: what(pocket), tx: dep.txs[key] })));
 
 // Steps 1 and 2. What can be missing is looked for before anything is sent.
 async function addPocket() {
@@ -64,7 +72,9 @@ async function addPocket() {
   // 1. Deploy.
   const deployer = await fundedKey();
   const wasmHash = createHash("sha256").update(wasm).digest();
-  step("Pocket's code uploaded", (await submitOps(deployer, [Operation.uploadContractWasm({ wasm })], tb)).hash);
+  const [uploaded, deployed, registered] = PARTS.map(([, what]) => what);
+  const upload = await submitOps(deployer, [Operation.uploadContractWasm({ wasm })], tb);
+  step(uploaded(), upload.hash);
   const u32 = (v) => nativeToScVal(v, { type: "u32" }), u64 = (v) => nativeToScVal(v, { type: "u64" }), i128 = (v) => nativeToScVal(v, { type: "i128" });
   const cfg = xdr.ScVal.scvMap(Object.entries({
     hold_long: u64(CONFIG.hold_long), hold_short: u64(CONFIG.hold_short), max_reports: u32(CONFIG.max_reports),
@@ -78,7 +88,7 @@ async function addPocket() {
     salt: createHash("sha256").update("pocket" + Date.now()).digest(),
   })], tb);
   const pocket = StrKey.encodeContract(Address.fromScVal(created.got.returnValue).toBuffer());
-  step(`Pocket deployed: ${pocket}`, created.hash);
+  step(deployed(pocket), created.hash);
 
   // 2. The council registers it: two of its three members sign.
   const fwCouncil = await contract.Client.from({
@@ -90,10 +100,11 @@ async function addPocket() {
     },
   });
   const reg = await invoke(fwCouncil, "set_vault", { vault: pocket, allowed: true });
-  step("the council (2 of 3 signatures) registers Pocket with the firewall", reg.hash);
+  step(registered(), reg.hash);
   // On record at once: a registered wallet must never be missing from testnet.json.
   dep.contracts.pocket = pocket;
   dep.wasmHashes.pocket = wasmHash.toString("hex");
+  dep.txs.pocket_upload = upload.hash;
   dep.txs.pocket_deploy = created.hash;
   dep.txs.pocket_register = reg.hash;
   writeFileSync(DEP, JSON.stringify(dep, null, 2) + "\n");
@@ -101,7 +112,7 @@ async function addPocket() {
   const reads = await client(firewall, deployer);
   while (!(await read(reads, "is_vault", { vault: pocket }))) await sleep(5);
   console.log(" active");
-  return { pocket, wasmHash };
+  return pocket;
 }
 
 // 3. Bola uses Pocket.
@@ -147,12 +158,11 @@ const pharm = await read(fw, "check", { recipient: PHARMACY, amount: dollars(30)
 must(pharm.level === 0 && pharm.flags === 0, "the pharmacy must stay clear");
 step("Bola reports it anyway: money back, nobody warned, the pharmacy is still clear", rep2.hash);
 
-if (isNew) {
-  // Record it.
-  writeFileSync("../deployments/testnet-pocket.json", JSON.stringify({
+if (!onRecord) {
+  writeFileSync(RECORD, JSON.stringify({
     ranAt: new Date().toISOString(),
     purpose: "A second, separately written wallet (contracts/pocket) registered by the firewall council: it reads the warnings Pause families wrote, and its own report is added to the same record.",
-    pocket, wasmHash: wasmHash.toString("hex"), config: Object.fromEntries(Object.entries(CONFIG).map(([k, v]) => [k, Number(v)])),
+    pocket, wasmHash: dep.wasmHashes.pocket, config: Object.fromEntries(Object.entries(CONFIG).map(([k, v]) => [k, Number(v)])),
     scam: SCAM, flagsBefore: before.flags, flagsAfter: after.flags, wallets: [...after.wallets], steps,
   }, null, 2) + "\n");
   console.log("\nStorage rent, prepaid to the network's maximum:");
