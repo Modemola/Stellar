@@ -118,8 +118,8 @@ pub struct Verdict {
     pub level: Level,
     /// Distinct families who blocked payments to this recipient in the window.
     pub flags: u32,
-    /// Fewer than `KNOWN_VOUCHES` established families have paid this
-    /// recipient through Pause.
+    /// Fewer than `KNOWN_VOUCHES` established families have vouched for this
+    /// recipient (paid them at least the minimum) at least `trust_delay` ago.
     pub new_to_network: bool,
     /// The amount is large for this payer: over half the balance, or over 3x
     /// typical (and at least the minimum amount).

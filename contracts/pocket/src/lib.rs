@@ -17,7 +17,7 @@
 //! Pocket's own anti-smear rules (each wallet the firewall's council
 //! registers answers for its rules; these are Pocket's):
 //! * a report warns the network only about an account **the network already
-//!   doubted** when the payment was made: new to the network, or already
+//!   doubts** when the report is made: new to the network, or already
 //!   flagged. A payment paused only because it is large for this owner can
 //!   be cancelled or reported, but that report warns nobody. So no one can
 //!   use Pocket to smear a clean shop that families already pay;
@@ -345,7 +345,11 @@ impl PocketContract {
         let cfg = Self::config(&env);
         let now = env.ledger().timestamp();
         acct.reports = Self::recent(&env, &acct.reports, now, cfg.signal_window);
-        let doubted = h.verdict.new_to_network || h.verdict.flags > 0;
+        // Asked again now: families may have come to know the shop since.
+        let doubted = matches!(
+            Self::firewall(&env).try_check(&h.to, &h.amount, &0, &0),
+            Ok(Ok(v)) if v.new_to_network || v.flags > 0
+        );
         // The same scammer trying again doesn't use up another report.
         let room = acct.reports.len() < cfg.max_reports || acct.reports.contains_key(h.to.clone());
         let mut flags = 0;
