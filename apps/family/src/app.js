@@ -228,12 +228,13 @@ async function setup() {
   }
 }
 
-/** Phones: move the page up until the step's card and the Send button show
- * (the card wins on a screen too short for both). */
+/** Move the page up until the step's card and the Send button show (the card
+ * wins on a screen too short for both). */
 function showStep() {
-  if (!narrowMQ.matches || S.tab !== "o") return;
-  const y = (el, side) => el.getBoundingClientRect()[side], tabs = document.querySelector(".tabs");
-  const dy = Math.min(Math.max(y(tabs, "top"), y($("btn-send"), "bottom") + 16 - innerHeight), y($("oslot"), "top") - tabs.offsetHeight);
+  const phone = narrowMQ.matches, tabs = document.querySelector(".tabs");
+  if (phone && S.tab !== "o") return;
+  const y = (el, side) => el.getBoundingClientRect()[side];
+  const dy = Math.min(Math.max(phone ? y(tabs, "top") : 0, y($("btn-send"), "bottom") + 16 - innerHeight), y($("oslot"), "top") - (phone ? tabs.offsetHeight : 16));
   if (dy > 0) scrollBy({ top: dy, behavior: motion ? "smooth" : "instant" });
 }
 
@@ -603,8 +604,9 @@ function dot() {
 // Phones: the tabs stick to the top of the screen. If `el` starts above
 // them (hidden), scroll it to just under them. Returns how far it scrolled.
 function reveal(el, smooth = true) {
-  if (!matchMedia("(max-width:760px)").matches) return 0;
-  const under = Math.max(0, document.querySelector(".tabs").getBoundingClientRect().bottom) + 8;
+  const phone = narrowMQ.matches;
+  if (!phone) el = $("galert"); // both phones side by side: hers starts higher
+  const under = phone ? Math.max(0, document.querySelector(".tabs").getBoundingClientRect().bottom) + 8 : 16;
   const dy = el.getBoundingClientRect().top - under;
   if (dy >= 0) return 0;
   scrollBy({ top: dy, behavior: smooth && motion ? "smooth" : "instant" });
