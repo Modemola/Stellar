@@ -1,0 +1,78 @@
+{
+  "ranAt": "2026-12-22",
+  "purpose": "Storage rent of everything visitors share, prepaid to the network's maximum of 180 days (npm run renew), so an idle spell can't land on the next visitor.",
+  "proofOnAnIdleVault": {
+    "vault": "CDYPTX3D7RLBVUNHUPIQGXAUZWLE2G75ID4AXP4KMBIIGLBH5J5TS754",
+    "note": "One of our own retired test deployments, idle since Dec 20. Simulated fee of open(), before and after prepaying.",
+    "openBeforeXlm": 4.607,
+    "openAfterXlm": 0.356,
+    "codeRentTx": "daa4aa50395a5f9ec1dcf179b2584eee8b0ef60f81fffac54891b66263ae501c"
+  },
+  "steps": [
+    {
+      "what": "firewall instance",
+      "feeXlm": 0.737,
+      "tx": "dd3673cc8e534211e50fd19854043084f56303a8ec43221f49f6192657d8fa9b"
+    },
+    {
+      "what": "firewall code",
+      "feeXlm": 191.564,
+      "tx": "6cd04e88b4bd3450327068d83350442fd7773454e275f3c9503105a049e6296b"
+    },
+    {
+      "what": "vault instance",
+      "feeXlm": 1.007,
+      "tx": "724c16613a202e609b6be5bd5b2df9391a57cbebe0bde10856bf079b6009a6e0"
+    },
+    {
+      "what": "vault code",
+      "feeXlm": 335.013,
+      "tx": "e2451a1ca10682fe5acf291561a56e8fb3d06700029ffe8fe9a40ec9e36258b3"
+    },
+    {
+      "what": "faucet instance",
+      "feeXlm": 1.061,
+      "tx": "a8bfa6ffb85e8ab0e7237d0a7ed7c9131795d0a554c51853659342ca03ea0fe0"
+    },
+    {
+      "what": "faucet code",
+      "feeXlm": 99.326,
+      "tx": "ba4bf1423867aa80f286db5cbbcdcfdd83e631d0458e3b5328b29ec4f190f47b"
+    },
+    {
+      "what": "token instance",
+      "feeXlm": 1.119,
+      "tx": "50cef51427484eeafdd82ecc25d792948160fe3596d3d4cbd5f4b20275314244"
+    },
+    {
+      "what": "pocket instance",
+      "feeXlm": 0.835,
+      "tx": "db395942583de747356e25898a23045cc54366e9b6052da5e79937079f1d58f9"
+    },
+    {
+      "what": "pocket code",
+      "feeXlm": 181.407,
+      "tx": "23a1ef3070d80be1e4f4cb75ef5e6d209d1a92264ec1dc16735ac03e8ea78417"
+    },
+    {
+      "what": "vault role",
+      "feeXlm": 0.323,
+      "tx": "45b08714de53acbcc062d85f2b4403d46767ca3b5f26cdbd198b751a1172cd7d"
+    },
+    {
+      "what": "pocket role",
+      "feeXlm": 0.322,
+      "tx": "414b598d3ff5a8550d048a1e263af04725fb042bda513b2717e43c425da02953"
+    },
+    {
+      "what": "pharmacy record",
+      "feeXlm": 0.875,
+      "tx": "91f8899312c68c4f49ea5fd93051d04098469e38ea94a6b9c33eada10fb8d347"
+    },
+    {
+      "what": "scam record",
+      "feeXlm": 11.126,
+      "tx": "350e59c423e6b541fd2fd1bb2a725c568b3e9bf4d8c9ea431f25669ac4303276"
+    }
+  ]
+}

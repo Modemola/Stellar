@@ -14,6 +14,7 @@ import {
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { client, dollars, fundedKey, invoke, read, submitOps, EXPLORER, PASSPHRASE, RPC_URL } from "./lib.mjs";
+import { renew, sharedEntries } from "./renew.mjs";
 
 const WASM = "../target/wasm32v1-none/release";
 const tb = { TransactionBuilder, BASE_FEE };
@@ -173,3 +174,7 @@ Object.assign(out, {
 mkdirSync("../deployments", { recursive: true });
 writeFileSync("../deployments/testnet.json", JSON.stringify(out, null, 2) + "\n");
 console.log("\ncontracts", out.contracts);
+
+// 7. Prepay the storage rent, so a quiet week never lands on a visitor.
+console.log("\nStorage rent, prepaid to the network's maximum:");
+await renew(sharedEntries(out), await fundedKey());

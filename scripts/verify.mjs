@@ -4,13 +4,16 @@
 //   2. the firewall admin is a 2-of-3 multisig account;
 //   3. the token issuer is locked (no signer can mint outside the faucet);
 //   4. the vault (and Pocket, the second wallet, if deployed) is registered
-//      with the firewall.
+//      with the firewall;
+//   5. storage rent is prepaid, so an idle spell can't make a visitor pay it
+//      (`npm run renew` tops it up).
 //
 //   stellar contract build && cd scripts && npm install && npm run verify
 import { Address, Keypair, xdr } from "@stellar/stellar-sdk";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { client, read, server } from "./lib.mjs";
+import { LOW_DAYS, daysLeft, sharedEntries } from "./renew.mjs";
 
 const dep = JSON.parse(readFileSync("../deployments/testnet.json", "utf8"));
 let failed = 0;
@@ -61,6 +64,11 @@ check(iss.master === 0 && iss.signers.length === 0, `token issuer locked (master
 // 4. Vault registered.
 check(await read(fw, "is_vault", { vault: dep.contracts.vault }), "vault is an active firewall vault");
 if (dep.contracts.pocket) check(await read(fw, "is_vault", { vault: dep.contracts.pocket }), "Pocket (the second wallet) is an active firewall writer");
+
+// 5. Rent prepaid.
+const left = await daysLeft(sharedEntries(dep));
+const [lowest, days] = left.reduce((a, b) => ((b[1] ?? -1) < (a[1] ?? -1) ? b : a));
+check(days !== null && days > LOW_DAYS, `storage rent is prepaid: all ${left.length} shared entries have at least ${Math.floor(days ?? 0)} days left (lowest: ${lowest})`);
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed.");
 process.exit(failed ? 1 : 0);

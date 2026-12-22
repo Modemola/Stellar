@@ -21,6 +21,7 @@ import {
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { client, dollars, fundedKey, invoke, read, submitOps, EXPLORER, PASSPHRASE, RPC_URL } from "./lib.mjs";
+import { renew, sharedEntries } from "./renew.mjs";
 
 const DEP = "../deployments/testnet.json";
 const dep = JSON.parse(readFileSync(DEP, "utf8"));
@@ -133,4 +134,6 @@ dep.wasmHashes.pocket = wasmHash.toString("hex");
 dep.txs.pocket_deploy = created.hash;
 dep.txs.pocket_register = reg.hash;
 writeFileSync(DEP, JSON.stringify(dep, null, 2) + "\n");
+console.log("\nStorage rent, prepaid to the network's maximum:");
+await renew(sharedEntries(dep), await fundedKey());
 console.log("\nTwo wallets, one firewall.");

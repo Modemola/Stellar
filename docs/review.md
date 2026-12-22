@@ -1,4 +1,6 @@
-# Independent review and soak test (Dec 21)
+# Code review and soak test (Dec 21)
+
+**Who the reviewers were:** separate AI agents (Claude Code) that hadn't written the code and started without our reasoning. They are not people outside the team or a professional audit firm; no such audit has been done yet.
 
 Two reviewers that had not written the code each read one half of the project:
 - one read the three contracts;
@@ -78,9 +80,9 @@ The three bots:
 
 Its first 2-minute run found a real bug. When the vault refused a payment (for example, too many payments already paused), the app showed **"Something went wrong on testnet: [object Object]"**: the SDK reports a contract error as an object with an empty message. Contract refusals are now read from the simulation by code and shown in plain words, such as "Ada already has 20 payments paused…". Unit tests in `src/errors.test.js` cover this. On the final build, an 8-minute run passed: 1,318 actions and 20 reloads, including 13 sends, 17 undos, 11 blocks and 11 let-it-throughs on real testnet, with no page errors, no stuck buttons and no memory growth (heap +0.5 to +0.7 MB, not climbing). An earlier run of that build went off-site through the footer's "Source" link, which opened in the same tab and dropped the visitor out of the demo: it now opens in a new tab like every other external link.
 
-## Security audit (second pass, Dec 21)
+## Security pass (second review, Dec 21)
 
-After the review above, three more independent reviewers attacked the project, each from one angle:
+After the review above, three more AI reviewers attacked the project, each from one angle:
 - **contracts:** phishing, a rogue or impostor guardian, a captured admin, sock puppets, token quirks, storage expiry;
 - **web app:** script injection, a lying RPC server, framing, the partner page as a fake trust badge;
 - **keys, supply chain and CI:** git history, secret files, GitHub Actions, dependencies.
@@ -243,4 +245,16 @@ A harsh technical-judge review said "every wallet on Stellar" was only a claim w
 
 **Said plainly:** we wrote Pocket and our council registered it. It proves that a second, differently designed wallet can plug in through the public interface and that warnings flow both ways. It does not prove that another company wants to.
 
-**Found while testing it: the same race, with a passkey.** One passkey run, started alongside three story runs, failed with "Something went wrong on testnet: Transaction failed". The ledger had rejected Ada's $900 payment because another family's paused payment took its pause number first. Passkey payments had no automatic retry, because each try is another prompt. Now a rejected passkey payment is simulated again and Ada is asked once more, with a message saying testnet was busy and nothing was sent. Any rejection that still gets through says that in plain words instead of showing a transaction hash. Unit tests force the rejection (with a passkey: one more prompt, after the message; with a browser key: silent retry; other errors: no retry). Then 2 passkey runs, each alongside 2 story runs: all 6 passed, but none hit the race on testnet, so the retry has been exercised only by the unit tests.
+**Found while testing it: the same race, with a passkey.** One passkey run, started alongside three story runs, failed with "Something went wrong on testnet: Transaction failed". The ledger had rejected Ada's $900 payment because another family's paused payment took its pause number first. Passkey payments had no automatic retry, because each try is another prompt. Now a rejected passkey payment is simulated again and Ada is asked once more, with a message saying testnet was busy and nothing was sent. Any rejection that still gets through says that in plain words instead of showing a transaction hash. Unit tests force the rejection (with a passkey: one more prompt, after the message; with a browser key: silent retry; other errors: no retry). Then 2 passkey runs, each alongside 2 story runs: all 6 passed, but none hit the race on testnet, so at that point only the unit tests had exercised the retry. (Later on Dec 22, a passkey run alongside two stories and the paths test did hit it: Ada was asked once more, and the payment went through.)
+
+## Storage rent: an idle demo would have locked visitors out (Dec 22)
+
+Found while costing mainnet. Contracts on Stellar pay rent for their storage. Ours top it up to 60 days whenever they are called, and the caller pays for the days since the last top-up. At testnet's current rate that is about 3 XLM a day for the vault's code. One of our retired vaults, idle since Dec 20, would have charged **4.6 XLM** to open. The app refuses to sign for more than 5 XLM, so after about two quiet days nobody could have opened a vault, and the message would have said the transaction "isn't the one this app asked for".
+
+| Fix | Check |
+|---|---|
+| `npm run renew` prepays the instance, code, wallet roles and demo accounts' records to the network's 180-day maximum, so no visitor pays a top-up for about 120 days. `deploy` and `pocket` now do it too | On the idle vault: opening it went from 4.607 to 0.356 XLM (simulated before and after). On the live contracts: all 13 entries at 180 days, 825 test XLM, every transaction in `deployments/testnet-rent.json` |
+| `npm run verify` fails if any shared entry has 75 days or less left | Passes: at least 179 days |
+| If a fee is ever over the cap, the app says so ("Testnet asked for an unusually high fee …, so this wasn't signed. Nothing was sent.") | Unit-tested |
+
+The contracts themselves are unchanged. On mainnet the same command is a scheduled job; see `docs/mainnet.md`.
