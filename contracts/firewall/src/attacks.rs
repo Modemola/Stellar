@@ -725,6 +725,29 @@ fn blocking_again_renews_the_warning_and_takes_no_more_room() {
     assert_eq!(t.fw.flags(&scam), 1, "the renewed one stays");
 }
 
+/// When a wallet's list is full, its oldest warning goes, not one that a
+/// family has just renewed: that would make the account look safe too early.
+#[test]
+fn a_full_list_loses_its_oldest_warning_never_a_renewed_one() {
+    let t = setup();
+    let scam = t.addr();
+    let first = (t.person(), t.person());
+    let block = |(f, g): &(BytesN<32>, BytesN<32>)| {
+        t.fw.record_block(&t.vault, &scam, f, g, &900);
+    };
+    block(&first);
+    for _ in 1..MAX_BLOCKS {
+        t.skip(1);
+        block(&(t.person(), t.person()));
+    }
+    t.skip(WINDOW_SECS - 3_600);
+    block(&first);
+    block(&(t.person(), t.person())); // one too many
+    assert_eq!(t.fw.recipient(&scam).blocks.len(), MAX_BLOCKS);
+    t.skip(3_600);
+    assert_eq!(t.fw.flags(&scam), 2, "the renewed one and the new one stay");
+}
+
 /// A wallet that was removed and added back starts from nothing: its old
 /// vouches are void, and they don't stop its families from vouching again.
 #[test]

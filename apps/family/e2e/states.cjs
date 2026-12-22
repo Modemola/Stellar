@@ -197,6 +197,19 @@ const url = process.argv[2] || "http://localhost:5201/", only = process.argv[3] 
       while (!net.waiting.length) await wait(20);
       await wait(500); await p.evaluate(() => { window.__later = 100_000; }); await reads(p, "no answer for a minute and a half: it may still go through", "#otoast", /may still go through/, 12000);
       await wait(1500); const b = await text(p, "#btn-send"); tell(!/\$30/.test(b), "… and the same payment isn't one tap away again", b);
+      net.start(); // it lands after all
+      await reads(p, "… and when it does land, the story goes on by itself", "#task", /phone is ringing/, 12000);
+      tell(Object.values(net.st.vaults)[0].payments === 1, "… with one payment made, not two", Object.values(net.st.vaults)[0].payments);
+      return net;
+    },
+    async "a slow node right after set-up"() {
+      const net = new FakeNet(), s = net.family({ stage: "new", balance: 2000, typical: 0, payments: 0 }), real = net.answer.bind(net); let looks = 0;
+      net.answer = (method, params) => { // the new vault isn't known here for the first three looks
+        const fn = method === "simulateTransaction" && net.call(params.transaction).fn; if (fn === "account") looks++;
+        return looks <= 3 && (fn === "account" || fn === "holds_of") ? { latestLedger: net.ledger, latestLedgerCloseTime: String(net.now()), error: "HostError: Error(Contract, #1)", events: [] } : real(method, params);
+      };
+      const p = await open(net, s); await wait(1500);
+      tell(looks > 3 && !(await text(p, "#gone")), "a healthy new vault isn't called gone from testnet", await text(p, "#gone"));
       return net;
     },
     async "a node behind"() {

@@ -85,7 +85,8 @@ check(await read(fw, "is_vault", { vault: dep.contracts.vault }), "vault is an a
 if (dep.contracts.pocket) check(await read(fw, "is_vault", { vault: dep.contracts.pocket }), "Pocket (the second wallet) is an active firewall writer");
 
 // 5. Rent prepaid.
-const left = await daysLeft(sharedEntries(dep));
+// (A recipient's record begins with their first signal: no record, no rent.)
+const left = (await daysLeft(sharedEntries(dep))).filter(([label, days]) => days !== null || !label.endsWith(" record"));
 const [lowest, days] = left.reduce((a, b) => ((b[1] ?? -1) < (a[1] ?? -1) ? b : a));
 check(days !== null && days > LOW_DAYS, `storage rent is prepaid: all ${left.length} shared entries have at least ${Math.floor(days ?? 0)} days left (lowest: ${lowest})`);
 

@@ -9,7 +9,7 @@
 const crypto = require("node:crypto");
 const dep = require("../../../deployments/testnet.json");
 const RPC = "https://soroban-testnet.stellar.org", P = dep.params.vault, DAY = 86400;
-const SCAM = dep.payees.scam.address, PHARM = dep.payees.pharmacy.address, SHOPS = [PHARM, ...dep.sparePharmacies.map((p) => p.address)];
+const SCAM = dep.payees.scam.address, PHARM = dep.payees.pharmacy.address, SHOPS = [PHARM, ...(dep.sparePharmacies ?? []).map((p) => p.address)];
 const NAME = Object.fromEntries(Object.entries(dep.contracts).map(([n, id]) => [id, n]));
 const ERRORS = { vault: ["", "NoAccount", "AccountExists", "BadAmount", "InsufficientFunds", "BadRecipient", "NoHold", "NotGuardian", "NotYet", "TooManyHolds", "TooManyTrusted", "NoChange", "ChangePending", "GuardianIsRecipient", "BadGuardian", "StakeLocked", "GuardianTooNew", "ChangeDiffers"], faucet: ["", "TooSoon", "CapReached"] };
 class Refused extends Error { constructor(kind, c = "vault") { super(kind); this.code = ERRORS[c].indexOf(kind); } }
@@ -52,6 +52,8 @@ function refund(st, h) { const a = close(st, h); a.balance += h.amount; a.out.to
 /** What left lately: all of it at first, fading evenly over a day. */
 const left = (out, now) => { const x = out.total * max(BigInt(DAY) - (BigInt(now) - out.at), 0n), d = BigInt(DAY); return x / d + (x % d ? 1n : 0n); };
 function complete(a, amount) { a.payments++; a.typical = a.typical ? (a.typical * 3n + amount) / 4n : amount; }
+/** Are other families' blocks a warning by themselves? */
+const warns = (st, to, amount, now) => { const v = check(st, { recipient: to, amount, typical: 0n, balance: 0n }, now); return v.flags > 0 && v.level > 0; };
 function run(st, name, fn, args, now) {
   if (name === "firewall") {
     if (fn === "check") return check(st, args, now);
@@ -72,7 +74,7 @@ function run(st, name, fn, args, now) {
       a.out.total += amount; a.balance -= amount;
       if (!verdict.level) { complete(a, amount); return { sent: true, hold_id: 0n, verdict }; }
       const id = pauseId(a, args.owner); a.held += amount; a.holds.push(id);
-      st.holds[id] = { id, owner: args.owner, to, amount, kind: 0, level: verdict.level, flags: verdict.flags, new_to_network: verdict.new_to_network, unusual: verdict.unusual, created_at: BigInt(now), release_at: BigInt(now + (verdict.level === 1 ? P.hold_short : P.hold_long)) };
+      st.holds[id] = { id, owner: args.owner, to, amount, kind: 0, level: verdict.level, flags: verdict.flags, new_to_network: verdict.new_to_network, unusual: verdict.unusual, warned: warns(st, to, amount, now), created_at: BigInt(now), release_at: BigInt(now + (verdict.level === 1 ? P.hold_short : P.hold_long)) };
       return { sent: false, hold_id: id, verdict };
     }
     const h = holdOf(st, args.hold_id), a = vaultOf(st, h.owner);
@@ -80,7 +82,7 @@ function run(st, name, fn, args, now) {
     if (fn === "release") {
       if (BigInt(now) < h.release_at) throw new Refused("NotYet");
       const v = check(st, { recipient: h.to, amount: h.amount, typical: 0n, balance: 0n }, now);
-      if ((!h.flags && v.flags && v.level) || v.level > h.level) { h.flags = v.flags; h.level = Math.max(h.level, v.level); h.release_at = BigInt(now + (h.level === 1 ? P.hold_short : P.hold_long)); return false; }
+      if ((!h.warned && v.flags && v.level) || v.level > h.level) { h.warned ||= warns(st, h.to, h.amount, now); h.flags = v.flags; h.level = Math.max(h.level, v.level); h.release_at = BigInt(now + (h.level === 1 ? P.hold_short : P.hold_long)); return false; }
       complete(close(st, h), h.amount); return true;
     }
     if (a.guardian !== args.guardian) throw new Refused("NotGuardian");
@@ -134,7 +136,7 @@ class FakeNet {
   pause(session, { to = SCAM, usd = 900, level = 2, left = 600 } = {}) {
     const owner = S.Keypair.fromSecret(session.mum).publicKey(), a = this.st.vaults[owner], id = pauseId(a, owner), amount = unit(usd), now = this.now();
     a.balance -= amount; a.held += amount; a.holds.push(id);
-    this.st.holds[id] = { id, owner, to, amount, kind: 0, level, flags: level === 2 ? 32 : 0, new_to_network: level === 2, unusual: true, created_at: BigInt(now + left - (level === 2 ? P.hold_long : P.hold_short)), release_at: BigInt(now + left) };
+    this.st.holds[id] = { id, owner, to, amount, kind: 0, level, flags: level === 2 ? 32 : 0, new_to_network: level === 2, unusual: true, warned: warns(this.st, to, amount, now), created_at: BigInt(now + left - (level === 2 ? P.hold_long : P.hold_short)), release_at: BigInt(now + left) };
     this.past[this.ledger] = structuredClone(this.st);
   }
   close() {

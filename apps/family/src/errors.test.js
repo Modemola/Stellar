@@ -327,19 +327,25 @@ group("words that aren't ours", () => {
 group("a payment the ledger rejects", () => {
   // A Chain with its network calls replaced: the first send is rejected by
   // the ledger (as when the network's answer changed meanwhile).
-  const fake = (passkey) => {
+  const fake = (passkey, wallet) => {
     const c = Object.create(Chain.prototype);
-    Object.assign(c, { s: { passkey }, queues: new Map(), calls: [] });
+    Object.assign(c, { s: { passkey }, wallet, queues: new Map(), calls: [] });
     Object.defineProperties(c, { mum: { value: KP.random() }, mumId: { value: "GMUM" } });
-    c.send = c.passkeySend = async () => { c.calls.push("first"); throw new TxFailed("Transaction failed"); };
+    c.send = c.passkeySend = c.walletSend = async () => { c.calls.push("first"); throw new TxFailed("Transaction failed"); };
     c.write = async (id, kp, method) => { c.calls.push(`again:${method}`); return { hash: "h" }; };
     c.onRetry = () => c.calls.push("told Ada");
     return c;
   };
-  it("with a passkey: tells Ada why, then asks once more", async () => {
-    const c = fake(true);
+  it("with a wallet that shows its own prompt: tells Ada why, then asks once more", async () => {
+    const c = fake(false, { asksWithoutTap: true });
     expect(await c.submit({}, "GTO", 900)).toEqual({ hash: "h" });
     expect(c.calls).toEqual(["first", "told Ada", "again:pay"]);
+  });
+  it("with a passkey: never asks for a second approval while the first one is good", async () => {
+    // Whoever is paid could send both.
+    const c = fake(true);
+    await expect(c.submit({}, "GTO", 900)).rejects.toThrow("Transaction failed");
+    expect(c.calls).toEqual(["first"]);
   });
   it("with a browser key: simulates again without a word", async () => {
     const c = fake(false);
