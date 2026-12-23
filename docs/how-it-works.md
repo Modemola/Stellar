@@ -4,7 +4,7 @@ The [README](../README.md) has the short version. This page has the whole story 
 
 ## The story, step by step
 
-**Live app: https://modemola.github.io/Stellar/** (open it on your phone; nothing to install).
+**Live app: https://stellar-pause.vercel.app/** (open it on your phone; nothing to install).
 
 The family app runs the whole story on **Stellar testnet** with zero setup. Your browser makes two throwaway test accounts (Ada and her daughter Tolu), so there's no wallet and no sign-up.
 

@@ -2,7 +2,7 @@
 // Chat apps show these when a link to the app or a shared warning is pasted.
 // Run from apps/family with the dev server up: node e2e/og.cjs http://localhost:5200/
 // To renew the README's picture (docs/img/block.png) first, from real screens:
-//   AS=https://modemola.github.io/Stellar/ SHOTS=/tmp/shots DSF=2 node e2e/story.cjs http://localhost:5201/ 390 844
+//   AS=https://stellar-pause.vercel.app/ SHOTS=/tmp/shots DSF=2 node e2e/story.cjs http://localhost:5201/ 390 844
 //   node e2e/og.cjs http://localhost:5200/ /tmp/shots
 const { chromium } = require("playwright");
 const fs = require("fs");

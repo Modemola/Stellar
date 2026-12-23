@@ -6,7 +6,7 @@
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path");
 const out = process.argv[2], local = process.argv[3] || "http://localhost:5201/";
-const live = "https://modemola.github.io/Stellar/"; // shown as the address, as it is once published
+const live = "https://stellar-pause.vercel.app/"; // shown as the address, as it is once published
 if (!out) throw new Error("usage: node video/record.cjs <folder> [url]");
 
 (async () => {

@@ -18,6 +18,10 @@ export function warningUrl(addr, hash, base = location.href) {
   return u.href;
 }
 
+/** The address printed on the picture, for typing in. In full: without
+ * ".html" it would open on some hosts only. */
+export const typedUrl = (url) => { const u = new URL(url); return u.host + u.pathname; };
+
 const short = (a) => a.slice(0, 4) + "…" + a.slice(-4);
 
 /** The words that go with a share. First person: it's the visitor who blocked. */
@@ -120,7 +124,7 @@ export async function drawCard({ name, addr, amount, flags, scam, url }) {
 
   // Footer: where to check it.
   x.fillStyle = "#2c2a25"; x.fillRect(80, H - 190, W - 160, 2);
-  const u = new URL(url), where = (u.host + u.pathname).replace(/\/warn\.html$/, "/warn");
+  const where = typedUrl(url);
   x.fillStyle = "#a9a59c"; x.font = `500 30px ${F}`; x.fillText("Check it live, the network answers:", 80, H - 128);
   x.fillStyle = "#7cc7ff"; x.font = `700 36px ${F}`; x.fillText(where.length > 44 ? where.slice(0, 43) + "…" : where, 80, H - 80);
   x.fillStyle = "#77736b"; x.font = `500 26px ${F}`; x.textAlign = "right"; x.fillText("Stellar testnet demo", W - 80, H - 128); x.textAlign = "left";
