@@ -21,7 +21,7 @@ Contract IDs and transactions are in [What's on testnet](#whats-on-testnet). `./
 
 ## Try it
 
-**Live app: https://stellar-pause.vercel.app/** (open it on your phone; nothing to install). Your browser makes two throwaway testnet accounts, Ada and her daughter Tolu, so there's no wallet and no sign-up. Every payment, undo and block is a real testnet transaction with an explorer link. Both this site and its backup, https://modemola.github.io/Stellar/, are published from `main` on every merge; `npm run health` checks that they serve the same files.
+**Live app: https://stellar-pause.vercel.app/** (open it on your phone; nothing to install). Your browser makes two throwaway testnet accounts, Ada and her daughter Tolu, so there's no wallet and no sign-up. Every payment, undo and block is a real testnet transaction with an explorer link. **If it doesn't open, or you use automated tools, take the same app at https://modemola.github.io/Stellar/**: the first address's host can refuse automated visits. Both are published from `main` on every merge, and `npm run health` checks that they serve the same files.
 
 - **Passkeys:** during set-up, tap **"Or let Ada sign with a passkey"**. Her vault is then owned by a passkey smart account (Face ID, fingerprint or a security key), and every one of her actions asks for it.
 - **Your own Stellar wallet:** tap **"Use my own wallet"** and connect a browser-extension wallet (on a computer) or a web wallet (works on phones). Your account then owns the vault, and your wallet approves each of Ada's payments. Test money only.

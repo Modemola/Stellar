@@ -21,7 +21,9 @@ Test one iPhone first: that's where something is most likely to break. Finish by
 > Here's the link: https://stellar-pause.vercel.app/
 > Please open it in your normal browser: Safari on an iPhone, Chrome on an Android. Say out loud whatever you're thinking. All the money in it is pretend. Is it OK if I quote you without your name? Yes or no is fine.
 
-If a chat app opens the link inside itself, ask them to choose "Open in Safari" or "Open in Chrome" from its menu first.
+Ask them to **tap** the link, not to type it or search for it: a search shows other people's sites with similar names. If a chat app opens the link inside itself, ask them to choose "Open in Safari" or "Open in Chrome" from its menu first.
+
+If the page doesn't open, or shows a security check that won't finish (a VPN can cause that), send the same app at https://modemola.github.io/Stellar/ and note it down.
 
 **Afterwards:**
 

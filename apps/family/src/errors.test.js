@@ -1,7 +1,7 @@
 import { afterEach, describe as group, expect, it, vi } from "vitest";
 import { SorobanDataBuilder } from "@stellar/stellar-sdk";
 import { Keypair } from "@stellar/stellar-sdk";
-import { CONTRACTS, ContractError, busyRetry, families, refused, unwrap, pad, padSim, validSession, TooLate, TxFailed } from "./chain.js";
+import { CONTRACTS, ContractError, retryRead, families, refused, unwrap, pad, padSim, validSession, TooLate, TxFailed } from "./chain.js";
 import { describe, OFFLINE } from "./errors.js";
 
 // The shape testnet really returns when a contract refuses (checked against
@@ -76,10 +76,10 @@ group("helpers", () => {
   });
   it("retry a busy testnet, but not other errors", async () => {
     let n = 0;
-    expect(await busyRetry(async () => { if (++n < 3) throw new Error("queue full; retry later"); return "ok"; }, 4)).toBe("ok");
+    expect(await retryRead(async () => { if (++n < 3) throw new Error("queue full; retry later"); return "ok"; }, 4)).toBe("ok");
     expect(n).toBe(3);
     n = 0;
-    await expect(busyRetry(async () => { n++; throw new Error("Error(Contract, #4)"); })).rejects.toThrow("#4");
+    await expect(retryRead(async () => { n++; throw new Error("Error(Contract, #4)"); })).rejects.toThrow("#4");
     expect(n).toBe(1);
   });
 });
