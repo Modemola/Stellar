@@ -1,6 +1,6 @@
 import { describe as group, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { Account, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { CONTRACTS, Chain, PHARMACIES, RPC, Server, TimedOut, TooLate, TxFailed, busyRetry, hex, pickPharmacy, testnetBusy } from "./chain.js";
+import { CONTRACTS, Chain, PHARMACIES, RPC, Server, TimedOut, TooLate, TxFailed, retryRead, hex, pickPharmacy, testnetBusy } from "./chain.js";
 import { OFFLINE, describe } from "./errors.js";
 
 beforeEach(() => vi.useFakeTimers());
@@ -12,16 +12,37 @@ group("a request that is never answered", () => {
   it("stops asking in the background for a while when testnet says it is asked too often", async () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(testnetBusy()).toBe(false);
-    expect(await run(busyRetry(async () => { throw new Error("Request failed with status code 429"); }), 10_000)).toBeInstanceOf(Error);
-    await run(busyRetry(async () => "ok"), 0); // one answer doesn't mean the limit is gone
+    expect(await run(retryRead(async () => { throw new Error("Request failed with status code 429"); }), 10_000)).toBeInstanceOf(Error);
+    await run(retryRead(async () => "ok"), 0); // one answer doesn't mean the limit is gone
     expect(testnetBusy()).toBe(true);
     await vi.advanceTimersByTimeAsync(12_000);
     expect(testnetBusy()).toBe(false);
   });
   it("gives up and says so", async () => {
-    const e = await run(busyRetry(() => new Promise(() => {})), 21_000);
+    const e = await run(retryRead(() => new Promise(() => {})), 21_000);
     expect(e).toBeInstanceOf(TimedOut);
     expect(describe(e)).toBe(OFFLINE);
+  });
+});
+
+group("a read that gets lost on a weak signal", () => {
+  const lossy = (losses, message) => { const ask = vi.fn(async () => { if (ask.mock.calls.length <= losses) throw new TypeError(message); return "ok"; }); return ask; };
+  it("is asked again, in every browser's words for it", async () => {
+    for (const words of ["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource.", "Network Error", "The network connection was lost."]) {
+      const ask = lossy(2, words);
+      expect(await run(retryRead(ask), 5000), words).toBe("ok");
+      expect(ask).toHaveBeenCalledTimes(3);
+    }
+  });
+  it("is given up after three tries, and at once by a phone that knows it is offline", async () => {
+    const ask = lossy(9, "Load failed");
+    expect(describe(await run(retryRead(ask), 5000))).toBe(OFFLINE);
+    expect(ask).toHaveBeenCalledTimes(3);
+    vi.stubGlobal("navigator", { onLine: false });
+    const off = lossy(9, "Load failed");
+    expect(describe(await run(retryRead(off), 0))).toBe(OFFLINE);
+    expect(off).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });
 

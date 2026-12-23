@@ -1,7 +1,7 @@
 // What a visitor sees when things go wrong: no connection, a connection that
 // never answers, server errors, a Wi-Fi login page in the way, a wiped
-// testnet, a flagged demo pharmacy, odd input, no JavaScript, or one of the
-// app's own files refused, lost or late.
+// testnet, a flagged demo pharmacy, odd input, no JavaScript, a weak signal, or
+// one of the app's own files refused, lost or late.
 //   npm run build && npm run preview   (in another terminal)
 //   node e2e/errors.cjs [url] [screenshot folder]
 const { chromium } = require("playwright");
@@ -109,6 +109,19 @@ const SCAM = dep.payees.scam.address, SHOPS = [dep.payees.pharmacy, ...(dep.spar
       report(n > 1, "… and Try again asks for it again", `asked ${n} times`);
     },
   );
+  jobs.push(async () => { // a phone with a weak signal, at the moment Ada presses Send
+    let signal = "good";
+    const p = await open("", { route: async (r) => { if (signal === "slow") await p.waitForTimeout(700); return signal === "lost" ? r.abort("connectionreset") : r.continue(); } });
+    const said = () => p.locator("#otoast.on").count(), button = p.locator("#btn-send");
+    await p.waitForFunction(() => document.getElementById("setup").hidden, null, { timeout: 90000 });
+    await shows(p, "weak signal: ready to pay", "#btn-send", /Send \$30/, 30000);
+    signal = "lost"; await button.click(); await shows(p, "weak signal: the payment can't be checked", "#otoast.on", /Can't reach Stellar testnet/, 15000);
+    signal = "slow"; await button.click(); await p.waitForTimeout(400);
+    report(/Checking/.test(await button.innerText()) && !(await said()), "weak signal: pressing Send again takes the old message away", `${await button.innerText()} / ${(await said()) ? await p.locator("#otoast").innerText() : "no message"}`);
+    // … and this time the signal, gone when that request needs it, is soon back.
+    signal = "lost"; setTimeout(() => { signal = "good"; }, 1500);
+    await shows(p, "a signal lost for a moment: the payment goes through", "#otoast.on", /Sent \$30/, 40000, /Can't reach/);
+  });
   await Promise.all(jobs.map((j) => j().catch((e) => report(false, "stopped", e.message.slice(0, 200)))));
   await browser.close();
   console.log(bad ? `FAIL: ${bad}` : "PASS: every error and empty state says what happened");
