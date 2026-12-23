@@ -23,6 +23,8 @@ Test one iPhone first: that's where something is most likely to break. Finish by
 
 If a chat app opens the link inside itself, ask them to choose "Open in Safari" or "Open in Chrome" from its menu first.
 
+If the page doesn't open, or shows a security check that won't finish (a VPN can cause that), send the same app at https://modemola.github.io/Stellar/ and note it down.
+
 **Afterwards:**
 
 > Thank you, that really helped! If anything else comes to mind later, even something small or negative, please tell me.
