@@ -1,6 +1,6 @@
 # Pause: stop a scammer once, warn every wallet that checks
 
-**"Do it now, while I'm on the line. And don't tell your family."** A fake bank has talked Ada into sending $900, and she presses Send. Normally that money is gone for good. With Pause it waits, her daughter Tolu taps **Block** on her own phone, and the money comes back. **That one tap also warns any other wallet that checks our shared scam list, a contract on Stellar, before it pays the same account.** [Play it yourself in about a minute](https://modemola.github.io/Stellar/): no wallet, no sign-up, and every payment is a real Stellar testnet transaction.
+**"Do it now, while I'm on the line. And don't tell your family."** A fake bank has talked Ada into sending $900, and she presses Send. Normally that money is gone for good. With Pause it waits, her daughter Tolu taps **Block** on her own phone, and the money comes back. **That one tap also warns any other wallet that checks our shared scam list, a contract on Stellar, before it pays the same account.** [Play it yourself in about a minute](https://modemola.github.io/Stellar/): no wallet, no sign-up, and every payment is a real Stellar testnet transaction. Or [watch it in 57 seconds](https://modemola.github.io/Stellar/pause.mp4); it needs no sound.
 
 One family can't smear a business: a shop that families already pay needs blocks from two of them. Two separately written wallets share the list today, both ours ([proof](#proof)).
 
