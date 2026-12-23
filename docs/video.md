@@ -1,8 +1,8 @@
 # The video
 
-**[Watch it](https://stellar-pause.vercel.app/pause.mp4)** (57 seconds, no sound yet: the captions tell the story). The file is [`apps/family/public/pause.mp4`](../apps/family/public/pause.mp4).
+**[Watch it](https://modemola.github.io/Stellar/pause.mp4)** (57 seconds, no sound yet: the captions tell the story). The file is [`apps/family/public/pause.mp4`](../apps/family/public/pause.mp4).
 
-The story is made up, the app is real. It is filmed from the app playing on Stellar testnet: [the $900 that paused](https://stellar.expert/explorer/testnet/tx/81d37b88a6dd88b66d043fbec9538e0a8fdaf25771790279a50cab419d0d3578) and [the block that sent it back](https://stellar.expert/explorer/testnet/tx/4190cc066d72965586a9a1b272cd2a0dcddf88f107bc859d60332cb3f0d6ec69) are the ones on screen. Only waiting time is cut. The film says so itself, and that most of the families counted are our own test runs.
+The story is made up, the app is real. It is filmed from the app playing on Stellar testnet: [the $900 that paused](https://stellar.expert/explorer/testnet/tx/e0c3571e866cdeb41a2f6b373b8aaf1b5ffe425bfa7bec573347774bafb86652) and [the block that sent it back](https://stellar.expert/explorer/testnet/tx/6b9d8395712fbc6f4d2696ca2357024e8c704cf032b7cf19902d21bbf0676c15) are the ones on screen. Only waiting time is cut. The film says so itself, and that most of the families counted are our own test runs.
 
 ## How it opens
 
