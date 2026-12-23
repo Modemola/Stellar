@@ -1,18 +1,18 @@
 # Pause: stop a scammer once, warn every wallet that checks
 
-**"Do it now, while I'm on the line. And don't tell your family."** A fake bank has talked Ada into sending $900, and she presses Send. Normally that money is gone for good. With Pause it waits, her daughter Tolu taps **Block** on her own phone, and the money comes back. **That one tap also warns any other wallet that checks our shared scam list, a contract on Stellar, before it pays the same account.** [Play it yourself in about a minute](https://modemola.github.io/Stellar/): no wallet, no sign-up, and every payment is a real Stellar testnet transaction. Or [watch it in 57 seconds](https://modemola.github.io/Stellar/pause.mp4); it needs no sound.
+**"Do it now, while I'm on the line. And don't tell your family."** A fake bank has talked Ada into sending $900, and she presses Send. Normally that money is gone for good. With Pause it waits, her daughter Tolu taps **Block** on her own phone, and the money comes back. **That one tap also warns any other wallet that checks our shared scam list, a contract on Stellar, before it pays the same account.** [Play it yourself in about a minute](https://stellar-pause.vercel.app/): no wallet, no sign-up, and every payment is a real Stellar testnet transaction. Or [watch it in 57 seconds](https://stellar-pause.vercel.app/pause.mp4); it needs no sound.
 
 One family can't smear a business: a shop that families already pay needs blocks from two of them. Two separately written wallets share the list today, both ours ([proof](#proof)).
 
-![Left: Tolu's phone after she blocks a $900 "Bank Security Team" scam: "You stopped a $900 scam. Your block joins 32+ families on Stellar", with a red "Share the warning" button. Right: the picture it shares: "DANGER. Don't pay Bank Security Team. Blocked by 32+ families on Stellar. Check it live: modemola.github.io/Stellar/warn.html".](docs/img/block.png)
+![Left: Tolu's phone after she blocks a $900 "Bank Security Team" scam: "You stopped a $900 scam. Your block joins 32+ families on Stellar", with a red "Share the warning" button. Right: the picture it shares: "DANGER. Don't pay Bank Security Team. Blocked by 32+ families on Stellar. Check it live: stellar-pause.vercel.app/warn.html".](docs/img/block.png)
 
 *Real screens from the live app. Tolu blocks a $900 "bank" scam from her own phone, the money goes back to her mother Ada, and the account is flagged for every wallet that checks the shared firewall. Then she shares the warning: a link that asks the firewall live when anyone opens it. Almost all of the 32+ families in this picture are our own test runs, and so are most of the ones in the live count.*
 
 **The 60-second tour**
 
-1. Open **https://modemola.github.io/Stellar/**. Within about 2 seconds a card reads the shared firewall live and shows the verdict, **DANGER**: "Bank Security Team" is flagged by every family that has blocked it (almost all of them from our own test runs).
+1. Open **https://stellar-pause.vercel.app/**. Within about 2 seconds a card reads the shared firewall live and shows the verdict, **DANGER**: "Bank Security Team" is flagged by every family that has blocked it (almost all of them from our own test runs).
 2. Play Ada's story (under a minute): press **Send** for the pharmacy (already filled in; it goes at once), answer the fake bank's call, send $900 (it pauses), then tap **Go to Tolu's phone** and **Block**.
-3. Tap **Share the warning**. You get a link and a picture for any chat. Whoever opens the link sees the network's live answer, not the sender's word: [open one now](https://modemola.github.io/Stellar/warn.html?a=GC42GCN2BPSPWHKE2GQBXXPQYD2VCKVS2PI4H52U7HVVHHWQKMX5JGNG).
+3. Tap **Share the warning**. You get a link and a picture for any chat. Whoever opens the link sees the network's live answer, not the sender's word: [open one now](https://stellar-pause.vercel.app/warn.html?a=GC42GCN2BPSPWHKE2GQBXXPQYD2VCKVS2PI4H52U7HVVHHWQKMX5JGNG).
 4. Tap **What another wallet sees**: a wallet that never met Ada checks the same account and gets the warning, and sees which wallets the blocks came through: Pause, and Pocket, our second wallet.
 
 Contract IDs and transactions are in [What's on testnet](#whats-on-testnet). `./check.sh --chain` runs the contract and unit tests and confirms the deployed contracts are this code.
@@ -21,7 +21,7 @@ Contract IDs and transactions are in [What's on testnet](#whats-on-testnet). `./
 
 ## Try it
 
-**Live app: https://modemola.github.io/Stellar/** (open it on your phone; nothing to install). Your browser makes two throwaway testnet accounts, Ada and her daughter Tolu, so there's no wallet and no sign-up. Every payment, undo and block is a real testnet transaction with an explorer link. Both this site and its backup, https://stellar-pause.vercel.app/, are published from `main` on every merge; `npm run health` checks that they serve the same files.
+**Live app: https://stellar-pause.vercel.app/** (open it on your phone; nothing to install). Your browser makes two throwaway testnet accounts, Ada and her daughter Tolu, so there's no wallet and no sign-up. Every payment, undo and block is a real testnet transaction with an explorer link. Both this site and its backup, https://modemola.github.io/Stellar/, are published from `main` on every merge; `npm run health` checks that they serve the same files.
 
 - **Passkeys:** during set-up, tap **"Or let Ada sign with a passkey"**. Her vault is then owned by a passkey smart account (Face ID, fingerprint or a security key), and every one of her actions asks for it.
 - **Your own Stellar wallet:** tap **"Use my own wallet"** and connect a browser-extension wallet (on a computer) or a web wallet (works on phones). Your account then owns the vault, and your wallet approves each of Ada's payments. Test money only.
@@ -34,7 +34,7 @@ The full walkthrough, step by step: [`docs/how-it-works.md`](docs/how-it-works.m
 
 - **Families** use it for free. An older parent keeps their own money, and a grown-up child is their guardian.
 - **Wallets and payment apps on Stellar are the buyers.** When a customer is scammed, the firm pays in refunds, support and lost trust, and regulators are moving that cost onto firms: since 7 October 2024, UK firms must refund bank-transfer scam victims up to £85,000, **split 50:50 between the sending and receiving firm** ([Payment Systems Regulator](https://www.psr.org.uk/news-and-updates/latest-news/news/psr-confirms-its-decision-on-app-scams-reimbursement/)). That rule covers bank transfers, not crypto, but it shows where the cost is heading.
-- **Adopting it is cheap.** Reading a verdict is one free, read-only contract call: the [partner page](https://modemola.github.io/Stellar/partner.html) shows the ~10 lines a wallet needs. A wallet that also writes its users' blocks makes the warnings better for every other wallet.
+- **Adopting it is cheap.** Reading a verdict is one free, read-only contract call: the [partner page](https://stellar-pause.vercel.app/partner.html) shows the ~10 lines a wallet needs. A wallet that also writes its users' blocks makes the warnings better for every other wallet.
 - **On testnet by choice, until a grant pays for a safe launch.** Uploading to mainnet is cheap (about 68 XLM; once the contracts are built, `npm run mainnet-cost` asks it live). The outside audit a vault for family savings needs is not. The plan, the costs, the funding route and the risks: [`docs/mainnet.md`](docs/mainnet.md).
 - **Not proven yet:** no wallet or payment firm has integrated Pause, and no one outside the team has tested it yet.
 

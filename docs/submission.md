@@ -12,8 +12,8 @@ Everything under the line is the description. The other fields, as far as we kno
 | Logo | [`docs/img/logo.png`](img/logo.png) (480 × 480) |
 | Vision (up to 256 characters) | Scam payments can't be taken back. Pause holds a risky payment long enough for family to stop it. Each scam they stop warns every Stellar wallet that checks our shared list before it pays the same account. |
 | Source code | https://github.com/Modemola/Stellar |
-| Website | https://modemola.github.io/Stellar/ |
-| Demo video | https://modemola.github.io/Stellar/pause.mp4, or a YouTube link if the form wants one ([how it was made](video.md)) |
+| Website | https://stellar-pause.vercel.app/ |
+| Demo video | https://stellar-pause.vercel.app/pause.mp4, or a YouTube link if the form wants one ([how it was made](video.md)) |
 
 Before pressing submit: `main` is merged, the live site is healthy (`cd scripts && npm run health`), and the countdown on DoraHacks still has time on it.
 
@@ -23,9 +23,9 @@ Before pressing submit: `main` is merged, the live site is healthy (`cd scripts 
 
 **One line:** Pause holds a risky payment long enough for family to stop it, then warns every Stellar wallet that checks before paying the same account.
 
-**"Do it now, while I'm on the line. And don't tell your family."** A fake bank has talked Ada into sending $900, and she presses Send. Normally that money is gone for good. With Pause it waits, her daughter Tolu taps **Block** on her own phone, and the money comes back. **That one tap also warns any other wallet that checks our shared scam list, a contract on Stellar, before it pays the same account.** [Play it yourself in about a minute](https://modemola.github.io/Stellar/): no wallet, no sign-up, and every payment is a real Stellar testnet transaction. Or [watch it in 57 seconds](https://modemola.github.io/Stellar/pause.mp4); it needs no sound.
+**"Do it now, while I'm on the line. And don't tell your family."** A fake bank has talked Ada into sending $900, and she presses Send. Normally that money is gone for good. With Pause it waits, her daughter Tolu taps **Block** on her own phone, and the money comes back. **That one tap also warns any other wallet that checks our shared scam list, a contract on Stellar, before it pays the same account.** [Play it yourself in about a minute](https://stellar-pause.vercel.app/): no wallet, no sign-up, and every payment is a real Stellar testnet transaction. Or [watch it in 57 seconds](https://stellar-pause.vercel.app/pause.mp4); it needs no sound.
 
-![Tolu's phone after she blocks the $900 "Bank Security Team" scam, and the warning picture she can share](https://modemola.github.io/Stellar/og.png)
+![Tolu's phone after she blocks the $900 "Bank Security Team" scam, and the warning picture she can share](https://stellar-pause.vercel.app/og.png)
 
 *Real screens from the live app. Almost all of the 32+ families in this picture are our own test runs, and so are most of the ones in the live count.*
 
@@ -104,7 +104,7 @@ Any Stellar wallet can enforce the signal with about 10 lines of code. The partn
 cd apps/family && npm ci && npm run dev    # open http://localhost:5200
 ```
 
-**Live app:** https://modemola.github.io/Stellar/ (and what another wallet sees: https://modemola.github.io/Stellar/partner.html). Built and published from `main` on every merge, in the open, by `.github/workflows/pages.yml`, like its backup https://stellar-pause.vercel.app/; `npm run health` checks that both serve the same files. Every end-to-end test takes the live address too (`node e2e/story.cjs https://modemola.github.io/Stellar/`).
+**Live app:** https://stellar-pause.vercel.app/ (and what another wallet sees: https://stellar-pause.vercel.app/partner.html). Published from `main` on every merge, like its backup https://modemola.github.io/Stellar/ (built in the open by `.github/workflows/pages.yml`); `npm run health` checks that both serve the same files. Every end-to-end test takes the live address too (`node e2e/story.cjs https://stellar-pause.vercel.app/`).
 
 ### Who would use it, and why they'd pay
 
@@ -112,7 +112,7 @@ cd apps/family && npm ci && npm run dev    # open http://localhost:5200
 
 **Wallets and payment apps on Stellar are the buyers.** When their customer is scammed, they pay for it in refunds, support costs and lost trust. The UK refund rule above already splits each scam refund 50:50 between the sending and the receiving firm. That rule covers bank transfers, not crypto, but it shows where the cost is heading: onto the firms that could have seen the scam coming. A sending firm that sees a flagged account before the money leaves avoids the loss. A receiving firm that sees one of its own accounts being flagged can act before the money is cashed out.
 
-**Adopting it is cheap.** Reading a verdict is one contract call, run as a free simulation, with no fee and no signature. The [partner page](https://modemola.github.io/Stellar/partner.html) shows the ~10 lines a wallet needs, and AI agents can use `check-recipient`. A wallet that also runs vaults for its users adds their blocks to the shared signal, so each wallet that joins makes the warnings better for every other wallet.
+**Adopting it is cheap.** Reading a verdict is one contract call, run as a free simulation, with no fee and no signature. The [partner page](https://stellar-pause.vercel.app/partner.html) shows the ~10 lines a wallet needs, and AI agents can use `check-recipient`. A wallet that also runs vaults for its users adds their blocks to the shared signal, so each wallet that joins makes the warnings better for every other wallet.
 
 **Path to mainnet.** We're on testnet by choice for now. Uploading is cheap: mainnet itself quotes about 68 XLM for the firewall and vault, and about 208 XLM a year in storage rent (`npm run mainnet-cost`, read-only). A safe launch isn't: the vault would hold family savings, so it needs an outside audit first, and we have no funding for one yet. We plan to apply to the Stellar Community Fund, whose funded projects can also apply for a subsidised audit; we haven't applied yet. The contracts stay the same; the money becomes USDC and the clocks become the realistic ones the tests already use. The firewall holds no money, so it goes first with a council of three organisations; the vault goes last, after an outside audit. `docs/mainnet.md` also lists what could go wrong, including the empty registry on day one.
 

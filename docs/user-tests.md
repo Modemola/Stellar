@@ -18,7 +18,7 @@ Test one iPhone first: that's where something is most likely to break. Finish by
 
 **When you both start:**
 
-> Here's the link: https://modemola.github.io/Stellar/
+> Here's the link: https://stellar-pause.vercel.app/
 > Please open it in your normal browser: Safari on an iPhone, Chrome on an Android. Say out loud whatever you're thinking. All the money in it is pretend. Is it OK if I quote you without your name? Yes or no is fine.
 
 If a chat app opens the link inside itself, ask them to choose "Open in Safari" or "Open in Chrome" from its menu first.
