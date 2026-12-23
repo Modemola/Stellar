@@ -8,7 +8,7 @@ import {
   Chain, CONTRACTS, MAX_FLAGS, PAYEES, PARAMS, PHARMACIES, RETIRED, ContractError, acctUrl, dollars, families, loadSession, newSession, pickPharmacy, readOnly, saveSession, sleep, txUrl, usd, warnsWallets, testnetBusy,
 } from "./chain.js";
 import { createNet } from "./net.js";
-import { drawCard, shareText, toBlob, warningUrl } from "./share.js";
+import { cardFont, drawCard, shareText, toBlob, warningUrl } from "./share.js";
 import { KINDS, makeWallet, short } from "./wallet.js";
 import { brief, money, timeOfDay } from "./format.js";
 import { whyNotCounted, whyUnusual } from "./why.js";
@@ -681,6 +681,7 @@ function shareInfo(d) {
 function prepShare(d) {
   if (shareCard?.id === d.id) return;
   const info = (shareCard = shareInfo(d));
+  cardFont();
   const go = async () => {
     if (shareCard !== info) return;
     performance.mark("share-0");

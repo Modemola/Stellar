@@ -16,12 +16,13 @@ const url = process.argv[2] || "http://localhost:5201/", only = process.argv[3] 
 
   let bad = 0;
   const flat = (t) => (t || "").replace(/\s+/g, " ").trim();
-  const open = async (net, session, { path = "", ctx, width = 1280, init } = {}) => {
+  const open = async (net, session, { path = "", ctx, width = 1280, init, lateFont } = {}) => {
     if (!ctx) {
       ctx = await browser.newContext({ viewport: { width, height: width < 760 ? 844 : 900 } });
       await net.attach(ctx);
       if (session) await ctx.addInitScript((s) => { localStorage["pause.session.v1"] ||= s; }, JSON.stringify(session));
       if (init) await ctx.addInitScript(init);
+      if (lateFont) await ctx.route(/\.woff2$/, async (r) => { await wait(lateFont); lateFont = 0; r.continue().catch(() => {}); }); // late once, then at hand
     }
     const page = await ctx.newPage();
     page.on("pageerror", (e) => { bad++; console.log("FAIL  page error: " + e.message); });
@@ -253,6 +254,16 @@ const url = process.argv[2] || "http://localhost:5201/", only = process.argv[3] 
       net.pause(s); await paused(p); await p.click("#g-block"); await p.click("#g-share"); const d = await p.waitForFunction(() => window.__shared).then((h) => h.jsonValue());
       tell(!!d.url && !d.text.includes(d.url), "the shared message carries its link once", d.text);
       return net;
+    },
+    async "the shared picture on a slow connection"() {
+      const picture = async (lateFont) => { // stop a scam, open the share panel, and read the picture's pixels
+        const net = new FakeNet(), s = net.family(), p = await open(net, s, { lateFont });
+        net.pause(s); await paused(p); await p.click("#g-block"); await p.click("#g-share"); await p.waitForSelector("#sharebox img", { timeout: 10000 });
+        return { net, px: await p.evaluate(async () => { const i = document.querySelector("#sharebox img"), c = document.createElement("canvas"); await i.decode(); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext("2d").drawImage(i, 0, 0); return c.toDataURL(); }) };
+      };
+      const [quick, slow] = await Promise.all([picture(0), picture(2500)]);
+      tell(quick.px === slow.px, "the picture looks the same when the page's font came late", "a picture in another font");
+      return slow.net;
     },
     async "a pharmacy three strangers blocked"() {
       const net = new FakeNet(); net.flag(PHARM, 3); const p = await open(net, net.family({ stage: "medicine", balance: 2000, typical: 0, payments: 0 }), { width: 390 });
