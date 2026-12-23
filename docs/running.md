@@ -10,7 +10,7 @@ The commands are written for a Unix shell: on Windows, use WSL or Git Bash.
 
 **Only Node?** The app, its tests and the scripts below all work without Rust, except `deploy` and `mainnet-cost`, which read the built contracts. `verify` then skips only the comparison with your own build.
 
-**One command:** `./check.sh` runs every check CI runs, without touching testnet: the contracts' format, lint, 201 tests and wasm build, then the app's install, 114 unit tests and build. The first run compiles everything: allow 10 to 15 minutes. `./check.sh --chain` also confirms the deployed contracts run exactly this code. Step by step:
+**One command:** `./check.sh` runs every check CI runs, without touching testnet: the contracts' format, lint, 201 tests and wasm build, then the app's install, over 110 unit tests and build. The first run compiles everything: allow 10 to 15 minutes. `./check.sh --chain` also confirms the deployed contracts run exactly this code. Step by step:
 
 ```sh
 cargo test                        # 201 contract tests, including the property-based ones
@@ -30,7 +30,7 @@ npm run mainnet-cost              # read-only: what mainnet would charge for the
 npm run -s check-recipient -- <G… or C…> 120   # what an AI agent runs before paying (JSON; exit 0 pay, 2 ask, 3 refuse, 1 couldn't check)
 
 cd ../apps/family && npm ci
-npm test                          # 114 unit tests: error messages, signing checks (key, passkey and your own wallet), the reasons shown, pinned code, saved sessions, the agent rule, share links, the flag rule, dropped connections, address typing, big fees
+npm test                          # over 110 unit tests: error messages, signing checks (key, passkey and your own wallet), the reasons shown, pinned code, saved sessions, the agent rule, share links, the flag rule, dropped connections, address typing, big fees
 npm run dev                       # the app, at http://localhost:5200
 npm run build && npm run preview  # production build, at http://localhost:5201
 npm i --no-save playwright && npx playwright install chromium   # once, for the e2e scripts below (npm ci removes it again)
@@ -42,6 +42,7 @@ node e2e/wallet.cjs extension     # your own wallet signs for Ada (a stand-in ex
 node e2e/wallet-real.cjs          # the same story signed by the real Albedo web wallet, with a throwaway account it makes
 node e2e/a11y.cjs                 # the whole story with the keyboard only, and an accessibility scan (axe-core) of 16 states
 node video/record.cjs /tmp/film && node video/render.cjs /tmp/film   # films the story again and edits the video (docs/video.md)
+node e2e/webkit.cjs 390 844       # the whole story in WebKit, Safari's engine (needs: sudo apt install webkit2gtk-driver xvfb; no preview, no Playwright)
 node e2e/errors.cjs               # what people see offline, on a silent or broken network, after a testnet wipe, with odd input or no JavaScript
 node -r ./e2e/bigfee.cjs e2e/story.cjs   # any test with testnet quoting 600 XLM a call (FEE=6000 for more), as when its rent is very high
 node e2e/paths.cjs http://localhost:5201/ release   # the 10-minute pause running out (about 11 min)

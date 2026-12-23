@@ -176,6 +176,7 @@
 
 @media(prefers-reduced-motion:reduce){.ui *,.ui *::before,.ui *::after{animation:none!important;transition:none!important}.spread .dots i::after{opacity:1;transform:none}}
 /* Very small phones: a tighter pause card so the status area keeps its size. */
+@media(max-width:400px){#galert{--galert:344px}} /* the alert's text wraps: keep its room, so nothing below moves */
 @media(max-width:360px){#galert{--galert:372px}.ui .hold{padding:12px;gap:8px 10px}.dial{width:58px;height:58px}.dial .t{font-size:14px}.ui .hold h3{font-size:15.5px}.ui .hold p{font-size:13px}.kick{font-size:11.5px}.chips span{font-size:12px;padding:3px 8px}}
 
 /* Tolu's card: the warning travelling across wallets (see playMini). */
@@ -284,6 +285,7 @@
 .ui #galert.alert:not(.done){display:flex;flex-direction:column}
 .ui #galert.alert:not(.done)>.enter{flex:1;display:flex;flex-direction:column}
 .ui #galert.alert:not(.done) .next{margin:auto 0 0;padding-top:12px;font-size:14px;line-height:1.4;color:var(--mute)}
+.ui #galert.alert:not(.done) .chips{margin-top:6px}
 .ui #galert.alert:not(.done) .acts{padding-top:12px}
 .ui .slot .acts button{white-space:nowrap;padding-inline:10px}
 /* Phones: a shorter header, so the phones start higher on the first screen. */

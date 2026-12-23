@@ -69,7 +69,7 @@ Found in the full audit of Dec 22, and kept, because the cure would be worse:
 - **Mainnet money.** The network's name is part of what is signed, so a testnet signature is not valid on mainnet. An extension set to another network is refused.
 - **A fake wallet window.** Messages count only from the web wallet's own address, from the window the app opened, and with the request's own random id (`apps/family/src/wallet.test.js`).
 - **What stays with the user.** A copy of this site at another address could ask a wallet for a different signature. The wallet shows which site is asking and what it would sign. Use a wallet account with no real money for the demo.
-- **Not tested:** the real extension (only a stand-in), and Safari.
+- **Not tested:** the real extension (only a stand-in), and a wallet in Safari.
 
 ## Passkey mode (added Dec 21)
 
@@ -77,5 +77,5 @@ Found in the full audit of Dec 22, and kept, because the cure would be worse:
 - **Creating the wallet.** The kit builds the transaction; the app checks it before the browser's fee key signs: one new contract, running the expected smart-account code (OpenZeppelin's; this version hasn't been audited), with one passkey as its only signer, checked by the known verifier, and no policies (`checkNewWallet` in `apps/family/src/chain.js`, tested in `errors.test.js`). The kit then confirms that creation on the ledger.
 - **The kit signs only the passkey's part.** smart-account-kit 0.11.1 signs the authorisation entries with the passkey and nothing else. The app re-simulates with those signed entries, adds the same resource margin as every other call, checks the whole transaction again (call, authorisation, and the fee cap) and only then has the fee key sign and send it. The kit's own all-in-one submit re-simulated without a margin, and about half of the passkey payments failed on the ledger with "resource limit exceeded". Doing that step ourselves fixed it and also means the fee is checked.
 - **Wallet code.** The kit refuses a wallet whose on-chain code isn't the accepted smart-account hash (OpenZeppelin's stellar-accounts), on creation and on reconnect.
-- **Browsers.** Tested in Chromium with a virtual authenticator (`e2e/passkey.cjs`). Each set-up prompt waits for a tap, because some browsers (Safari among them) only show a passkey prompt straight after one. Safari itself hasn't been run.
+- **Browsers.** Tested in Chromium with a virtual authenticator (`e2e/passkey.cjs`). Each set-up prompt waits for a tap, because some browsers (Safari among them) only show a passkey prompt straight after one. Passkeys haven't been tried in Safari itself; the story without them passes in a Linux build of its engine (`e2e/webkit.cjs`).
 
