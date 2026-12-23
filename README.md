@@ -111,7 +111,7 @@ It is read-only (no keys, no fees), checks the firewall's code against the hash 
 
 **Accessibility and bad networks:** the whole story works with the keyboard alone, and an automatic accessibility scan of 16 states finds nothing. Offline, silent and broken networks each get a plain explanation, never a false "all is well"; so does a page whose own files are refused or lost on the way. Tests: `e2e/a11y.cjs`, `e2e/errors.cjs`. No one has tried it with a real screen reader yet.
 
-**Browsers:** the whole story passes in Chromium and in WebKit, the engine Safari is built on, from iPhone SE to desktop size (`e2e/story.cjs`, `e2e/webkit.cjs`). It hasn't been tried on a real iPhone yet.
+**Browsers:** the whole story passes in Chromium and in WebKit, the engine Safari is built on, from iPhone SE to desktop size (`e2e/story.cjs`, `e2e/webkit.cjs`). On Dec 23 a team member also played it in Safari on a real iPhone, with Face ID as Ada's key: [the $900 paused](https://stellar.expert/explorer/testnet/tx/e9a606667f71293c7e03acaed86fb2242caed2a4859323524da567b4a5a9e6d6), [Tolu's block](https://stellar.expert/explorer/testnet/tx/6a8ef2787eeee92f3a652ebbf0bea55a6f1962d212183328821317cf9a5f174d). The first one carries the passkey's signature, made for `stellar-pause.vercel.app` and marked "user verified".
 
 **Speed:** measured through the whole story at phone CPU speed; a typical tap paints in under 50 ms and the slowest in under 100 ms. The main animations (network ping, warning wave, pause card, coin) were each measured on their own and drop no frames. [`docs/performance.md`](docs/performance.md).
 

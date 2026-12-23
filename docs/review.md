@@ -356,6 +356,12 @@ A team member played the story in Safari on an iPhone, on two bars of LTE. Press
 |---|---|
 | The app gave up after one lost request, before anything was sent | A read or a check that gets lost is asked again, up to three tries in about two seconds. They change nothing, so asking again is safe. A phone that knows it is offline is still told at once |
 | On the second try the button said "Checking with the network…" while the old "Can't reach Stellar testnet" was still on screen | A new Send, Undo, Block or Let through takes the old message away |
-| Safari's own toolbar turned the colour of the message, a white strip on a dark page | The message no longer slides across the edge of the screen, and an inner layer carries its colour. Not yet confirmed on an iPhone |
+| Safari's own toolbar turned the colour of the message, a white strip on a dark page | The message no longer slides across the edge of the screen, and an inner layer carries its colour. Confirmed on the same iPhone |
 
 `e2e/errors.cjs` repeats the first two ("weak signal"): both checks failed on the version before, and pass now.
+
+**The second try, on the fixed version, went all the way through,** with Face ID as Ada's key: set-up, [the $900 paused](https://stellar.expert/explorer/testnet/tx/e9a606667f71293c7e03acaed86fb2242caed2a4859323524da567b4a5a9e6d6), [Tolu's block](https://stellar.expert/explorer/testnet/tx/6a8ef2787eeee92f3a652ebbf0bea55a6f1962d212183328821317cf9a5f174d) and the share sheet. The first transaction carries the passkey's signature. Its client data names the site (`https://stellar-pause.vercel.app`), and its flags say the person was verified (by Face ID or the phone's code; the record doesn't say which, or on what phone). Its screenshots showed one more problem:
+
+| Found | Fixed |
+|---|---|
+| While Ada still had to approve the $900 with Face ID, Tolu's phone said "You'll hear from Pause only if the network warns", as if nothing was happening | It says that Mum is making a payment the network wants paused, and that the alert appears there. If the payment fails, it goes back to the calm text. `e2e/states.cjs` checks both |
