@@ -13,7 +13,7 @@ import { client, dollars, fundedKey, read, server } from "./lib.mjs";
 import { MAX_FEE } from "../apps/family/src/fees.js";
 
 // The main address, then its backup.
-const SITES = process.env.LIVE_URL ? [process.env.LIVE_URL] : ["https://modemola.github.io/Stellar/", "https://stellar-pause.vercel.app/"];
+const SITES = process.env.LIVE_URL ? [process.env.LIVE_URL] : ["https://stellar-pause.vercel.app/", "https://modemola.github.io/Stellar/"];
 const DEADLINE = Date.parse(process.env.DEADLINE ?? "2026-12-29T23:59:00Z");
 const dep = JSON.parse(readFileSync(new URL("../deployments/testnet.json", import.meta.url), "utf8"));
 const plain = (v) => JSON.parse(JSON.stringify(v, (_, x) => (typeof x === "bigint" ? String(x) : x)));

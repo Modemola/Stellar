@@ -291,7 +291,7 @@ Speed, both builds side by side on the same quiet machine, CPU slowed 4×:
 | Merge | Done on Dec 22 (pull request 23). |
 | Dependabot's seven open updates | After the deadline. They bring big version jumps and nothing we need. |
 | Private vulnerability reporting on GitHub | Turn it on (Settings, Security): `SECURITY.md` points to it. |
-| Second address | Since Dec 23 the same files are also at https://stellar-pause.vercel.app/, as a backup. Its host's bot protection sometimes refuses automated visits, so GitHub Pages stays the main address. |
+| Main address | Since Dec 23 it is https://stellar-pause.vercel.app/, which serves only Pause. GitHub Pages, where the audit ran, stays as the backup with the same files. |
 | Repository description and website link | Fill them in: it is the first thing a judge sees on GitHub. |
 | Working notes that are public in `docs/` (plan, reviews) | Keep them: they show how the work was done, and nothing in them is secret. |
 | `min_age` on mainnet | 30 days instead of 7: smearing gets four times slower and honest families hardly notice. |
