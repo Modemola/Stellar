@@ -1,6 +1,7 @@
 // What a visitor sees when things go wrong: no connection, a connection that
 // never answers, server errors, a Wi-Fi login page in the way, a wiped
-// testnet, a flagged demo pharmacy, odd input, no JavaScript.
+// testnet, a flagged demo pharmacy, odd input, no JavaScript, or one of the
+// app's own files refused, lost or late.
 //   npm run build && npm run preview   (in another terminal)
 //   node e2e/errors.cjs [url] [screenshot folder]
 const { chromium } = require("playwright");
@@ -28,11 +29,12 @@ const SCAM = dep.payees.scam.address, SHOPS = [dep.payees.pharmacy, ...(dep.spar
     report(re.test(t) && !not?.test(t), name, t);
     if (shots) await page.screenshot({ path: `${shots}/${name.replace(/\W+/g, "-")}.png` });
   }
-  const open = async (path, { route, session, js = true, rewrite } = {}) => {
+  const open = async (path, { route, session, js = true, rewrite, files } = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: js });
     if (session) await ctx.addInitScript((s) => { localStorage["pause.session.v1"] ||= s; }, JSON.stringify(session));
     if (route) await ctx.route(NET, route);
     if (rewrite) await ctx.route(/assets\/.*\.js$/, async (r) => { const res = await r.fetch(); r.fulfill({ response: res, body: rewrite(await res.text()) }); });
+    if (files) await ctx.route(files[0], files[1]);
     const page = await ctx.newPage();
     page.on("pageerror", (e) => report(false, path || "app", "page error: " + e.message));
     await page.goto(new URL(path, url).href);
@@ -82,6 +84,30 @@ const SCAM = dep.payees.scam.address, SHOPS = [dep.payees.pharmacy, ...(dep.spar
     async () => { const p = await open("warn.html"); await shows(p, "warning page without an account", "#wcard", /Which account/); },
     async () => { const p = await open("warn.html?a=" + SCAM.slice(0, 50)); await shows(p, "cut-off warning link", "#wcard", /link is broken/); },
     async () => { for (const f of ["", "partner.html", "warn.html"]) { const p = await open(f, { js: false }); await shows(p, `no JavaScript, ${f || "app"}`, ".nojs", /needs JavaScript/, 3000); } },
+  );
+  // One of the app's own files is refused, as when a host stops a busy visitor.
+  const refused = (r) => r.fulfill({ status: 403, body: "no" }), LIB = /assets\/client-.*\.js/, LEFT = /Part of this page didn't load.*Try again.*Open another copy/s;
+  for (const [path, where, head, not] of [["", "app", "#proof-head", /Checking/], ["partner.html", "partner page", ".live", /Live/], ["warn.html?a=" + SCAM, "warning page", "#whead", /Checking|Don't pay/]]) jobs.push(async () => {
+    const p = await open(path, { files: [LIB, refused] });
+    await shows(p, `a file refused, ${where}`, "#unloaded", LEFT, 15000); await shows(p, `a file refused, ${where}: nothing claims to be live`, head, /hasn’t been checked|Not connected/, 3000, not);
+    const copy = await p.locator("#unloaded a").getAttribute("href"); report(copy.endsWith("/" + path) && new URL(copy).origin !== new URL(url).origin, `a file refused, ${where}: the other copy`, copy);
+  });
+  jobs.push(
+    async () => { const p = await open("", { files: [/assets\/net-.*\.css/, refused] }); await shows(p, "the styles refused", "#unloaded", LEFT, 15000); },
+    async () => { let n = 0; const p = await open("warn.html?a=" + SCAM, { files: [LIB, (r) => (n++ ? r.continue() : refused(r))] }); await shows(p, "a file refused once: the page fixes itself", "#whead", /Don't pay/, 30000); report(!(await p.locator("#unloaded").count()), "… and says nothing", ""); },
+    async () => {
+      let arrive; const late = new Promise((ok) => { arrive = ok; });
+      const ctx = await browser.newContext(), p = await ctx.newPage(); await ctx.route(LIB, async (r) => { await late; r.continue(); });
+      p.goto(new URL("warn.html?a=" + SCAM, url).href).catch(() => {}); await shows(p, "a file that is late", "#unloaded", /unusually long/, 40000);
+      arrive(); await shows(p, "… then arrives", "#whead", /Don't pay/, 30000); report(!(await p.locator("#unloaded").count()), "… and the notice goes", "");
+    },
+    async () => { // the passkey's file loads when first needed
+      let n = 0; const p = await open("", { files: [/assets\/passkey-.*\.js/, (r) => (n++ ? r.continue() : refused(r))] });
+      await p.click("#use-passkey"); await p.getByRole("button", { name: "Create Ada's passkey" }).click({ timeout: 40000 });
+      await shows(p, "the passkey file refused", "#setup-err", /Part of this page didn't load/, 20000, /testnet right now/);
+      await p.click("#setup-retry"); await p.getByRole("button", { name: "Create Ada's passkey" }).click({ timeout: 10000 }).catch(() => {}); await p.waitForTimeout(2000);
+      report(n > 1, "… and Try again asks for it again", `asked ${n} times`);
+    },
   );
   await Promise.all(jobs.map((j) => j().catch((e) => report(false, "stopped", e.message.slice(0, 200)))));
   await browser.close();

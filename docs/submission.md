@@ -95,7 +95,7 @@ Any Stellar wallet can enforce the signal with about 10 lines of code. The partn
   - undo, approve, reload (also mid-set-up and mid-call), offline, keyboard only, and the pause running out (also while offline);
   - every screen and state on nine sizes, from 320 to 1920 px (`e2e/screens.cjs`), and 26 situations testnet can't be told to produce, on a stand-in network (`e2e/states.cjs`);
   - accessibility: the story with the keyboard alone and an automatic scan of 16 states (`e2e/a11y.cjs`);
-  - broken networks, a wiped testnet, odd input and no JavaScript (`e2e/errors.cjs`).
+  - broken networks, a wiped testnet, odd input, no JavaScript, and the app's own files refused or late (`e2e/errors.cjs`).
 - Performance at phone CPU speed: a typical tap paints in under 50 ms, the slowest in under 100 ms, and fewer than 1% of frames are slow (`docs/performance.md`).
 
 ### Run it

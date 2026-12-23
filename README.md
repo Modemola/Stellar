@@ -109,7 +109,7 @@ It is read-only (no keys, no fees), checks the firewall's code against the hash 
 - **The web app assumes the network could lie:** it pins each contract's code hash, checks every transaction before signing, and with a passkey checks exactly what the passkey authorises.
 - Separate AI review agents, which hadn't written the code, attacked the contracts and the app; [`docs/review.md`](docs/review.md) lists every finding with its fix and how we checked it, or the reason we kept it, and [`docs/audit-report.md`](docs/audit-report.md) is the last full audit, with before and after. There has been no outside human or professional audit yet ([`SECURITY.md`](SECURITY.md)). Details: [`docs/how-it-works.md`](docs/how-it-works.md#who-controls-what).
 
-**Accessibility and bad networks:** the whole story works with the keyboard alone, and an automatic accessibility scan of 16 states finds nothing. Offline, silent and broken networks each get a plain explanation, never a false "all is well". Tests: `e2e/a11y.cjs`, `e2e/errors.cjs`. No one has tried it with a real screen reader yet.
+**Accessibility and bad networks:** the whole story works with the keyboard alone, and an automatic accessibility scan of 16 states finds nothing. Offline, silent and broken networks each get a plain explanation, never a false "all is well"; so does a page whose own files are refused or lost on the way. Tests: `e2e/a11y.cjs`, `e2e/errors.cjs`. No one has tried it with a real screen reader yet.
 
 **Browsers:** the whole story passes in Chromium and in WebKit, the engine Safari is built on, from iPhone SE to desktop size (`e2e/story.cjs`, `e2e/webkit.cjs`). It hasn't been tried on a real iPhone yet.
 

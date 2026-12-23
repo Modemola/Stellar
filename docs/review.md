@@ -334,3 +334,16 @@ Checked by playing the whole story with the keyboard only, scanning every state 
 `e2e/a11y.cjs` passes at 390×844 light, 1280×900 dark and 320×568 dark. `e2e/errors.cjs` passes all its checks.
 
 **Still weak:** automatic scans find only part of what a person would. No one has yet used this with a real screen reader (VoiceOver, TalkBack), and Safari hasn't been run.
+
+## When the app's own files don't load (Dec 23)
+
+Our end-to-end tests, several at a time against the Vercel copy, made its automatic bot protection answer some of the app's files with 403. The page itself still loaded. The same can happen on any host, or on a bad connection.
+
+| Found | Fixed |
+|---|---|
+| With one script refused, every page said "Checking…" for ever under a green "Live" sign | A short script written into the page itself (`src/boot.js`, allowed by its hash) notices, loads the page once more, and if that doesn't help takes back every "live", says what happened and links to the other copy |
+| A file that never arrived left the same page | After 25 seconds it says the page is slow, and the notice goes when the file comes |
+| A refused passkey or wallet-extension file was reported as "Can't reach Stellar testnet" | "Part of this page didn't load. Reload the page and try again" |
+| "Try again" after a refused passkey file could never work: the app kept the failed attempt | It asks for the file again |
+
+`e2e/errors.cjs` checks all of these. **Still weak:** the page can explain a refusal, not prevent it. We don't know how often the Vercel copy refuses an ordinary visitor.
