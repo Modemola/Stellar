@@ -15,10 +15,8 @@
 .ui .brand{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .ui .wm{font-weight:800;font-size:22px;letter-spacing:-.03em}
 .ui h1{font-size:clamp(32px,5.2vw,60px);line-height:.98;letter-spacing:-.04em;max-width:18ch;text-wrap:balance;margin-bottom:12px}
-/* The title breaks after its comma, so that it stays at two lines. */
+/* The title has two lines, one for each half. */
 .ui .home h1{font-size:clamp(32px,4.1vw,50px);max-width:none}
-.ui .home h1 span{display:inline-block;max-width:100%;text-wrap:balance}
-.ui .home h1 span:first-child{display:block}
 .ui .top p{max-width:52ch;text-wrap:pretty}
 .ui .live{margin-top:14px}
 
