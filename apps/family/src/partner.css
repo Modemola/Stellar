@@ -4,6 +4,8 @@
 .pcard h2{margin:0;font-size:20px}
 .pcard label{font-size:14px;color:var(--mute)}
 .pcard input{font:inherit;min-height:48px;border-radius:14px;border:1px solid var(--line);background:light-dark(#f7f6f3,#24231f);color:inherit;padding:0 14px;font-family:ui-monospace,monospace;font-size:14px}
+/* An iPhone zooms the page in when a field's text is smaller than this. */
+@media(pointer:coarse){.pcard input{font-size:16px}}
 .verdict{font-size:15px}
 .verdict.on{padding:14px 16px}
 .verdict b.big{margin-bottom:4px}

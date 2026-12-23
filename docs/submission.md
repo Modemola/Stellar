@@ -2,6 +2,21 @@
 
 Keep this in sync with the README. Every claim here links to something a judge can check.
 
+## What goes in the form
+
+Everything under the line is the description. The other fields, as far as we know the form (check it when you open it):
+
+| Field | Paste this |
+|---|---|
+| Name | Pause |
+| Logo | [`docs/img/logo.png`](img/logo.png) (480 × 480) |
+| Vision (up to 256 characters) | Scam payments can't be taken back. Pause holds a risky payment long enough for family to stop it. Each scam they stop warns every Stellar wallet that checks our shared list before it pays the same account. |
+| Source code | https://github.com/Modemola/Stellar |
+| Website | https://modemola.github.io/Stellar/ |
+| Demo video | https://modemola.github.io/Stellar/pause.mp4, or a YouTube link if the form wants one ([how it was made](video.md)) |
+
+Before pressing submit: `main` is merged, the live site is healthy (`cd scripts && npm run health`), and the countdown on DoraHacks still has time on it.
+
 ---
 
 ## Pause: stop a scammer once, warn every wallet that checks

@@ -288,18 +288,18 @@ Speed, both builds side by side on the same quiet machine, CPU slowed 4×:
 
 | Decision | Recommendation |
 |---|---|
-| Merge | Yes. Until then the live site uses the old contracts, whose faucet one person can empty for a day. |
+| Merge | Done on Dec 22 (pull request 23). |
 | Dependabot's seven open updates | After the deadline. They bring big version jumps and nothing we need. |
 | Private vulnerability reporting on GitHub | Turn it on (Settings, Security): `SECURITY.md` points to it. |
 | Repository description and website link | Fill them in: it is the first thing a judge sees on GitHub. |
 | Working notes that are public in `docs/` (plan, reviews) | Keep them: they show how the work was done, and nothing in them is secret. |
 | `min_age` on mainnet | 30 days instead of 7: smearing gets four times slower and honest families hardly notice. |
-| `CLAUDE.md` says a payment pauses "only when the network says the recipient is risky" | Unusual amounts pause too. The README and submission say it correctly; change that line when convenient. |
+| `CLAUDE.md` said a payment pauses "only when the network says the recipient is risky" | Corrected on Dec 23: unusual amounts pause too. |
 
 ## 8. What would make it much better, by impact per day
 
 1. **Five real people, one of them on an iPhone** (half a day). It is the only claim we can't make at all, and it covers what couldn't be verified here. Market fit and working product.
 2. **One wallet or payment firm that says "we would read this"**, even as one quotable sentence (half a day of messages). "No one has integrated it" is the weakest line in the submission.
-3. **A 90-second video of the story** (half a day). It is optional, but a judge who can't try it right now still feels the call, the pause and the block.
+3. **A video of the story.** Made on Dec 23: [57 seconds, with captions](video.md). Two voices are still missing.
 4. **A real alert on Tolu's own phone** (1 to 2 days). Today both phones share one screen. A link that makes any second phone "Tolu's" turns a demo into something a family does together.
 5. **The grant application and a booked audit** (2 days, after the hackathon). It is what stands between this and real savings.
