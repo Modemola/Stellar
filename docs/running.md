@@ -41,6 +41,7 @@ node e2e/passkey.cjs              # Ada signs with a passkey (virtual authentica
 node e2e/wallet.cjs extension     # your own wallet signs for Ada (a stand-in extension; also: web): refusals, pay, block, undo, coming back (~3 min)
 node e2e/wallet-real.cjs          # the same story signed by the real Albedo web wallet, with a throwaway account it makes
 node e2e/a11y.cjs                 # the whole story with the keyboard only, and an accessibility scan (axe-core) of 16 states
+node video/record.cjs /tmp/film && node video/render.cjs /tmp/film   # films the story again and edits the video (docs/video.md)
 node e2e/errors.cjs               # what people see offline, on a silent or broken network, after a testnet wipe, with odd input or no JavaScript
 node -r ./e2e/bigfee.cjs e2e/story.cjs   # any test with testnet quoting 600 XLM a call (FEE=6000 for more), as when its rent is very high
 node e2e/paths.cjs http://localhost:5201/ release   # the 10-minute pause running out (about 11 min)
