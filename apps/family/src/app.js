@@ -600,7 +600,7 @@ function renderSlot() {
     a.className = "slot alert";
     setHTML(a, `<div class="enter"><div class="ah"><i></i>Alert from Pause</div><h3 data-f tabindex="-1">${h.flags > 0 || h.new_to_network ? "Mum is paying someone the network doesn't trust" : "Mum is paying an unusual amount"}</h3><div>${money(dollars(h.amount))} to <b>${esc(nameOf(h.to))}</b>. Paused for <span id="gleft" data-h="${h.id}">${fmt(left(h))}</span>.${more ? ` <b>${more} more after this.</b>` : ""}</div>
       ${why.length ? `<div class="chips">${why.map(([t, bad]) => `<span class="${bad ? "bad" : ""}">${esc(t)}</span>`).join("")}</div>` : ""}
-      <p class="next">Blocking returns the money to Mum and can warn every Stellar wallet. If you do nothing, it goes through when the pause ends.</p>
+      <p class="next">Blocking returns the money to Mum and can warn every Stellar wallet that checks. If you do nothing, it goes through when the pause ends.</p>
       <div class="acts"><button class="block" id="g-block" data-h="${h.id}" ${off(acting)}>${{ blocked: "Blocking…", released: "Being sent…" }[acting] || SHIELD + "Block it"}</button><button id="g-approve" data-h="${h.id}" ${off(acting)} ${settling() > 0 ? "disabled" : ""}>${acting === "approved" ? "Letting it through…" : approveLabel()}</button></div></div>`);
     // Buzz once per new alert, not again when a failed action re-renders it.
     if (a._buzzed !== h.id && navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate([60, 40, 60]);
