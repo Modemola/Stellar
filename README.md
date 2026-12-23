@@ -1,10 +1,12 @@
-# Pause: one family's block warns every wallet on Stellar
+# Pause: stop a scammer once, warn every wallet that checks
 
-When a scammer talks someone into sending money, Pause holds the payment, a family member blocks it, and **that one block warns every Stellar wallet** that asks the shared firewall about the scammer. A shop that families already pay needs blocks from two families, so no one can smear a business alone. It runs on Stellar testnet today, and two separately written wallets already write to the same shared firewall ([proof](#proof)).
+**"Do it now, while I'm on the line. And don't tell your family."** A fake bank has talked Ada into sending $900, and she presses Send. Normally that money is gone for good. With Pause it waits, her daughter Tolu taps **Block** on her own phone, and the money comes back. **That one tap also warns any other wallet that checks our shared scam list, a contract on Stellar, before it pays the same account.** [Play it yourself in about a minute](https://modemola.github.io/Stellar/): no wallet, no sign-up, and every payment is a real Stellar testnet transaction. Or [watch it in 57 seconds](https://modemola.github.io/Stellar/pause.mp4); it needs no sound.
+
+One family can't smear a business: a shop that families already pay needs blocks from two of them. Two separately written wallets share the list today, both ours ([proof](#proof)).
 
 ![Left: Tolu's phone after she blocks a $900 "Bank Security Team" scam: "You stopped a $900 scam. Now flagged by 18 families on Stellar", with a red "Share the warning" button. Right: the picture it shares: "DANGER. Don't pay Bank Security Team. Blocked by 18 families on Stellar. Check it live: modemola.github.io/Stellar/warn".](docs/img/block.png)
 
-*Real screens from the live app. Tolu blocks a $900 "bank" scam from her own phone, the money goes back to her mother Ada, and the account is flagged for every wallet that checks the shared firewall. Then she shares the warning: a link that asks the firewall live when anyone opens it.*
+*Real screens from the live app. Tolu blocks a $900 "bank" scam from her own phone, the money goes back to her mother Ada, and the account is flagged for every wallet that checks the shared firewall. Then she shares the warning: a link that asks the firewall live when anyone opens it. Almost all of the 18 families in this picture are our own test runs, and so are most of the ones in the live count.*
 
 **The 60-second tour**
 
