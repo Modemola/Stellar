@@ -5,7 +5,7 @@
 // So: load the page once more, and if that doesn't help, say so and offer the
 // other copy of the app.
 (() => {
-  const MAIN = "https://stellar-pause.vercel.app/", BACKUP = "https://modemola.github.io/Stellar/";
+  const MAIN = "https://modemola.github.io/Stellar/", BACKUP = "https://stellar-pause.vercel.app/";
   const KEY = "pause.reloaded", SLOW = 25_000, PAUSE = 1500;
   let done = false, bar;
 
