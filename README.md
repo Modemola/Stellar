@@ -65,7 +65,7 @@ The highlights, each with its transactions (all of them are in [`docs/proof.md`]
 Requirements: Rust through [rustup](https://rustup.rs) (it installs the exact version in `rust-toolchain.toml` by itself), the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30+ and Node 22+. On Windows, use WSL or Git Bash. With only Node, the app, its tests and almost every script still run ([which ones](docs/running.md)).
 
 ```sh
-./check.sh                  # every CI check (10 to 15 minutes the first time), no testnet needed: contract format, lint, 201 tests, wasm build; app install, 114 unit tests, build
+./check.sh                  # every CI check (10 to 15 minutes the first time), no testnet needed: contract format, lint, 201 tests, wasm build; app install, over 110 unit tests, build
 ./check.sh --chain          # the same, plus: the deployed contracts run exactly this code
 
 cd scripts && npm ci
@@ -110,6 +110,8 @@ It is read-only (no keys, no fees), checks the firewall's code against the hash 
 - Separate AI review agents, which hadn't written the code, attacked the contracts and the app; [`docs/review.md`](docs/review.md) lists every finding with its fix and how we checked it, or the reason we kept it, and [`docs/audit-report.md`](docs/audit-report.md) is the last full audit, with before and after. There has been no outside human or professional audit yet ([`SECURITY.md`](SECURITY.md)). Details: [`docs/how-it-works.md`](docs/how-it-works.md#who-controls-what).
 
 **Accessibility and bad networks:** the whole story works with the keyboard alone, and an automatic accessibility scan of 16 states finds nothing. Offline, silent and broken networks each get a plain explanation, never a false "all is well". Tests: `e2e/a11y.cjs`, `e2e/errors.cjs`. No one has tried it with a real screen reader yet.
+
+**Browsers:** the whole story passes in Chromium and in WebKit, the engine Safari is built on, from iPhone SE to desktop size (`e2e/story.cjs`, `e2e/webkit.cjs`). It hasn't been tried on a real iPhone yet.
 
 **Speed:** measured through the whole story at phone CPU speed; a typical tap paints in under 50 ms and the slowest in under 100 ms. The main animations (network ping, warning wave, pause card, coin) were each measured on their own and drop no frames. [`docs/performance.md`](docs/performance.md).
 
