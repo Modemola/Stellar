@@ -73,6 +73,7 @@ const url = process.argv[2] || "http://localhost:5201/", only = process.argv[3] 
       net.stop(); const n2 = new FakeNet(), q = await open(n2, n2.family({ stage: "scam" }));
       await q.waitForFunction(() => /waits/.test(document.getElementById("btn-send").textContent), null, { timeout: 9000 }).catch(() => pick(q, "scam", 900)); n2.stop(); await q.click("#btn-send");
       while (!n2.waiting.length) await wait(20);
+      await reads(q, "while the scam payment is on its way, Tolu's phone says her alert is coming", "#galert", /your alert appears here/, 1000);
       await q.reload(); await q.waitForFunction(() => window.__pause?.S.acctReady); await wait(1500); n2.start(); await paused(q);
       await reads(q, "reloaded while the scam payment was on its way: it is paused, and not ready to send again", "#btn-send", /Choose who to pay/, 4000);
       return n2;
@@ -115,6 +116,7 @@ const url = process.argv[2] || "http://localhost:5201/", only = process.argv[3] 
       await p.waitForFunction(() => /nothing was sent/.test(document.getElementById("otoast").textContent), null, { timeout: 30000 }); net.refuse = [];
       await reads(p, "refused by the ledger: still step 3, not “the whole story”", "#oslot", /Step 3 of 3/i, 3000);
       await reads(p, "… and ready to send again", "#btn-send", /\$900\.00 It waits/, 5000);
+      await reads(p, "… and Tolu's phone no longer promises an alert", "#galert", /only if the network warns/, 1000);
       return net;
     },
     async "who is doing what"() {

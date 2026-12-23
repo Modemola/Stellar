@@ -586,7 +586,8 @@ function addFeed(which, t, s, k, hash, key) {
 function renderSlot() {
   const a = $("galert");
   const alerts = pauses().filter((x) => !x.pending), h = alerts[0], more = alerts.length - 1;
-  const key = h ? ["h", h.id, S.acting.get(String(h.id)), more, h.level, h.flags].join() : S.gdone ? "d" + S.gdone.id : "q" + S.bal + S.acctReady + session.stage;
+  const coming = pauses().some((x) => x.pending); // about to pause: Ada still has to approve it, or the ledger to take it
+  const key = h ? ["h", h.id, S.acting.get(String(h.id)), more, h.level, h.flags].join() : S.gdone ? "d" + S.gdone.id : "q" + S.bal + S.acctReady + session.stage + coming;
   if (a._k === key) return;
   a._k = key;
   // One alert took another's place: a tap meant for the old one must not land on it.
@@ -628,7 +629,7 @@ function renderSlot() {
     a.className = "slot";
     a.innerHTML = `<div class="enter"><h3>Mum is protected</h3>
       <div class="stats"><div><b>${S.acctReady ? brief(S.bal) : "…"}</b><span>in her vault</span></div><div><b>Instant</b><span>for everyday payments</span></div><div><b>Paused</b><span>when the network says risky</span></div></div>
-      <div class="calm">You'll hear from Pause only if the network warns about someone she's paying.</div></div>`;
+      <div class="calm">${coming ? "Mum is making a payment the network wants paused. Once it's on the network, your alert appears here." : "You'll hear from Pause only if the network warns about someone she's paying."}</div></div>`;
   }
   dot();
 }
@@ -990,7 +991,7 @@ async function send() {
   how(2);
   say(`Paused: ${money(amt)} to ${p.label} waits ${mins(Number(wait))}.${r.verdict.level === 2 ? " Tolu is told." : ""} You can undo it.`);
   if (session.stage === "medicine" && p.id === "pharm") toast("otoast", `${r.verdict.flags > 0 ? "Other visitors to this demo blocked this pharmacy" : "That is more than she usually pays"}, so even it waits. Undo it, or wait ${mins(Number(wait))}, and the story goes on.`);
-  renderPayees(); renderHolds();
+  renderPayees(); renderHolds(); renderSlot();
   // On a phone the new pause card can sit under the sticky tabs: bring it
   // into view first, then fly the coin from where the Send button is now.
   const dy = reveal($("oslot"));

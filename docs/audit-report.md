@@ -278,7 +278,7 @@ Speed, both builds side by side on the same quiet machine, CPU slowed 4×:
 
 | What | Why | How to check |
 |---|---|---|
-| A real iPhone, Safari, a real passkey sensor | Only Chromium with a simulated authenticator is available here. (Since Dec 23 the whole story also passes in a Linux build of WebKit, Safari's engine, from iPhone SE to desktop size: `e2e/webkit.cjs`. Passkeys and the iOS share sheet aren't in that build.) | Open the live site on an iPhone and choose the passkey (5 minutes). |
+| A real iPhone, Safari, a real passkey sensor | Only Chromium with a simulated authenticator is available here. (Since Dec 23 the whole story also passes in a Linux build of WebKit, Safari's engine, from iPhone SE to desktop size: `e2e/webkit.cjs`. Passkeys and the iOS share sheet aren't in that build. The same day a team member played it on a real iPhone with Face ID: [paused](https://stellar.expert/explorer/testnet/tx/e9a606667f71293c7e03acaed86fb2242caed2a4859323524da567b4a5a9e6d6), [blocked](https://stellar.expert/explorer/testnet/tx/6a8ef2787eeee92f3a652ebbf0bea55a6f1962d212183328821317cf9a5f174d).) | Open the live site on an iPhone and choose the passkey (5 minutes). |
 | The real browser-extension wallet | It can't be installed here. A stand-in speaks its protocol. | Connect it on Test Net and play the story once. |
 | A real screen reader | None here. Structure, names, focus and announcements are checked by script. | VoiceOver or TalkBack through one story. |
 | A real "503" from testnet for a payment that did arrive | Testnet can't be told to do that. Shown on a stand-in, in 80 timings. | |
