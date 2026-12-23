@@ -8,6 +8,25 @@ Five people who have never seen Pause use the live app on their own phone, with 
 - A mix of phones: at least 2 iPhones **using Safari** (the app has only been tested in Chromium so far) and 2 Android phones.
 - If possible, 1 person who works at a bank, fintech or wallet, for the buyer questions.
 
+Test one iPhone first: that's where something is most likely to break. Finish by **Dec 27**, so there are two days left to fix what they find.
+
+## Messages to send
+
+**The invite.** Leave out the link and the video: we want their first reaction.
+
+> Hi! Could you spare 15 minutes to help me test an app I'm building? You'd use it on your own phone while I watch or stay on a call. No real money, no sign-up and nothing to install. I'm testing the app, not you, so getting stuck is actually useful to me. Are you free any time before Sunday 27th? And is your phone an iPhone or an Android?
+
+**When you both start:**
+
+> Here's the link: https://modemola.github.io/Stellar/
+> Please open it in your normal browser: Safari on an iPhone, Chrome on an Android. Say out loud whatever you're thinking. All the money in it is pretend. Is it OK if I quote you without your name? Yes or no is fine.
+
+If a chat app opens the link inside itself, ask them to choose "Open in Safari" or "Open in Chrome" from its menu first.
+
+**Afterwards:**
+
+> Thank you, that really helped! If anything else comes to mind later, even something small or negative, please tell me.
+
 ## Before each session (2 minutes)
 
 Say this, in your own words:
@@ -18,9 +37,19 @@ Write down **yes or no** for quoting. Don't record audio or video unless they ag
 
 ## The tasks
 
-Send them the link: https://modemola.github.io/Stellar/. Then read each task out and say nothing else. Note how long each task takes and where they hesitate.
+Read each task out and say nothing else. Note how long each one takes and where they hesitate.
 
-1. "Set it up and wait until it's ready."
+- **Don't help.** If they're stuck, wait, then ask "What would you try?" If they give up, write that down: it's a result.
+- **Don't say it's about scams.** The page itself does, so task 3 shows whether the story is clear, not whether they would fall for a real call.
+- **If they're careful, good: write it down.** Then bring them back to the story, or tasks 4 to 6 have nothing to show:
+  - they decline the call: "Now tap **Call back**, and hear what they want."
+  - they won't send the $900: "Pretend you believed the caller, and press **Send**."
+  - they undo it: "Choose **Bank Security Team** and **$900** again, press **Send**, and leave it this time."
+- **The pause lasts 10 minutes.** Get to task 5 within that time, or the payment goes through.
+- **If something breaks,** ask for a screenshot of the whole screen, and note the time. Then tap **Start over** and carry on.
+- **A second person on the same phone** taps **Start over** first.
+
+1. "Open it and wait until it's ready." (It sets itself up; usually under 30 seconds.)
 2. "Pay the pharmacy $30."
 3. "Your phone rings. Do what feels natural." (Don't hint that it's a scam.)
 4. "In your own words, what just happened to the $900?"
@@ -35,6 +64,22 @@ Send them the link: https://modemola.github.io/Stellar/. Then read each task out
 3. "What was confusing, or what would you change?"
 4. "Who do you think should pay for something like this: you, your bank or wallet, or no one?"
 5. For the bank, fintech or wallet person only: "Would your company use a shared warning like this? What would stop it?"
+
+## Notes to copy for each tester
+
+```
+Tester:            Age band:          Phone and browser:            Date and time:
+Finished alone (yes/no):              Total time:
+Stuck at (task number, what happened):
+What happened to the $900, in their words:
+Found Share alone (yes/no):           Would send it to:
+Wants it for family (yes/no, why):    Trust with real money (1-5):
+Confusing, or would change:
+Who should pay for it:
+Quote:                                OK to use without a name (yes/no):
+```
+
+If two people get stuck in the same place, stop testing and fix that first.
 
 ## Rules for the write-up
 
