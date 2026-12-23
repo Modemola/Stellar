@@ -57,6 +57,18 @@ Four Soroban contracts (the fourth is a faucet for test dollars) and an app, liv
 
   The count of families shown is real: each is a block on the shared firewall. Most come from our own automated test runs, and every visitor's block adds to it.
 
+### How it uses Stellar
+
+The money, the rules and the shared warnings are all on Stellar. There is no server of ours in between.
+
+- **Contracts that call contracts:** every payment from a vault asks the firewall inside the payment itself, so no app can skip the check. A guardian's block gives the money back and records the warning in [one transaction](https://stellar.expert/explorer/testnet/tx/6a8ef2787eeee92f3a652ebbf0bea55a6f1962d212183328821317cf9a5f174d).
+- **Free reads:** any wallet can ask about an account with no fee, no signature and no account of its own.
+- **Passkey accounts:** a contract checks each signature Ada makes with Face ID or a fingerprint ([a $900 payment approved on an iPhone](https://stellar.expert/explorer/testnet/tx/e9a606667f71293c7e03acaed86fb2242caed2a4859323524da567b4a5a9e6d6)).
+- **Ordinary Stellar tokens:** a test dollar on testnet, USDC on mainnet, with the same contract code.
+- **Multisig accounts:** the firewall's admin needs 2 of 3 keys. We hold all three on testnet; partner wallets should hold them on mainnet.
+
+It can't stop an ordinary Stellar payment: it protects money in a vault, or in any wallet that checks the firewall.
+
 ### What's new
 
 Holds and guardians alone are not the idea. The idea is the **network signal**: a block in one family's vault becomes a warning in every wallet that asks, and it is built so a scammer can't cheaply fake it or wash it away.
