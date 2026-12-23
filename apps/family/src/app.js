@@ -812,6 +812,9 @@ function toast(which, msg, bad = false) {
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), ms);
 }
 const problem = (which, e) => toast(which, friendly(e), true);
+// A new try makes the last message old news: "can't reach testnet" must not
+// stay on screen while the app is asking testnet again.
+const hush = (which) => $(which).classList.remove("on");
 function fly(fromRect, toEl, done = () => {}) {
   const b = toEl?.getBoundingClientRect(), c = $("coin");
   if (!motion || !fromRect?.width || !b?.width) { done(); return; } // also when that phone isn't the one on screen
@@ -947,7 +950,7 @@ async function send() {
   const off = offUntil(p.address);
   if (off) { toast("otoast", `Your last payment to ${p.label} may still go through. So it can't be made twice, try again at ${clockAt(off)}.`, true); return; }
   chain.wallet?.arm(); // straight from the tap; the payment is prepared meanwhile
-  S.busy = true; renderWarn();
+  hush("otoast"); S.busy = true; renderWarn();
   const fromRect = $("btn-send").getBoundingClientRect();
   let pre;
   try { pre = await chain.preview(p.address, amt); } catch (e) { chain.wallet?.disarm(); S.busy = false; renderWarn(); problem("otoast", e); return; }
@@ -1036,6 +1039,7 @@ async function act(kind, id) {
   const h = S.holds.get(String(id));
   if (!h || h.pending || S.acting.has(String(id))) { if (kind === "released") releasing.delete(String(id)); return; } // try again if that action fails
   S.acting.set(String(id), kind); renderHolds(); renderSlot();
+  if (kind !== "released") hush(kind === "undone" ? "otoast" : "gtoast"); // a release is the app's own, not a tap
   if (kind === "undone") { chain.wallet?.arm(); if (howToSign()) toast("otoast", `${howToSign()} to undo it.`); }
   try {
     const r = kind === "undone" ? await chain.cancel(h.id) : kind === "blocked" ? await chain.block(h.id) : kind === "approved" ? await chain.approve(h.id) : await chain.release(h.id);
