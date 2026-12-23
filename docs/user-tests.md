@@ -93,7 +93,7 @@ If two people get stuck in the same place, stop testing and fix that first.
 
 | Tester | Age band | Phone and browser | Finished alone? | Total time | Stuck at | Trust (1–5) | Found Share? Would send it to | Quote (with consent) |
 |---|---|---|---|---|---|---|---|---|
-| 1 | | | | | | | | |
+| 1 (Dec 23) | not asked yet | Samsung Galaxy S10, browser not noted | Finished; not asked whether anyone helped | About 2 minutes, from the network: [paused](https://stellar.expert/explorer/testnet/tx/f8f89734366e6407c196d1aa118dab98959af41dd29fe7d06cfa710addf1db03), [blocked](https://stellar.expert/explorer/testnet/tx/b0eec89428d836d2bdbf7e5c8379eefbf8c9673bbdba5be7fd235a8146149f09) | Nothing reported | not asked yet | Shared it, back to us; not asked whether they found it alone | none yet |
 | 2 | | | | | | | | |
 | 3 | | | | | | | | |
 | 4 | | | | | | | | |
@@ -102,3 +102,11 @@ If two people get stuck in the same place, stop testing and fix that first.
 Problems found and what we changed:
 
 - (none yet)
+
+**Tester 1** is someone close to the team. It wasn't a watched session: they got the link in a chat, with a short description of the app. The run is the only one on the network in those minutes. It shows that the story works from start to finish on their phone, not what a stranger would think at first sight.
+
+### Found in the tests
+
+| Tester | Found | Fixed |
+|---|---|---|
+| 1 | The warning picture they shared was in Android's own font, not the app's. On a slow first visit the page keeps the phone's font so that text doesn't jump, and the picture copied that | The picture loads its own copy of the font. `e2e/states.cjs` compares the two pictures pixel by pixel |

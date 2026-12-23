@@ -282,7 +282,7 @@ Speed, both builds side by side on the same quiet machine, CPU slowed 4×:
 | The real browser-extension wallet | It can't be installed here. A stand-in speaks its protocol. | Connect it on Test Net and play the story once. |
 | A real screen reader | None here. Structure, names, focus and announcements are checked by script. | VoiceOver or TalkBack through one story. |
 | A real "503" from testnet for a payment that did arrive | Testnet can't be told to do that. Shown on a stand-in, in 80 timings. | |
-| People who aren't us | Nobody outside the team has used it yet. | [`user-tests.md`](user-tests.md) |
+| People who aren't us | When this was written, nobody outside the team had used it. One person has since (Dec 23). | [`user-tests.md`](user-tests.md) |
 
 ## 7. Decisions for the owner
 
