@@ -39,6 +39,9 @@ export function describe(e) {
   // A passkey prompt that was closed or ran out of time (WebAuthn says
   // "NotAllowedError ... timed out or was not allowed"): not a network fault.
   if (/NotAllowedError|not allowed|passkey request was cancelled/i.test(m)) return "The passkey request was cancelled or timed out. Nothing was sent.";
+  // One of the app's own files (passkeys and the wallet extension load theirs
+  // when first used) didn't arrive: nothing to do with testnet.
+  if (/dynamically imported module|importing a module script failed/i.test(m)) return "Part of this page didn't load. Reload the page and try again: what's already set up is kept.";
   // Testnet is reset a few times a year; until Pause is deployed again its
   // contracts aren't there.
   if (/account not found|contract data not found|could not obtain contract (instance|wasm)/i.test(m)) return "This demo's accounts or contracts aren't on Stellar testnet right now. Stellar wipes testnet a few times a year, so please try again later.";

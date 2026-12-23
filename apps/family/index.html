@@ -27,7 +27,7 @@
   <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span><span class="wm">Pause</span></div>
   <h1>Stop a scammer once,<br> warn every wallet that checks</h1>
   <p><span class="ph-hide">Everyday payments go straight through. A risky one pauses. Ada can undo it, and her daughter Tolu can block it for everyone.</span><span class="ph-only">Ada pays from her phone. Her daughter Tolu is her guardian.</span></p>
-  <div class="live" id="live"><i></i><span id="live-txt">Live on <span class="long">Stellar </span>testnet<span class="long">: every payment here is a real transaction</span></span></div>
+  <div class="live" id="live"><i></i><span id="live-txt" data-unloaded="Not connected">Live on <span class="long">Stellar </span>testnet<span class="long">: every payment here is a real transaction</span></span></div>
   <div class="bar">
     <button id="reset">Start over<span class="long"> with new accounts</span></button>
     <button id="use-wallet"><span class="long">Use my own wallet</span><span class="ph-only">My wallet</span></button>
@@ -52,12 +52,12 @@
     <div class="setup" id="setup" role="group" aria-labelledby="setup-h">
       <div class="prog" aria-hidden="true"><i id="prog"></i></div>
       <div class="proof" id="proof" aria-live="polite">
-        <div class="ptop"><span class="pk"><i aria-hidden="true"></i>Live on testnet</span><span class="pv wait" id="proof-verdict" aria-hidden="true">Danger</span></div>
-        <b id="proof-head">Checking “Bank Security Team” on the firewall…</b>
+        <div class="ptop"><span class="pk" data-unloaded="Not loaded"><i aria-hidden="true"></i>Live on testnet</span><span class="pv wait" id="proof-verdict" aria-hidden="true">Danger</span></div>
+        <b id="proof-head" data-unloaded="“Bank Security Team” hasn’t been checked">Checking “Bank Security Team” on the firewall…</b>
         <p id="proof-body">Every wallet that checks before paying it gets this verdict. In a moment you’ll be Ada, and see how one family’s block gets there.</p>
         <small><span id="proof-note">A live read from the firewall contract. Most blocks so far come from our own test runs.</span> <a id="proof-link" href="./partner.html" target="_blank" rel="noopener">Check from another wallet ↗</a></small>
       </div>
-      <h2 id="setup-h" tabindex="-1">Setting up Ada's account</h2>
+      <h2 id="setup-h" tabindex="-1" data-unloaded="Set-up hasn’t started">Setting up Ada's account</h2>
       <p>Your browser is making two throwaway test accounts, Ada and her daughter Tolu, and opening Ada's Pause vault on Stellar testnet.</p>
       <ol class="steps" id="steps" role="list"></ol>
       <div class="err" id="setup-err" role="alert" hidden></div>
@@ -109,7 +109,7 @@
     <div class="slot" id="galert"></div>
     <div class="promise"><b>What you can do:</b> stop a payment, or let it through early.<br><b>What you can never do:</b> move or spend Mum's money.</div>
     <div class="feed" id="gfeed"></div>
-    <div class="radar" id="radar"><h3>Scam radar</h3><p>Accounts families blocked in the last 30 days, in any wallet registered with the shared firewall contract, read live. Every wallet that checks it is warned.</p><div id="rrows"><div class="empty">Loading from testnet…</div></div></div>
+    <div class="radar" id="radar"><h3>Scam radar</h3><p>Accounts families blocked in the last 30 days, in any wallet registered with the shared firewall contract, read live. Every wallet that checks it is warned.</p><div id="rrows"><div class="empty" data-unloaded="Not loaded">Loading from testnet…</div></div></div>
   </section>
 </main>
 <div class="legend" aria-hidden="true"><i></i>Wallets that can check the Pause firewall (illustration)</div>
