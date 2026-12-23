@@ -201,9 +201,9 @@ export class Chain {
   get usesPasskey() { return !!this.s.passkey; }
   /** Does each of Ada's own actions put a prompt in front of the visitor? */
   get asksAda() { return this.usesPasskey || !!this.wallet; }
-  /** The passkey helper, loaded on first use. */
+  /** The passkey helper, loaded on first use (and again, if that failed). */
   passkey() {
-    return (this.pk ||= import("./passkey.js").then(({ Passkey }) => new Passkey(this.mum, this.s.passkey)));
+    return (this.pk ||= import("./passkey.js").then(({ Passkey }) => new Passkey(this.mum, this.s.passkey), (e) => { this.pk = null; throw e; }));
   }
   /** Make Ada's passkey and her wallet (set-up step). */
   async makePasskey() {

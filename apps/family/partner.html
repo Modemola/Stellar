@@ -18,7 +18,7 @@
   <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span><span class="wm">Pause</span></div>
   <h1>What another wallet sees</h1>
   <p>This page plays a different wallet, one that never saw Ada or Tolu. Before it sends a payment, it asks the shared Pause firewall contract on Stellar testnet about the recipient.</p>
-  <div class="live"><i></i><span>Live read from the firewall contract</span></div>
+  <div class="live"><i></i><span data-unloaded="Not connected">Live read from the firewall contract</span></div>
   <div class="bar"><a class="btn" href="./index.html">← Back to Ada and Tolu</a></div>
 </header>
 <main class="pstage">
@@ -39,7 +39,7 @@
   <section class="pcard">
     <h2>Scam radar</h2>
     <p class="calm">The accounts families blocked most recently (up to 20, from the last 30 days), in any registered wallet. Tap one to check it.</p>
-    <div id="rrows"><div class="empty">Loading from testnet…</div></div>
+    <div id="rrows"><div class="empty" data-unloaded="Not loaded">Loading from testnet…</div></div>
   </section>
   <section class="pcard wide" id="agent" aria-labelledby="agent-h">
     <h2 id="agent-h">An AI agent asks first</h2>

@@ -86,7 +86,7 @@ The web app also assumes the network could lie to it:
 - with a passkey, before the prompt it checks that every authorisation the passkey would sign is for Ada's wallet, for exactly this call with exactly these arguments, with nothing nested inside (no hidden token transfer). The passkey signs only that; the app then re-simulates, adds its resource margin and checks the call and fee again before sending;
 - with your own wallet, it checks the transaction before asking, and checks that what comes back is that same transaction, now signed. Anything else isn't sent. It listens only to the web wallet's own address and its own window;
 - it computes transaction hashes itself, and only a 64-hex hash ever becomes a link;
-- a Content-Security-Policy allows only the app's own scripts and connections only to the testnet RPC and Friendbot;
+- a Content-Security-Policy allows only the app's own scripts (one short one is written into the page and allowed by its hash: it reports files that didn't load) and connections only to the testnet RPC and Friendbot;
 - it refuses to run inside another site's frame, and "Start over" asks first.
 
 The quick demo's test keys live in the browser (they are throwaway testnet keys, made per visitor). With the passkey option, Ada's money answers only to her passkey; her browser key only pays fees. With your own wallet, only your wallet can move Ada's money, and it pays its own fees, except when testnet's storage rent is so high that one call costs more than 150 test XLM: then the browser's throwaway key pays.

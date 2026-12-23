@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { transformWithEsbuild } from "vite";
 
 // Phones in use today: iOS Safari 15.4+ and Chrome/Android from 2021 on.
 // Lightning CSS lowers newer CSS (light-dark(), color-mix()) for them, and
@@ -11,15 +13,19 @@ const css = { safari: v(15, 4), ios_saf: v(15, 4), chrome: v(100), firefox: v(10
 // only the testnet RPC and Friendbot over the network, so even injected code
 // couldn't load more script or send anything elsewhere. Build only: the dev
 // server needs its own live-reload socket.
-const CSP = [
-  "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "style-src-elem 'self'",
+const policy = (inline) => [
+  "default-src 'none'", `script-src 'self' 'sha256-${createHash("sha256").update(inline).digest("base64")}'`, "style-src 'self' 'unsafe-inline'", "style-src-elem 'self'",
   "style-src-attr 'unsafe-inline'", "font-src 'self'", "img-src 'self' data: blob:",
   "connect-src https://soroban-testnet.stellar.org https://friendbot.stellar.org",
   "base-uri 'none'", "form-action 'none'", "object-src 'none'",
 ].join("; ");
 const csp = {
   name: "csp", apply: "build",
-  transformIndexHtml: (html) => html.replace("<meta charset=\"utf-8\">", `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n<meta name="referrer" content="no-referrer">`),
+  // The one inline script is src/boot.js, allowed by its hash.
+  async transformIndexHtml(html) {
+    const boot = (await transformWithEsbuild(readFileSync(resolve("src/boot.js"), "utf8"), "boot.js", { minify: true, target: "safari15" })).code.trim();
+    return html.replace("<meta charset=\"utf-8\">", () => `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${policy(boot)}">\n<meta name="referrer" content="no-referrer">\n<script>${boot}</script>`);
+  },
 };
 
 // The bundled font (SIL Open Font License 1.1) must travel with its licence,
