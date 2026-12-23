@@ -128,7 +128,7 @@ cd apps/family && npm ci && npm run dev    # open http://localhost:5200
 
 **Path to mainnet.** We're on testnet by choice for now. Uploading is cheap: mainnet itself quotes about 68 XLM for the firewall and vault, and about 208 XLM a year in storage rent (`npm run mainnet-cost`, read-only). A safe launch isn't: the vault would hold family savings, so it needs an outside audit first, and we have no funding for one yet. We plan to apply to the Stellar Community Fund, whose funded projects can also apply for a subsidised audit; we haven't applied yet. The contracts stay the same; the money becomes USDC and the clocks become the realistic ones the tests already use. The firewall holds no money, so it goes first with a council of three organisations; the vault goes last, after an outside audit. `docs/mainnet.md` also lists what could go wrong, including the empty registry on day one.
 
-**Not proven yet:** no wallet or payment firm has integrated Pause, and no one outside the team has tested it yet.
+**Not proven yet:** no wallet or payment firm has integrated Pause, and only one person outside the team, someone close to us, has tried it so far: on Dec 23 they played the whole story on their Android phone ([paused](https://stellar.expert/explorer/testnet/tx/f8f89734366e6407c196d1aa118dab98959af41dd29fe7d06cfa710addf1db03), [blocked](https://stellar.expert/explorer/testnet/tx/b0eec89428d836d2bdbf7e5c8379eefbf8c9673bbdba5be7fd235a8146149f09)) and shared the warning.
 
 ### How it was built
 
