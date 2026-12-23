@@ -4,6 +4,7 @@
 //
 //   cd scripts && npm ci && npm run health
 //   LIVE_URL=http://localhost:5201/ npm run health   # another copy of the app
+//   NODE_USE_ENV_PROXY=1 npm run health              # behind a proxy (HTTPS_PROXY)
 //
 // `npm run verify` checks the contracts themselves.
 import { Keypair, xdr } from "@stellar/stellar-sdk";
@@ -11,7 +12,8 @@ import { readFileSync } from "node:fs";
 import { client, dollars, fundedKey, read, server } from "./lib.mjs";
 import { MAX_FEE } from "../apps/family/src/fees.js";
 
-const LIVE = process.env.LIVE_URL ?? "https://modemola.github.io/Stellar/";
+// The main address, then its backup.
+const SITES = process.env.LIVE_URL ? [process.env.LIVE_URL] : ["https://stellar-pause.vercel.app/", "https://modemola.github.io/Stellar/"];
 const DEADLINE = Date.parse(process.env.DEADLINE ?? "2026-12-29T23:59:00Z");
 const dep = JSON.parse(readFileSync(new URL("../deployments/testnet.json", import.meta.url), "utf8"));
 const plain = (v) => JSON.parse(JSON.stringify(v, (_, x) => (typeof x === "bigint" ? String(x) : x)));
@@ -28,10 +30,18 @@ async function settings(...names) {
 
 await Promise.all([
   check("live site", async () => {
-    const page = await fetch(LIVE), html = await page.text();
-    const files = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map((m) => new URL(m[1], LIVE));
-    const ok = await Promise.all(files.map(async (f) => (await fetch(f)).ok));
-    report(page.ok && files.length && ok.every(Boolean) ? "OK" : "FAIL", `live site answers ${page.status}, ${ok.filter(Boolean).length} of ${files.length} files load: ${LIVE}`);
+    // Every file's name carries a hash of what is in it: same names, same app.
+    const sites = await Promise.all(SITES.map(async (site, i) => {
+      const what = i ? "backup" : "live site";
+      try {
+        const page = await fetch(site), html = await page.text();
+        const files = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map((m) => m[1]);
+        const ok = await Promise.all(files.map(async (f) => (await fetch(new URL(f, site))).ok));
+        report(page.ok && files.length && ok.every(Boolean) ? "OK" : "FAIL", `${what} answers ${page.status}, ${ok.filter(Boolean).length} of ${files.length} files load: ${site}`);
+        return files.sort().join();
+      } catch (e) { report("FAIL", `${what} ${site}: ${e?.cause?.message ?? e?.message ?? e}`); return ""; }
+    }));
+    if (sites.length > 1 && sites.every(Boolean)) report(sites[0] === sites[1] ? "OK" : "WARN", sites[0] === sites[1] ? "both sites serve the same files" : "the two sites serve different files: one may still be publishing the last merge");
   }),
   check("demo accounts", async () => {
     const fw = await client(dep.contracts.firewall, Keypair.fromPublicKey(dep.admin.firewall));

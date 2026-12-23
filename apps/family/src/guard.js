@@ -1,6 +1,7 @@
 // Pause must never run inside another site's frame, where a hidden overlay
-// could trick a tap on "Let it through" or "Start over". GitHub Pages can't
-// send a frame-ancestors header, so check here, before anything else loads.
+// could trick a tap on "Let it through" or "Start over". A frame-ancestors
+// header depends on the host (GitHub Pages can't send one), so check here,
+// before anything else loads.
 if (window.top !== window.self) {
   const a = document.createElement("a");
   a.href = location.href; a.target = "_blank"; a.rel = "noopener";

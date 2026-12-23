@@ -55,7 +55,7 @@ The firewall holds no money, so it can go first. The vault holds people's saving
 3. **Outside audit** of the vault and firewall, and a fix for everything it finds.
 4. **Vault with a small group.** Invited families and low balances first, then open.
 
-**What a wallet has to do:** to *read*, make one free contract call before each payment (the ~10 lines on the [partner page](https://modemola.github.io/Stellar/partner.html), with the mainnet address). To *write*, hold the payment in its own contract, call `record_block` when a user stops a scam, and be registered by the council.
+**What a wallet has to do:** to *read*, make one free contract call before each payment (the ~10 lines on the [partner page](https://stellar-pause.vercel.app/partner.html), with the mainnet address). To *write*, hold the payment in its own contract, call `record_block` when a user stops a scam, and be registered by the council.
 
 ## What could still go wrong
 
