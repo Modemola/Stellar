@@ -5,7 +5,7 @@ Five people who have never seen Pause use the live app on their own phone, with 
 ## Who to ask
 
 - 5 people. Aim for at least 2 aged 55 or over, and 1 who already helps an older relative with money or a phone.
-- A mix of phones: at least 2 iPhones **using Safari** (the app has only been tested in Chromium so far) and 2 Android phones.
+- A mix of phones: at least 2 iPhones **using Safari** (so far the app has run in Chrome's engine and a Linux build of Safari's, never on a real iPhone) and 2 Android phones.
 - If possible, 1 person who works at a bank, fintech or wallet, for the buyer questions.
 
 Test one iPhone first: that's where something is most likely to break. Finish by **Dec 27**, so there are two days left to fix what they find.
