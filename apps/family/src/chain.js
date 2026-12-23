@@ -59,7 +59,7 @@ export function checkWasm(contractId, wasm, digest) {
 function verifiedSpec(contractId) {
   if (!specs.has(contractId)) {
     const p = (async () => {
-      const wasm = await busyRetry(() => new rpc.Server(RPC).getContractWasmByContractId(contractId));
+      const wasm = await retryRead(() => new rpc.Server(RPC).getContractWasmByContractId(contractId));
       return contract.Spec.fromWasm(checkWasm(contractId, wasm, await crypto.subtle.digest("SHA-256", wasm)));
     })();
     p.catch(() => specs.delete(contractId)); // a network blip must not stick
@@ -81,20 +81,25 @@ export function reader(contractId) {
   return readers.get(contractId);
 }
 export async function readOnly(contractId, method, args) {
-  const tx = await busyRetry(async () => (await reader(contractId))[method](args));
+  const tx = await retryRead(async () => (await reader(contractId))[method](args));
   refused(tx, contractId);
   return unwrap(tx.result);
 }
 
 /** Public testnet sometimes answers "queue full; retry later" when it is
- * overloaded. Simulations change nothing, so asking again is safe. */
+ * overloaded, and a phone with a weak signal loses a request now and then (each
+ * browser has its own words for that). Only for reads and simulations: they
+ * change nothing, so asking again is safe. A phone that knows it is offline is
+ * told at once. */
 const BUSY = /queue full|retry later|too many requests|\b(429|503)\b/i;
-export async function busyRetry(fn, tries = 4) {
+const LOST = /failed to fetch|load failed|network ?error|connection was lost/i, LOST_TRIES = 3;
+export async function retryRead(fn, tries = 4) {
   for (let i = 1; ; i++) {
     try { return await within(fn()); } catch (e) {
-      const busy = BUSY.test(String(e?.message ?? e));
+      const m = String(e?.message ?? e), busy = BUSY.test(m);
       if (busy) busySince = Date.now();
-      if (i >= tries || !busy) throw e;
+      const lost = LOST.test(m) && globalThis.navigator?.onLine !== false;
+      if (!(busy && i < tries) && !(lost && i < LOST_TRIES)) throw e;
       await sleep(700 * i);
     }
   }
@@ -218,7 +223,7 @@ export class Chain {
   /** Pays the fees that are too big for the signer's own transaction. */
   get purse() {
     // One request nobody answers must not hold up every later payment.
-    const server = (this.rpc ||= new Server(RPC)), ask = (what) => (address) => busyRetry(() => server[what](address));
+    const server = (this.rpc ||= new Server(RPC)), ask = (what) => (address) => retryRead(() => server[what](address));
     return (this._purse ||= new Purse({ key: this.tolu, server: { getAccountEntry: ask("getAccountEntry"), getAccount: ask("getAccount") }, fund: fill, submit: (tx) => this.submitSigned(tx), behind: () => this.behind }));
   }
   get toluId() { return this.tolu.publicKey(); }
@@ -241,7 +246,7 @@ export class Chain {
   /** Build and simulate a call; nothing is signed. Throws what the contract refuses. */
   async call(contractId, kp, method, args, source) {
     for (let i = 1; ; i++) {
-      const tx = await busyRetry(async () => (await this.client(contractId, kp, source))[method](args, { timeoutInSeconds: VALID_FOR + this.behind }));
+      const tx = await retryRead(async () => (await this.client(contractId, kp, source))[method](args, { timeoutInSeconds: VALID_FOR + this.behind }));
       try { refused(tx, contractId); return tx; } catch (e) {
         if (i >= 4 || !NOT_YET_KNOWN[method]?.includes(e.kind)) throw e;
         await sleep(1500);
@@ -338,10 +343,10 @@ export class Chain {
    * send it from Ada's throwaway browser key, which only pays the fee. */
   async feeKeySend({ func, auth, contractId, method, check, parse }) {
     const server = (this.rpc ||= new Server(RPC));
-    const raw = new TransactionBuilder(await busyRetry(() => server.getAccount(this.mum.publicKey())), { fee: INCLUSION_FEE, networkPassphrase: PASS })
+    const raw = new TransactionBuilder(await retryRead(() => server.getAccount(this.mum.publicKey())), { fee: INCLUSION_FEE, networkPassphrase: PASS })
       .addOperation(Operation.invokeHostFunction({ func, auth }))
       .setTimeout(120 + this.behind).build();
-    const sim = await busyRetry(() => server.simulateTransaction(raw));
+    const sim = await retryRead(() => server.simulateTransaction(raw));
     if (rpc.Api.isSimulationError(sim)) {
       const m = /Error\(Contract, #(\d+)\)/.exec(String(sim.error));
       throw m ? new ContractError(+m[1], contractId) : new Error(`Testnet couldn't run the signed call: ${String(sim.error).slice(0, 120)}`);
@@ -386,7 +391,7 @@ export class Chain {
       // network treats it as a duplicate, never as a second payment.
       try { sub = await within(server.sendTransaction(signed)); } catch (e) {
         // No answer, or an error from a server in between ("503" too: so no
-        // busyRetry here). It may have arrived all the same, so never say
+        // retryRead here). It may have arrived all the same, so never say
         // "not sent" (a second try could pay twice): resend, then look for it.
         console.warn("sendTransaction", e?.message);
         dropped = true;
@@ -455,7 +460,7 @@ export class Chain {
   }
   async exists(address) {
     const server = (this.rpc ||= new Server(RPC));
-    try { await busyRetry(() => server.getAccount(address)); return true; } catch (e) {
+    try { await retryRead(() => server.getAccount(address)); return true; } catch (e) {
       if (/not found/i.test(String(e?.message))) return false;
       throw e;
     }
@@ -542,7 +547,7 @@ export class Chain {
    * device's clock is fast). Asking for a transaction that doesn't exist is the
    * smallest answer with the time in it: 0.3 KB, getLatestLedger is 800 KB. */
   async clockSkew() {
-    const r = await busyRetry(() => (this.rpc ||= new Server(RPC)).getTransaction("0".repeat(64)));
+    const r = await retryRead(() => (this.rpc ||= new Server(RPC)).getTransaction("0".repeat(64)));
     const d = Number(r.latestLedgerCloseTime) - Date.now() / 1000;
     if (!Number.isFinite(d)) return 0;
     this.behind = Math.min(Math.max(0, Math.ceil(d)), 86_400); // a day at most: never sign something valid for years

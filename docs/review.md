@@ -347,3 +347,15 @@ Our end-to-end tests, several at a time against the Vercel copy, made its automa
 | "Try again" after a refused passkey file could never work: the app kept the failed attempt | It asks for the file again |
 
 `e2e/errors.cjs` checks all of these. **Still weak:** the page can explain a refusal, not prevent it. We don't know how often the Vercel copy refuses an ordinary visitor.
+
+## First try on a real iPhone, with a weak signal (Dec 23)
+
+A team member played the story in Safari on an iPhone, on two bars of LTE. Pressing Send answered "Can't reach Stellar testnet right now". Testnet itself was closing ledgers normally at that minute, so the request most likely got lost on the way. The screenshot showed three problems:
+
+| Found | Fixed |
+|---|---|
+| The app gave up after one lost request, before anything was sent | A read or a check that gets lost is asked again, up to three tries in about two seconds. They change nothing, so asking again is safe. A phone that knows it is offline is still told at once |
+| On the second try the button said "Checking with the network…" while the old "Can't reach Stellar testnet" was still on screen | A new Send, Undo, Block or Let through takes the old message away |
+| Safari's own toolbar turned the colour of the message, a white strip on a dark page | The message no longer slides across the edge of the screen, and an inner layer carries its colour. Not yet confirmed on an iPhone |
+
+`e2e/errors.cjs` repeats the first two ("weak signal"): both checks failed on the version before, and pass now.

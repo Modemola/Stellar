@@ -104,7 +104,7 @@ Any Stellar wallet can enforce the signal with about 10 lines of code. The partn
 cd apps/family && npm ci && npm run dev    # open http://localhost:5200
 ```
 
-**Live app:** https://stellar-pause.vercel.app/ (and what another wallet sees: https://stellar-pause.vercel.app/partner.html). Published from `main` on every merge, like its backup https://modemola.github.io/Stellar/ (built in the open by `.github/workflows/pages.yml`); `npm run health` checks that both serve the same files. Every end-to-end test takes the live address too (`node e2e/story.cjs https://stellar-pause.vercel.app/`).
+**Live app:** https://stellar-pause.vercel.app/ (and what another wallet sees: https://stellar-pause.vercel.app/partner.html). **If it doesn't open, or you use automated tools, take the same app at https://modemola.github.io/Stellar/**: the first address's host can refuse automated visits. Both are published from `main` on every merge (the second in the open, by `.github/workflows/pages.yml`), and `npm run health` checks that they serve the same files. Every end-to-end test can play that live copy too (`node e2e/story.cjs https://modemola.github.io/Stellar/`).
 
 ### Who would use it, and why they'd pay
 
