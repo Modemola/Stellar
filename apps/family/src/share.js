@@ -5,8 +5,15 @@
 
 import { DANGER_FLAGS, families } from "./chain.js";
 import { wholeDollars } from "./format.js";
+import FONT from "./fonts/schibsted-grotesk.woff2?url";
 
-const F = '"Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif';
+const F = '"Pause Card", system-ui, -apple-system, "Segoe UI", sans-serif';
+let font;
+/** The picture's own copy of the app's font. On a slow first visit the page
+ * keeps the phone's font, so that text doesn't jump (font-display: optional),
+ * and would for good; the picture goes to other people, so it always gets
+ * ours. Start this a little before drawing. */
+export const cardFont = () => (font ||= new FontFace("Pause Card", `url("${FONT}")`, { weight: "400 900" }).load().then((f) => { document.fonts.add(f); }, () => { font = null; }));
 const W = 1080, H = 1350; // 4:5 portrait: fills a phone chat and most feeds
 
 /** The link a warning travels as. Only the address and the block's hash ride
@@ -63,7 +70,7 @@ function pill(x, px, py, h, text, bg, fg, font) {
 /** Draws the card. Returns the canvas. `name` is a name the app itself knows
  * (never text from a link). */
 export async function drawCard({ name, addr, amount, flags, scam, url }) {
-  try { await Promise.race([document.fonts.load(`800 40px ${F}`), new Promise((r) => setTimeout(r, 800))]); } catch { /* system font */ }
+  await Promise.race([cardFont(), new Promise((r) => setTimeout(r, 800))]); // later than that: the phone's own font
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const x = c.getContext("2d");
