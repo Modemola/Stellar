@@ -31,7 +31,7 @@ cd apps/family && npm ci && npm run dev     # then open http://localhost:5200
 
 You play Ada, and your account owns the vault. The app asks your wallet to approve opening the vault, inviting Tolu, each payment and each undo. If your account isn't on testnet yet, the app fills it with test XLM. Tolu stays a test account in this browser, so you can play both sides. The app never sees your secret key, and a signature made for testnet isn't valid on mainnet. Come back later with the same wallet and the app picks up the vault you already have. From another browser, the new Tolu takes over as guardian after the vault's normal waiting time.
 
-A three-step strip at the top ("The network checks", "Risky payments pause", "One block warns every wallet") lights up as the story reaches each step.
+A three-step strip at the top ("The network checks", "Risky payments pause", "Other wallets are warned") lights up as the story reaches each step.
 
 ## Why it is hard to game
 

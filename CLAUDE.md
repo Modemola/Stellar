@@ -11,7 +11,7 @@ Build anything on Stellar, testnet or mainnet; no set theme.
 The goal is to win, not to finish. A previous hackathon was lost to mediocrity. Average is failure here.
 
 ## Product
-**Pause: one family's block warns every wallet on Stellar.** A payment pauses only when the network says the recipient is risky; the owner can undo, a guardian can block, and every real block counts: one warns every wallet about a new account, and two families' blocks pause even a known shop. Contracts: `vault` (money + holds) and `firewall` (shared signals). Our claim is the network-driven, hard-to-fake signals any Stellar wallet can enforce; holds and guardians on their own are not the claim. Don't name other wallets or products in the pitch. Full plan: `docs/plan.md`.
+**Pause: stop a scammer once, warn every wallet that checks.** A payment pauses only when the network says the recipient is risky; the owner can undo, a guardian can block, and every real block counts: one warns every wallet about a new account, and two families' blocks pause even a known shop. Contracts: `vault` (money + holds) and `firewall` (shared signals). Our claim is the network-driven, hard-to-fake signals any Stellar wallet can enforce; holds and guardians on their own are not the claim. Don't name other wallets or products in the pitch. Full plan: `docs/plan.md`.
 
 ## Quality bar
 - Before building anything big, think deeply and challenge the idea. If something is merely good, say so and propose better.

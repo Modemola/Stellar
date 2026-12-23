@@ -29,7 +29,7 @@ const uri = (file) => `data:image/png;base64,${fs.readFileSync(file).toString("b
     x.fillStyle = "#fff"; x.font = `800 66px ${F}`;
     x.fillText("Open it and the network", 72, 330); x.fillText("answers, not the sender.", 72, 404);
     x.fillStyle = "#cfcbc3"; x.font = `500 32px ${F}`;
-    x.fillText("A live check on Stellar: one family's block warns every wallet.", 72, 480);
+    x.fillText("Stop a scammer once, warn every wallet that checks. On Stellar.", 72, 480);
     let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const pts = []; for (let i = 0; i < 22; i++) pts.push({ x: 100 + i * 48 + (rnd() - 0.5) * 20, y: 552 + (rnd() - 0.5) * 34, a: Math.max(0.12, 1 - i / 22) });
     x.lineWidth = 2;

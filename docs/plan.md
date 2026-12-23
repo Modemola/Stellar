@@ -1,4 +1,4 @@
-# Plan: Pause (one family's block warns every wallet on Stellar)
+# Plan: Pause (stop a scammer once, warn every wallet that checks)
 
 *The plan we worked from, last revised on Dec 20, 2026 (only its headline has changed since). What exists today is in the [README](../README.md). Deadline **Dec 29** (DoraHacks countdown is the official clock).*
 **Judging (official, /100):** Working product 30 · Innovation 25 · Market fit 25 · Code quality 20. Judges clone, build and run; unconfirmable claims count as not done; video optional.
