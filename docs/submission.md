@@ -6,7 +6,9 @@ Keep this in sync with the README. Every claim here links to something a judge c
 
 ## Pause: one family's block warns every wallet on Stellar
 
-**One line:** Payments go straight through unless there's a warning sign: an account other families blocked, a brand-new one, or an amount that's unusual for you. The owner can undo a paused payment, a guardian can block it, and every real block is shared: one warns every Stellar wallet that checks the firewall about a new account, and two families' blocks pause even a known shop.
+**One line:** Pause holds a risky payment long enough for family to stop it, then warns every Stellar wallet that checks before paying the same account.
+
+**"Do it now, while I'm on the line. And don't tell your family."** A fake bank has talked Ada into sending $900, and she presses Send. Normally that money is gone for good. With Pause it waits, her daughter Tolu taps **Block** on her own phone, and the money comes back. **That one tap also warns any other wallet that checks our shared scam list, a contract on Stellar, before it pays the same account.** [Play it yourself in about a minute](https://modemola.github.io/Stellar/): no wallet, no sign-up, and every payment is a real Stellar testnet transaction.
 
 ### The problem
 
@@ -93,7 +95,7 @@ cd apps/family && npm ci && npm run dev    # open http://localhost:5200
 
 **Adopting it is cheap.** Reading a verdict is one contract call, run as a free simulation, with no fee and no signature. The [partner page](https://modemola.github.io/Stellar/partner.html) shows the ~10 lines a wallet needs, and AI agents can use `check-recipient`. A wallet that also runs vaults for its users adds their blocks to the shared signal, so each wallet that joins makes the warnings better for every other wallet.
 
-**Path to mainnet.** We're on testnet by choice for now. Uploading is cheap: mainnet itself quotes about 68 XLM for the firewall and vault, and about 206 XLM a year in storage rent (`npm run mainnet-cost`, read-only). A safe launch isn't: the vault would hold family savings, so it needs an outside audit first, and we have no funding for one yet. We plan to apply to the Stellar Community Fund, whose funded projects can also apply for a subsidised audit; we haven't applied yet. The contracts stay the same; the money becomes USDC and the clocks become the realistic ones the tests already use. The firewall holds no money, so it goes first with a council of three organisations; the vault goes last, after an outside audit. `docs/mainnet.md` also lists what could go wrong, including the empty registry on day one.
+**Path to mainnet.** We're on testnet by choice for now. Uploading is cheap: mainnet itself quotes about 68 XLM for the firewall and vault, and about 208 XLM a year in storage rent (`npm run mainnet-cost`, read-only). A safe launch isn't: the vault would hold family savings, so it needs an outside audit first, and we have no funding for one yet. We plan to apply to the Stellar Community Fund, whose funded projects can also apply for a subsidised audit; we haven't applied yet. The contracts stay the same; the money becomes USDC and the clocks become the realistic ones the tests already use. The firewall holds no money, so it goes first with a council of three organisations; the vault goes last, after an outside audit. `docs/mainnet.md` also lists what could go wrong, including the empty registry on day one.
 
 **Not proven yet:** no wallet or payment firm has integrated Pause, and no one outside the team has tested it yet.
 
