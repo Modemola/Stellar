@@ -54,6 +54,9 @@ group("describe(error)", () => {
     expect(describe(new Error("NetworkError when attempting to fetch resource."))).toBe(OFFLINE);
     for (const safari of [new Error("Load failed"), new TypeError("Load failed")]) expect(describe(safari)).toBe(OFFLINE);
   });
+  it("doesn't blame testnet when one of the app's own files didn't arrive (Chrome, Firefox, Safari)", () => {
+    for (const m of ["Failed to fetch dynamically imported module: https://x.test/assets/passkey-1.js", "error loading dynamically imported module: https://x.test/a.js", "Importing a module script failed."]) expect(describe(new TypeError(m))).toMatch(/^Part of this page didn't load\. Reload the page/);
+  });
   it("doesn't blame the connection when the account can't pay the network fee", () => {
     expect(describe(new Error("not enough test XLM for the network fee"))).toMatch(/enough test XLM.*Friendbot.*Nothing was sent/);
   });
