@@ -14,4 +14,4 @@ Please open a [GitHub security advisory](https://github.com/Modemola/stellar/sec
 
 ## Known limits
 
-Listed honestly in [`docs/threat-model.md`](docs/threat-model.md) under "What is left": patient, well-funded sybils can still smear (at a locked cost); the testnet council's three keys are held by one operator; the demo app keeps throwaway testnet keys in the browser on a shared GitHub Pages origin.
+Listed honestly in [`docs/threat-model.md`](docs/threat-model.md) under "What is left": patient, well-funded sybils can still smear (at a locked cost); the testnet council's three keys are held by one operator; the demo app keeps throwaway testnet keys in the browser.
