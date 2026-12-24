@@ -333,7 +333,7 @@ Checked by playing the whole story with the keyboard only, scanning every state 
 
 `e2e/a11y.cjs` passes at 390×844 light, 1280×900 dark and 320×568 dark. `e2e/errors.cjs` passes all its checks.
 
-**Still weak:** automatic scans find only part of what a person would. No one has yet used this with a real screen reader (VoiceOver, TalkBack), and Safari hasn't been run.
+**Still weak:** automatic scans find only part of what a person would. No one has yet used this with a real screen reader (VoiceOver, TalkBack), and Safari hadn't been run when this was written (it was on Dec 23, on a real iPhone).
 
 ## When the app's own files don't load (Dec 23)
 
@@ -365,3 +365,16 @@ A team member played the story in Safari on an iPhone, on two bars of LTE. Press
 | Found | Fixed |
 |---|---|
 | While Ada still had to approve the $900 with Face ID, Tolu's phone said "You'll hear from Pause only if the network warns", as if nothing was happening | It says that Mum is making a payment the network wants paused, and that the alert appears there. If the payment fails, it goes back to the calm text. `e2e/states.cjs` checks both |
+
+## Before submitting: new package advisories (Dec 24)
+
+`npm audit`, clean on Dec 22, reported new advisories on Dec 24.
+
+| Found | Fixed |
+|---|---|
+| Two in `axios`, which the Stellar SDK pins to 1.20.0 | An override moves only that package to 1.22.0, in `apps/family`, `scripts` and `spikes/passkey`. **The built app is byte for byte the same**: axios never reaches a visitor's browser |
+| Several in `sharp` and `tar`, used only on the computer that draws the film | Moved to 0.35.6 and 8.0.2; the packages install and the voice files are the same. The film wasn't drawn again |
+
+`npm audit` reports 0 in all four folders. After the change, the app's unit tests, the scripts' tests, `npm run verify` and `npm run health` pass.
+
+**Still weak:** the Vercel address can refuse a robot even when it comes alone. On Dec 24 one automated visit, with nothing else running against that address, got a 403 for one of the app's files; the same visit had passed earlier that day. The iPhone run above used this address and went all the way through. Automated visits belong on the [GitHub Pages copy](https://modemola.github.io/Stellar/).
