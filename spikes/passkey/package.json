@@ -2,7 +2,17 @@
   "name": "pause-passkey-spike",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite --host localhost" },
-  "dependencies": { "@stellar/stellar-sdk": "17.4.0", "smart-account-kit": "0.11.1" },
-  "devDependencies": { "vite": "^6.4.0" }
+  "scripts": {
+    "dev": "vite --host localhost"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0",
+    "smart-account-kit": "0.11.1"
+  },
+  "devDependencies": {
+    "vite": "^6.4.0"
+  },
+  "overrides": {
+    "axios": "1.22.0"
+  }
 }
