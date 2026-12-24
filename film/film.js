@@ -651,7 +651,7 @@ function overlay(t) {
       const end = c.stay ?? c.end,
         o = 1 - smooth(prog(t, end, end + 0.2));
       h +=
-        `<div class="cap" style="top:${c.y}px;${c.left ? `text-align:left;left:${c.left}px;` : ""}font-size:${c.size}px;color:${c.stay && day < 0.5 ? "#fff" : c.ink};opacity:${o}">` +
+        `<div class="cap" style="top:${c.y}px;${c.left ? `text-align:left;left:${c.left + (c.glide ?? 0) * (1 - smooth(prog(t, c.at + 0.12, c.at + 0.5)))}px;` : ""}font-size:${c.size}px;color:${c.stay && day < 0.5 ? "#fff" : c.ink};opacity:${o}">` +
         c.words
           .map(([w, d]) => {
             const a = prog(t, c.at + d - 0.04, c.at + d + 0.3),
