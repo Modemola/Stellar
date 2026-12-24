@@ -1314,13 +1314,13 @@ export const CAP2 = [
     ),
   },
   {
-    at: 36.2,
+    at: 36.3,
     end: 37.82,
     y: 270,
     left: 880,
     size: 128,
     ink: C.ink,
-    words: ws("Her daughter <br> shares <br> the warning.", [0, 0.17, 0, 0.55, 0, 0.93, 1.01]),
+    words: ws("Her daughter <br> shares <br> the warning.", [0.1, 0.2, 0, 0.55, 0, 0.93, 1.01]),
   },
   {
     at: 39.62,
