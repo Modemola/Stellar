@@ -67,6 +67,19 @@ export const M = {
   tap: 8.98,
   end: 11.6,
 };
+/**
+ * Twice the picture slows down to let the voice finish: before the tap, and
+ * under the name. M and N are scene time; the voices, the captions marked
+ * `film` and the finished film run on film time. sound.py has the same two.
+ */
+const WAITS = [
+  { from: 8.05, to: 9.6, by: 1 },
+  { from: 13.9, to: 18.3, by: 2 },
+];
+const eased = (u, r = 0.3) => (u < r ? (u * u) / (2 * r) : u > 1 - r ? 1 - r - ((1 - u) * (1 - u)) / (2 * r) : u - r / 2) / (1 - r);
+export const sceneAt = (film) => WAITS.reduce((t, w) => t - w.by * eased(prog(film, w.from, w.to)), film);
+/** The film's own time, for what must not slow down with the scene. */
+export const clock = { film: 0 };
 export const XC = 52,
   ZC = 3,
   BAR1 = XC + 4.95,

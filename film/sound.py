@@ -1,8 +1,9 @@
 """The film's sound, made from nothing: music, effects, and the voices on top.
 
 Every note, drum and whoosh is computed here; there are no samples. The voices
-come from voices.py. Times are seconds in the film, the same as in kit.js (M)
-and scenes.js (N).
+come from voices.py. Times are scene time, the same as in kit.js (M) and
+scenes.js (N); film() turns them into seconds of the finished film, because the
+picture waits for the voice twice (WAITS in kit.js).
 
     python voices.py && python sound.py        # writes sound.wav
 """
@@ -13,11 +14,11 @@ import soundfile as sf
 from scipy.signal import butter, sosfilt, fftconvolve, resample_poly
 
 SR = 48000
-END = float(sys.argv[1]) if len(sys.argv) > 1 else 60
+END = float(sys.argv[1]) if len(sys.argv) > 1 else 63
 N = int(END * SR)
 rng = np.random.default_rng(7)
 T = np.arange(N) / SR
-CALL, TURN, PRESS, SLAM, SLAM2, HER, RISE, BLOCK, WAVE, TAP = 0.28, 3.92, 4.72, 6.25, 6.375, 6.95, 7.95, 8.72, 8.75, 9.2
+CALL, TURN, PRESS, SLAM, SLAM2, HER, RISE, BLOCK, WAVE = 0.28, 3.92, 4.72, 6.25, 6.375, 6.95, 7.95, 8.72, 8.75
 music = np.zeros((N + SR * 4, 2))
 fx = np.zeros_like(music)
 send = np.zeros_like(music)
@@ -37,7 +38,16 @@ def hp(x, f, o=2):
     return sosfilt(butter(o, f, "high", fs=SR, output="sos"), x, axis=0)
 
 
-def put(bus, t, x, g=1, pan=0, rev=0):
+def film(t):
+    """Scene time to film time: one second later from the tap on, three from the name."""
+    return t + (1 if t >= 8.5 else 0) + (2 if t >= 12.95 else 0)
+
+
+def put(bus, t, *sound, **how):
+    lay(bus, film(t), *sound, **how)
+
+
+def lay(bus, t, x, g=1, pan=0, rev=0):  # t: film time
     i = int(t * SR)
     x = np.asarray(x)
     if x.ndim == 1:
@@ -218,21 +228,25 @@ put(
 put(fx, RISE - 0.1, whoosh(0.6, 250, 1500, 0.6), 0.55, rev=0.3)
 for i, m in enumerate((81, 86)):
     put(fx, RISE + 0.26 + i * 0.11, bell(hz(m), 1.0, 0.9, 5), 0.13, rev=0.5)
-x = tt(0.72)
-put(music, BLOCK - 0.7, sweep(rng.normal(size=len(x)), 700, 5200) * (x / x[-1]) ** 3, 0.45, rev=0.5)
+x = tt(1.62)  # her daughter decides
+lay(music, film(BLOCK) - 1.6, sweep(rng.normal(size=len(x)), 500, 5200) * (x / x[-1]) ** 3, 0.45, rev=0.5)
+for b in (8.72, 9.22):
+    lay(fx, b, boom(58, 41, 0.42, 11), 0.6)
+    lay(fx, b + 0.16, boom(52, 40, 0.32, 14), 0.33)
 put(fx, BLOCK, click(0.03, 2100), 0.6, rev=0.15)
 put(fx, BLOCK, boom(130, 50, 0.4, 12), 0.55)
 
 
 # ---- the wave: the first full chord of the film
 def groove(t0, t1):
+    t0, t1 = film(t0), film(t1)
     for i, b in enumerate(np.arange(t0, t1, 0.5)):
-        put(fx, b, boom(105, 44, 0.34, 13), 0.62)
+        lay(fx, b, boom(105, 44, 0.34, 13), 0.62)
         duck.append(b)
     for i, b in enumerate(np.arange(t0 + 0.25, t1, 0.5)):
-        put(fx, b, hp(rng.normal(size=int(0.05 * SR)) * np.exp(-tt(0.05) * 90), 7000), 0.075, pan=0.2, rev=0.1)
+        lay(fx, b, hp(rng.normal(size=int(0.05 * SR)) * np.exp(-tt(0.05) * 90), 7000), 0.075, pan=0.2, rev=0.1)
     for i, b in enumerate(np.arange(t0 + 0.5, t1, 1.0)):
-        put(fx, b, bp(rng.normal(size=int(0.18 * SR)) * np.exp(-tt(0.18) * 26), 900, 5200), 0.16, rev=0.45)
+        lay(fx, b, bp(rng.normal(size=int(0.18 * SR)) * np.exp(-tt(0.18) * 26), 900, 5200), 0.16, rev=0.45)
 
 
 duck = []
@@ -242,7 +256,7 @@ put(fx, WAVE, boom(92, 36, 1.5, 3.2), 1.25)
 put(fx, WAVE, whoosh(1.9, 380, 7600, 0.22), 1.15, rev=0.6)
 
 
-def chord(t0, d, ns, g=0.26, cut=(1500, 4200), a=0.08, bass=0.34, rel=0.5):
+def chord(t0, d, ns, g=0.26, cut=(1500, 4200), a=0.08, bass=0.34, rel=0.5, put=put):
     put(music, t0, pad(ns, d + 0.35, cut[0], cut[1], a=a, r=min(rel, d * 0.6)), g, rev=0.35)
     if bass:
         put(music, t0, lp(saw(hz(ns[0]), tt(d - 0.05)), 320) * env(int((d - 0.05) * SR), 0.01, min(0.2, d / 3)), bass)
@@ -258,16 +272,18 @@ Dm, G_, Bm, Em, A_ = (
 chord(8.75, 2, Dm, a=0.02)
 chord(10.75, 2, G_)
 chord(12.75, 2, Bm)
+chord(15.75, 2, Em, put=lay)  # the bar that waits
 chord(14.75, 0.95, A_, rel=0.3)
 ARP = [62, 66, 69, 74, 76, 78, 81, 86]
 
 
 def arp(t0, t1, g0=0.075, up=0):
+    t0, t1 = film(t0), film(t1)
     for b in np.arange(t0, t1 - 0.01, 0.125):
-        i = int(round((b - 8.75) / 0.125))
+        i = int(round((b - film(8.75)) / 0.125))
         m = ARP[[0, 2, 4, 5, 3, 5, 6, 7, 1, 3, 4, 6, 5, 6, 7, 4][i % 16]] + up
         g = g0 + 0.06 * np.exp(-(b - t0) * 0.9)
-        put(music, b, bell(hz(m), 0.9, 1.1, 5.5), g, pan=0.75 * np.sin(i * 1.9), rev=0.55)
+        lay(music, b, bell(hz(m), 0.9, 1.1, 5.5), g, pan=0.75 * np.sin(i * 1.9), rev=0.55)
 
 
 arp(8.75, 15.7)
@@ -283,21 +299,23 @@ for i in range(150):  # wallets waking up, one after another, further and furthe
         pan=rng.uniform(-0.95, 0.95),
         rev=0.35 + 0.4 * far,
     )
-# Scenes 4 to 10. The times are the picture's own (see N in scenes.js).
+# When each line starts, in film time.
 SAY = {
-    2: 11.55,
-    3: 16.1,
-    4: 18.6,
-    5: 21.45,
-    6: 25.54,
-    7: 28.5,
-    8: 31.1,
-    9: 36.44,
-    10: 39.62,
-    11: 42.92,
-    12: 44.42,
-    13: 47.13,
-    14: 55.35,
+    1: 8.4,
+    2: 10.2,
+    3: 12.5,
+    4: 19.1,
+    5: 21.6,
+    6: 24.45,
+    7: 28.54,
+    8: 31.5,
+    9: 34.1,
+    10: 39.2,
+    11: 42.62,
+    12: 45.92,
+    13: 47.42,
+    14: 50.13,
+    15: 58.35,
 }
 
 
@@ -384,7 +402,7 @@ def heart(at, g=0.6):
 def light(t0, t1, k=0.42, h=0.05):  # a smaller groove
     for b in np.arange(t0, t1 - 0.01, 0.5):
         put(fx, b, boom(100, 46, 0.28, 15), k)
-        duck.append(b)
+        duck.append(film(b))
     for b in np.arange(t0 + 0.25, t1, 0.5):
         put(fx, b, hp(rng.normal(size=int(0.04 * SR)) * np.exp(-tt(0.04) * 110), 7500), h, pan=0.2, rev=0.1)
 
@@ -395,6 +413,11 @@ def wave(at, g=1):
 
 
 # 4. the name
+for at in (14.46, 16.88):  # the rings through the crowd
+    lay(fx, at, whoosh(1.3, 300, 3200, 0.3), 0.3, pan=0.1, rev=0.6)
+for i in range(45):
+    b = 14.55 + 1.3 * rng.random() ** 0.8
+    lay(fx, b, bell(hz(rng.choice([71, 74, 78, 83, 86])), 0.14, 0.5, 36), 0.026, pan=rng.uniform(-0.9, 0.9), rev=0.5)
 fly(11.44, 0.5, 260, 1800, 0.45, -0.3)
 thud(11.93, 0.55, 60, -0.2)
 for i in range(5):
@@ -677,7 +700,7 @@ a, b = int((SLAM - 0.075) * SR), int((SLAM - 0.004) * SR)
 gap[a : a + 600] = np.linspace(1, 0.04, 600)
 gap[a + 600 : b] = 0.04
 for at, d in ((26.75, 0.16), (47.75, 0.11), (54.25, 0.09)):
-    a, b = int((at - d) * SR), int((at - 0.004) * SR)
+    a, b = int((film(at) - d) * SR), int((film(at) - 0.004) * SR)
     gap[a : a + 600] = np.linspace(1, 0.05, 600)
     gap[a + 600 : b] = 0.05
 bed *= gap[:, None]
@@ -701,15 +724,14 @@ def voice(path, t0, g, rev=0.05):
 
 def lev(k):
     f = lambda p: (lambda x: np.sqrt((x[np.abs(x) > 0.02] ** 2).mean()))(sf.read(V + p)[0])
-    return 1.95 * f("n1.wav") / f(f"n{k}.wav")
+    return 1.95 * f("n2.wav") / f(f"n{k}.wav")
 
 
 V = "voices/"
 spans = [
     voice(V + "caller.wav", CALL, 1.75, 0.13),
     voice(V + "n0.wav", HER, 1.7, 0.08),
-    voice(V + "n1.wav", TAP, 1.95, 0.03),
-] + [voice(V + f"n{k}.wav", t0, lev(k), 0.04) for k, t0 in SAY.items()]
+] + [voice(V + f"n{k}.wav", t0, lev(k), 0.03 if k < 3 else 0.04) for k, t0 in SAY.items()]
 vwet = np.stack([fftconvolve(vsend[:, c], ir[:, c])[: len(vsend)] for c in (0, 1)], 1) * 0.6
 key = np.zeros(len(bed))
 for i, j in spans:
@@ -763,7 +785,7 @@ pts = [
     (58.8, 1),
     (60, 1),
 ]  # the arc: quiet, so that loud means something
-arc = 10 ** (np.interp(np.arange(len(bed)) / SR, *zip(*pts)) / 20)[:, None]
+arc = 10 ** (np.interp(np.arange(len(bed)) / SR, *zip(*((film(t), db) for t, db in pts))) / 20)[:, None]
 bed = bed * arc
 fx = fx * (arc**0.7)
 mix = bed * 0.95 + fx * fxg * 0.9 + vox + vwet
@@ -777,7 +799,7 @@ mix = np.tanh(mix * 0.82) / 0.82 * 0.9
 f = int(0.9 * SR)
 mix[-f:] *= np.linspace(1, 0, f)[:, None] ** 1.5
 sf.write("sound.wav", mix, SR)
-r = lambda a, b: round(20 * np.log10(np.sqrt((mix[int(a * SR) : int(b * SR)] ** 2).mean()) + 1e-9), 1)
+r = lambda a, b: round(20 * np.log10(np.sqrt((mix[int(film(a) * SR) : int(film(b) * SR)] ** 2).mean()) + 1e-9), 1)
 print("peak", round(np.abs(mix).max(), 2))
 print(
     {
