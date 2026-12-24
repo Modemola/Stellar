@@ -2,7 +2,7 @@
 // a function of time, so frames can be drawn in any order, and a run that was
 // stopped goes on where it was.
 //   node draw.cjs still 6.3 24 57      pictures of those seconds, in out/
-//   node draw.cjs film                 all 3,780 frames, then picture.mp4 (about an hour)
+//   node draw.cjs film                 all 4,080 frames, then picture.mp4 (about an hour)
 const { chromium } = require("playwright");
 const { spawnSync } = require("child_process");
 const fs = require("fs"),
@@ -11,7 +11,7 @@ const fs = require("fs"),
   path = require("path");
 
 const FPS = 60,
-  SECONDS = 63,
+  SECONDS = 68,
   WIDTH = 1920,
   HEIGHT = 1080;
 const TYPES = {
@@ -106,7 +106,7 @@ async function open(url) {
         "4",
         "-x264-params",
         // more care for the dark scenes, where a soft glow turns blocky first
-        "aq-mode=3:aq-strength=1.1:zones=0,584,b=1.3/1449,2299,b=1.7/3045,3170,b=1.5/3180,3420,b=0.75",
+        "aq-mode=3:aq-strength=1.1:zones=0,584,b=1.3/1449,2299,b=1.7/3045,3465,b=1.5/3480,3720,b=0.75",
         "-colorspace",
         "bt709",
         "-color_primaries",

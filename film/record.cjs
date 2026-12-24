@@ -1,18 +1,20 @@
 // Films the real app playing its story on Stellar testnet, for docs/video.md.
 //   npm run build && npm run preview            (in apps/family, in another terminal)
 //   node record.cjs <folder> [url]
+//   node record.cjs <folder> [url] agent        films only the agent again, and keeps the rest
 // Every payment and block in it is a real testnet transaction. Nothing is
 // drawn into the app: taps are written down, and film.js marks them.
 const { chromium } = require("playwright");
 const fs = require("fs"),
   path = require("path");
 const out = process.argv[2],
-  local = process.argv[3] || "http://localhost:5201/";
+  local = process.argv[3] || "http://localhost:5201/",
+  only = process.argv[4]; // "agent": film that part again, and keep the others
 const live = "https://stellar-pause.vercel.app/"; // shown as the address, as it is once published
-if (!out) throw new Error("usage: node record.cjs <folder> [url]");
+if (!out) throw new Error("usage: node record.cjs <folder> [url] [agent]");
 
 (async () => {
-  fs.rmSync(path.join(out, "clips"), { recursive: true, force: true });
+  fs.rmSync(path.join(out, "clips", only || ""), { recursive: true, force: true });
   const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "localhost,127.0.0.1" } : undefined;
   // Three times the pixels of a 390-pixel phone, so that close-ups stay sharp.
   const browser = await chromium.launch({ proxy, args: ["--force-device-scale-factor=3", "--window-size=390,844"] });
@@ -21,7 +23,8 @@ if (!out) throw new Error("usage: node record.cjs <folder> [url]");
     (u) => u.href.startsWith(live),
     async (r) => r.fulfill({ response: await r.fetch({ url: r.request().url().replace(live, local) }) }),
   );
-  const rec = { clips: {}, marks: {}, taps: [], tx: [] };
+  const rec = only ? JSON.parse(fs.readFileSync(path.join(out, "rec.json"))) : { clips: {}, marks: {}, taps: [], tx: [] };
+  rec.taps = rec.taps.filter((x) => x.clip !== only);
   const now = () => Date.now() / 1000;
   const mark = (name) => {
     rec.marks[name] = now();
@@ -54,6 +57,44 @@ if (!out) throw new Error("usage: node record.cjs <folder> [url]");
   }
   const ready = (page, re) =>
     page.waitForFunction((s) => new RegExp(s).test(document.getElementById("btn-send").textContent), re, { timeout: 60000 });
+
+  /** The agent on the partner page: three payments to make, three answers from the firewall. */
+  async function agent() {
+    const page = await ctx.newPage();
+    await page.goto(live + "partner.html");
+    await page.waitForFunction(() => /\d/.test(document.querySelector("#rrows").textContent), null, { timeout: 40000 });
+    await page.evaluate(() => {
+      const list = document.getElementById("atasks").getBoundingClientRect(),
+        run = document.getElementById("agent-run").getBoundingClientRect();
+      scrollBy(0, (list.top + run.bottom) / 2 - innerHeight / 2);
+    });
+    const stop = await film(page, "agent");
+    await page.waitForTimeout(900);
+    mark("agent");
+    await tap(page, "#agent-run", "agent");
+    for (const [i, answer] of ["Would pay", "Asks its human", "Refuses"].entries()) {
+      await page.waitForFunction(
+        ([i, answer]) => document.querySelectorAll("#atasks li")[i]?.querySelector(".ad").textContent.trim() === answer,
+        [i, answer],
+        { timeout: 40000 },
+      );
+      mark("agent" + i);
+    }
+    await page.waitForTimeout(4000);
+    await stop();
+  }
+  const finish = async () => {
+    fs.writeFileSync(path.join(out, "rec.json"), JSON.stringify(rec, null, 1));
+    console.log(
+      Object.entries(rec.clips)
+        .map(([k, v]) => `${k}: ${v.length} frames`)
+        .join(", ") +
+        "\n" +
+        rec.tx.join("\n"),
+    );
+    await browser.close();
+  };
+  if (only) return agent().then(finish);
 
   const page = await ctx.newPage();
   await page.goto(live);
@@ -142,15 +183,8 @@ if (!out) throw new Error("usage: node record.cjs <folder> [url]");
   await other.waitForTimeout(4000);
   await stopOther();
 
-  fs.writeFileSync(path.join(out, "rec.json"), JSON.stringify(rec, null, 1));
-  console.log(
-    Object.entries(rec.clips)
-      .map(([k, v]) => `${k}: ${v.length} frames`)
-      .join(", ") +
-      "\n" +
-      rec.tx.join("\n"),
-  );
-  await browser.close();
+  await agent();
+  await finish();
 })().catch((e) => {
   console.error("FAILED:", e.message.split("\n")[0]);
   process.exit(1);

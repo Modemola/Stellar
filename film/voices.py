@@ -33,6 +33,8 @@ LINES = [
     (1.00, "A different wallet asks too."),
     (0.95, "The pharmacy: clear."),
     (0.92, "The scammer: danger."),
+    (1.00, "An AI agent asks first, too."),
+    (0.97, "And it refuses to pay the scammer."),
     (0.95, "Play it yourself, in about a minute. No wallet. No sign-up."),
 ]
 # The tokenizer spells sounds one way, the voice model was trained on another.
