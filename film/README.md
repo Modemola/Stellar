@@ -5,14 +5,14 @@ How the demo film is made. None of this is part of the app: it needs no build, n
 | File | What it is |
 |---|---|
 | `film.js` | the opening, 0–12 s, and the loop that draws one frame |
-| `scenes.js` | everything after it: the name, a normal day, inside the contract, hard to fake, the share, another wallet, the end |
+| `scenes.js` | everything after it: the name, a normal day, inside the contract, hard to fake, the share, another wallet, the agent, the end |
 | `kit.js` | building blocks: time, solid letters, phones, wallets |
 | `look.js` | light, shadow, motion blur, focus: one shader for every solid thing |
 | `record.cjs` | plays the real app on testnet and records what the phones show |
 | `sound.py`, `voices.py` | the music, the effects and the two voices |
 | `draw.cjs`, `card.cjs`, `master.sh` | the steps below |
 
-Everything on screen is a function of the second it is on screen, so any frame can be drawn on its own. Twice the picture slows down so the voice can finish (`WAITS` in `kit.js`). The phones show recorded pictures of the real app; nothing on their screens is drawn here.
+Everything on screen is a function of the second it is on screen, so any frame can be drawn on its own. Twice the picture slows down so the voice can finish, and once it holds still while the agent has its five seconds (`WAITS` in `kit.js`). The phones show recorded pictures of the real app; nothing on their screens is drawn here.
 
 ## Make it again
 
