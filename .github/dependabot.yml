@@ -6,6 +6,11 @@ updates:
   - package-ecosystem: npm
     directory: /apps/family
     schedule: { interval: weekly }
+    # Vite 8 drops esbuild, which vite.config.js uses for the page's security
+    # policy, so its build fails. Move by hand; fixes to Vite 6 still arrive.
+    ignore:
+      - dependency-name: vite
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /scripts
     schedule: { interval: weekly }
