@@ -1232,9 +1232,10 @@ function network(t, night) {
     S.fname.userData.l.forEach((h, i) => {
       const k = settle(t - N.solid - 0.52 - i * 0.055, 1.9, 7.5);
       h.visible = t > N.solid + 0.52 + i * 0.055;
-      h.position.z = (1 - k) * 6;
+      const up = Math.abs(1 - k); // a letter bounces on the ground, never through it
+      h.position.z = up * 6;
       h.scale.setScalar(Math.max(0.01, clamp(k * 1.4)));
-      h.rotation.x = (1 - k) * -0.9;
+      h.rotation.x = up * -0.9;
     });
     ripple(0, t, N.solid, XF, ZL, "#8fc4ee", 62, 0.6, 1.3);
     ripple(1, t, 56.4, XF - 24.3, ZL - 11.2, "#8fc4ee", 70, 0.4, 2.0);
