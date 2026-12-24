@@ -1,6 +1,6 @@
 # Pause: stop a scammer once, warn every wallet that checks
 
-**"Do it now, while I'm on the line. And don't tell your family."** A fake bank has talked Ada into sending $900, and she presses Send. Normally that money is gone for good. With Pause it waits, her daughter Tolu taps **Block** on her own phone, and the money comes back. **That one tap also warns any other wallet that checks our shared scam list, a contract on Stellar, before it pays the same account.** [Play it yourself in about a minute](https://stellar-pause.vercel.app/): no wallet, no sign-up, and every payment is a real Stellar testnet transaction. Or [watch it in 57 seconds](https://stellar-pause.vercel.app/pause.mp4); it needs no sound.
+**"Do it now, while I'm on the line. And don't tell your family."** A fake bank has talked Ada into sending $900, and she presses Send. Normally that money is gone for good. With Pause it waits, her daughter Tolu taps **Block** on her own phone, and the money comes back. **That one tap also warns any other wallet that checks our shared scam list, a contract on Stellar, before it pays the same account.** [Play it yourself in about a minute](https://stellar-pause.vercel.app/): no wallet, no sign-up, and every payment is a real Stellar testnet transaction. Or [watch the one-minute film](https://stellar-pause.vercel.app/pause.mp4); it also works with the sound off.
 
 One family can't smear a business: a shop that families already pay needs blocks from two of them. Two separately written wallets share the list today, both ours ([proof](#proof)).
 
