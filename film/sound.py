@@ -3,7 +3,7 @@
 Every note, drum and whoosh is computed here; there are no samples. The voices
 come from voices.py. Times are scene time, the same as in kit.js (M) and
 scenes.js (N); film() turns them into seconds of the finished film, because the
-picture waits for the voice twice (WAITS in kit.js).
+picture waits for the voice twice, and holds still for the agent (WAITS in kit.js).
 
     python voices.py && python sound.py        # writes sound.wav
 """
@@ -14,7 +14,7 @@ import soundfile as sf
 from scipy.signal import butter, sosfilt, fftconvolve, resample_poly
 
 SR = 48000
-END = float(sys.argv[1]) if len(sys.argv) > 1 else 63
+END = float(sys.argv[1]) if len(sys.argv) > 1 else 68
 N = int(END * SR)
 rng = np.random.default_rng(7)
 T = np.arange(N) / SR
@@ -38,9 +38,15 @@ def hp(x, f, o=2):
     return sosfilt(butter(o, f, "high", fs=SR, output="sos"), x, axis=0)
 
 
+AGENT = 52.5  # its five seconds, in film time
+own = None  # while its sounds are made, times count from its start
+
+
 def film(t):
-    """Scene time to film time: one second later from the tap on, three from the name."""
-    return t + (1 if t >= 8.5 else 0) + (2 if t >= 12.95 else 0)
+    """Scene time to film time: one second later from the tap on, three from the name, eight after the agent."""
+    if own is not None:
+        return own + t
+    return t + (1 if t >= 8.5 else 0) + (2 if t >= 12.95 else 0) + (5 if t >= 49.5 else 0)
 
 
 def put(bus, t, *sound, **how):
@@ -280,7 +286,7 @@ ARP = [62, 66, 69, 74, 76, 78, 81, 86]
 def arp(t0, t1, g0=0.075, up=0):
     t0, t1 = film(t0), film(t1)
     for b in np.arange(t0, t1 - 0.01, 0.125):
-        i = int(round((b - film(8.75)) / 0.125))
+        i = int(round((b - film(8.75) - (5 if b > AGENT else 0)) / 0.125))  # the pattern waits for the agent too
         m = ARP[[0, 2, 4, 5, 3, 5, 6, 7, 1, 3, 4, 6, 5, 6, 7, 4][i % 16]] + up
         g = g0 + 0.06 * np.exp(-(b - t0) * 0.9)
         lay(music, b, bell(hz(m), 0.9, 1.1, 5.5), g, pan=0.75 * np.sin(i * 1.9), rev=0.55)
@@ -315,7 +321,9 @@ SAY = {
     12: 45.92,
     13: 47.42,
     14: 50.13,
-    15: 58.35,
+    15: AGENT + 0.38,
+    16: AGENT + 2.42,
+    17: 63.35,
 }
 
 
@@ -619,6 +627,38 @@ heart(48.3, 0.62)
 heart(48.8, 0.62)
 heart(49.3, 0.66)
 riser(48.9, 49.74, 0.5, 400, 6500)
+# the agent asks first, too
+own, dice, rng = AGENT, rng, np.random.default_rng(21)  # its own dice, so that no other sound changes
+fly(0.0, 0.5, 600, 4200, 0.42, 0.1, 0.45)
+fly(0.38, 0.36, 2800, 500, 0.45, 0.45, 0.9)
+thud(0.72, 0.95, 56, 0.4)
+ring(0.72, 0.3, 0.4, 1.5)
+notes(0.78, (74, 81, 86), 0.06, 0.1, 0.5, 9, 0.45, 0.4)
+chord(0.25, 2.4, [38, 45, 50, 57, 64], 0.2, (600, 1500), a=0.1, bass=0, rel=0.3)
+pulse(0.75, 2.65, 38, 380, 1100, 0.24)
+for b in (0.75, 1.25, 1.75, 2.25):
+    put(fx, b + 0.25, hp(rng.normal(size=int(0.05 * SR)) * np.exp(-tt(0.05) * 90), 7000), 0.07, pan=0.2, rev=0.1)
+tap(1.25, -0.5)
+for i in range(12):  # the question runs to the phone, the answers run back
+    put(fx, 1.0 + i * 0.125, bell(hz([86, 93, 90, 98][i % 4]), 0.1, 0.5, 38), 0.035, pan=0.5 - i % 4 / 3, rev=0.4)
+for at, ms in ((1.6, (81, 86)), (2.1, (76, 79))):  # yes; hm?
+    fly(at - 0.2, 0.26, 700, 2600, 0.3, -0.3, 0.85)
+    thud(at + 0.05, 0.42, 66, -0.1)
+    notes(at + 0.06, ms, 0.075, 0.13, 0.9, 5, -0.15, 0.45)
+fly(2.55, 0.26, 700, 3000, 0.4, -0.3, 0.85)
+slam(2.75, 0.8)
+put(music, 2.77, pad([26, 38, 45, 51, 57], 1.6, 900, 320, a=0.01, r=0.5), 0.26, rev=0.4)
+for at, m in ((2.86, 57), (3.07, 52), (3.29, 57), (3.5, 52)):  # the head shakes: no, no
+    x = tt(0.15)
+    put(fx, at, lp(saw(hz(m), x), 1300) * env(len(x), 0.01, 0.06), 0.13, pan=0.45, rev=0.2)
+heart(3.25, 0.5)
+heart(3.75, 0.55)
+pulse(4.0, 5.2, 38, 420, 1900, 0.26)
+heart(4.25, 0.5)
+riser(4.0, 5.24, 0.6, 500, 6500)
+fly(4.62, 0.55, 2600, 420, 0.32, -0.1, 0.4)
+notes(4.72, (81, 86, 90), 0.065, 0.1, 0.6, 8, 0.45, 0.45)
+own, rng = None, dice
 # 10. everyone
 wave(49.75, 1.2)
 chord(49.75, 2, Dm, 0.3, (1700, 5000), a=0.02)
@@ -699,8 +739,8 @@ gap = np.ones(len(bed))
 a, b = int((SLAM - 0.075) * SR), int((SLAM - 0.004) * SR)
 gap[a : a + 600] = np.linspace(1, 0.04, 600)
 gap[a + 600 : b] = 0.04
-for at, d in ((26.75, 0.16), (47.75, 0.11), (54.25, 0.09)):
-    a, b = int((film(at) - d) * SR), int((film(at) - 0.004) * SR)
+for at, d in ((film(26.75), 0.16), (film(47.75), 0.11), (AGENT + 2.75, 0.1), (film(54.25), 0.09)):
+    a, b = int((at - d) * SR), int((at - 0.004) * SR)
     gap[a : a + 600] = np.linspace(1, 0.05, 600)
     gap[a + 600 : b] = 0.05
 bed *= gap[:, None]
@@ -785,7 +825,9 @@ pts = [
     (58.8, 1),
     (60, 1),
 ]  # the arc: quiet, so that loud means something
-arc = 10 ** (np.interp(np.arange(len(bed)) / SR, *zip(*((film(t), db) for t, db in pts))) / 20)[:, None]
+own_pts = [(0, -2.5), (0.4, -4), (2.6, -3), (2.75, 0), (3.1, -4.5), (3.9, -4), (4.3, 0), (4.9, 1)]
+pts = sorted([(film(t), db) for t, db in pts] + [(AGENT + t, db) for t, db in own_pts])
+arc = 10 ** (np.interp(np.arange(len(bed)) / SR, *zip(*pts)) / 20)[:, None]
 bed = bed * arc
 fx = fx * (arc**0.7)
 mix = bed * 0.95 + fx * fxg * 0.9 + vox + vwet

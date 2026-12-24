@@ -872,7 +872,7 @@ function moments(t, sh) {
 }
 window.draw = async (t, n = 0) => {
   const scene = sceneAt(t),
-    f = scene < 11.35 ? footage(scene) : footage2(scene, rec); // which phone shows which moment of the recording
+    f = scene < 11.35 ? footage(scene) : footage2(scene, rec, t); // which phone shows which moment of the recording
   for (const [name, at] of Object.entries(f))
     S[name].mat.uniforms.uMap.value = await texture(Array.isArray(at) ? frameAt(at[1], at[0]) : frameAt(at));
   const shutter = (t > 5 && t < M.slam2 ? 0.8 : 0.6) / 60,

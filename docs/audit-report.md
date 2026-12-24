@@ -301,6 +301,6 @@ Speed, both builds side by side on the same quiet machine, CPU slowed 4×:
 
 1. **Five real people, one of them on an iPhone** (half a day). It is the only claim we can't make at all, and it covers what couldn't be verified here. Market fit and working product.
 2. **One wallet or payment firm that says "we would read this"**, even as one quotable sentence (half a day of messages). "No one has integrated it" is the weakest line in the submission.
-3. **A video of the story.** Made on Dec 24: [63 seconds, with voices, music and captions](video.md).
+3. **A video of the story.** Made on Dec 24: [68 seconds, with voices, music and captions](video.md).
 4. **A real alert on Tolu's own phone** (1 to 2 days). Today both phones share one screen. A link that makes any second phone "Tolu's" turns a demo into something a family does together.
 5. **The grant application and a booked audit** (2 days, after the hackathon). It is what stands between this and real savings.
