@@ -1,0 +1,12 @@
+{
+  "name": "pause-film",
+  "private": true,
+  "description": "Draws the demo film. Not part of the app.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "kokoro-js": "1.2.1",
+    "kokoro-q8-shards": "1.0.0",
+    "opentype.js": "1.3.4",
+    "three": "0.188.0"
+  }
+}
