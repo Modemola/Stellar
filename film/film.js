@@ -18,6 +18,7 @@ import {
   add,
   bump,
   clamp,
+  clock,
   halo,
   inC,
   kick,
@@ -33,6 +34,7 @@ import {
   props,
   px,
   root,
+  sceneAt,
   setFont,
   settle,
   sheet,
@@ -320,7 +322,11 @@ function moneyAt(t) {
     x = 1.6 + (XC - 1.6) * Math.pow(u, 2.4);
   return V3(x + (t > M.slam ? 0.42 * kick(t - M.slam, 5.5, 8) : 0), mix(2.25, 1.62, smooth(u)), mix(5.2, ZC, smooth(u)));
 }
-const pose = (t) => (t < 11.35 ? opening(t) : poseRest(t, opening, off));
+const pose = (film) => {
+  clock.film = film;
+  const t = sceneAt(film);
+  return t < 11.35 ? opening(t) : poseRest(t, opening, off);
+};
 function opening(t) {
   off();
   G.uClear.value.w = 0;
@@ -562,6 +568,7 @@ function opening(t) {
     amp = 0.26 * bump(t - M.slam, 0.01, 0.09) + 0.3 * bump(t - M.slam2, 0.01, 0.1) + 0.05 * bump(t - M.press, 0.02, 0.15) + 0.018 * sp;
   const p = V3(base.x + q[0] + sh(amp, 0), base.y + q[1] + sh(amp, 1), base.z + q[2] - punch),
     tg = V3(base.x + q[3] + sh(amp * 0.6, 2), base.y + q[4] + sh(amp * 0.6, 3), base.z + q[5]);
+  p.lerp(tg, 0.03 * smooth(prog(clock.film, 8.2, 9.8)) * (1 - smooth(prog(clock.film, 9.85, 10.55)))); // closer, while her daughter decides
   S.mglow.position.addScaledVector(V3(S.money.position.x - p.x, 0, S.money.position.z - p.z).normalize(), 4.8); // behind the numbers, seen from here
   for (const m of S.lamps) m.rotation.y = Math.atan2(p.x - m.position.x, p.z - m.position.z);
   S.sky.position.copy(p);
@@ -626,6 +633,34 @@ const CAP = [
     ],
   },
   {
+    film: true,
+    at: 8.4,
+    end: 9.74,
+    y: 96,
+    left: 60,
+    size: 102,
+    ink: "#fff",
+    words: [
+      ["Her", 0],
+      ["<br>", 0],
+      ["daughter", 0.2],
+    ],
+  },
+  {
+    film: true,
+    at: 8.4,
+    end: 9.74,
+    y: 96,
+    left: 1470,
+    size: 102,
+    ink: "#fff",
+    words: [
+      ["blocks", 0.58],
+      ["<br>", 0],
+      ["it.", 1.0],
+    ],
+  },
+  {
     at: M.tap + 0.24,
     end: 11.45,
     y: 74,
@@ -643,10 +678,12 @@ const CAP = [
     ],
   },
 ];
-function overlay(t) {
+function overlay(film) {
+  const scene = sceneAt(film);
   const day = G.uSky.value;
   let h = "";
-  for (const c of [...CAP, ...CAP2])
+  for (const c of [...CAP, ...CAP2]) {
+    const t = c.film ? film : scene;
     if (t > c.at - 0.05 && t < (c.stay ?? c.end) + 0.25) {
       const end = c.stay ?? c.end,
         o = 1 - smooth(prog(t, end, end + 0.2));
@@ -663,10 +700,11 @@ function overlay(t) {
           .join(" ") +
         "</div>";
     }
-  const n = noteAt(t);
+  }
+  const n = noteAt(scene);
   if (n > 0)
-    h += `<div id="note" style="opacity:${(n * 0.92).toFixed(3)};color:${day > 0.5 ? "#4c483f" : "#a5a19a"}"><span style="background:rgba(247,242,233,${(0.9 * smooth(prog(t, 50.7, 51.0)) * (1 - prog(t, 53, 54))).toFixed(3)});border-radius:20px;padding:7px 18px">${NOTE}</span></div>`;
-  ui.innerHTML = h + titles(t);
+    h += `<div id="note" style="opacity:${(n * 0.92).toFixed(3)};color:${day > 0.5 ? "#4c483f" : "#a5a19a"}"><span style="background:rgba(247,242,233,${(0.9 * smooth(prog(scene, 50.7, 51.0)) * (1 - prog(scene, 53, 54))).toFixed(3)});border-radius:20px;padding:7px 18px">${NOTE}</span></div>`;
+  ui.innerHTML = h + titles(scene);
 }
 
 // ---------- the way in ----------
@@ -828,12 +866,13 @@ function moments(t, sh) {
   const n = Math.min(28, Math.max(b.c.n || 8, Math.ceil(far / 2.8)));
   const views = [a.c, b.c].map(seen);
   if (S.wallets.visible) cull(S.wallets, S.badges, views);
-  if (S.big.visible) cull(S.big.tiles, S.big.badges, views, t < 49.7);
+  if (S.big.visible) cull(S.big.tiles, S.big.badges, views, sceneAt(t) < 49.7);
   if (S.side.visible) cull(S.side.tiles, S.side.badges, views);
   return n;
 }
 window.draw = async (t, n = 0) => {
-  const f = t < 11.35 ? footage(t) : footage2(t, rec); // which phone shows which moment of the recording
+  const scene = sceneAt(t),
+    f = scene < 11.35 ? footage(scene) : footage2(scene, rec); // which phone shows which moment of the recording
   for (const [name, at] of Object.entries(f))
     S[name].mat.uniforms.uMap.value = await texture(Array.isArray(at) ? frameAt(at[1], at[0]) : frameAt(at));
   const shutter = (t > 5 && t < M.slam2 ? 0.8 : 0.6) / 60,

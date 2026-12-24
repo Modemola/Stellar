@@ -12,6 +12,7 @@ import {
   add,
   bump,
   clamp,
+  clock,
   field,
   halo,
   inC,
@@ -532,7 +533,7 @@ function daytime(t, opening) {
     hit = (at) => bump(t - at, 0.02, 0.14);
   G.uClear.value.set(mix(BX + 9, BX + 5, wide), -4.5, mix(17, 21, wide), smooth(prog(a, 0.1, 0.7)));
   {
-    const p1 = t - 13.86,
+    const p1 = clock.film - (clock.film < 16.88 ? 14.46 : 16.88), // "Stellar wallets", "warn every wallet"
       p2 = t - 18.95;
     if (p1 > 0 && t < 18) G.uPulse.value.set(LX + 8, -4, 1 + 34 * p1, 1);
     if (p2 > 0) G.uPulse.value.set(PHX, ZC, 1 + 26 * p2, 1);
@@ -570,6 +571,10 @@ function daytime(t, opening) {
   ripple(0, t, N.land, LX, ZC, "#8fc4ee", 13, 0.55);
   ripple(1, t, N.gate + 0.2, LX, ZC, "#8fc4ee", 9, 0.45);
 
+  if (t < N.drop) {
+    ripple(2, clock.film, 14.46, LX, ZC, "#8fc4ee", 40, 0.6, 1.6); // through the crowd: "Stellar wallets"
+    ripple(3, clock.film, 16.88, LX, ZC, "#8fc4ee", 40, 0.6, 1.6); // "warn every wallet"
+  }
   // Ada pays the pharmacy.
   const rise = settle(t - 15.9, 0.95, 7),
     straight = smooth(prog(t, 19, 20.6)),
@@ -620,8 +625,8 @@ function daytime(t, opening) {
   S.cross.rotation.y = 0.35 * Math.sin(t * 0.9 - 16.4) + 0.5 * kick(t - 18.2, 2, 4);
   S.cross.scale.setScalar(1 + puls);
   S.cross.material.uniforms.uEm.value.copy(col("#16c07a", 0.12 + puls * 1.2));
-  ripple(2, t, 18.22, PHX, ZC, "#16a56c", 11, 0.75);
-  ripple(3, t, 19.4, PHX, ZC, "#16a56c", 9, 0.5, 1.2);
+  if (t > N.drop) ripple(2, t, 18.22, PHX, ZC, "#16a56c", 11, 0.75);
+  if (t > N.drop) ripple(3, t, 19.4, PHX, ZC, "#16a56c", 9, 0.5, 1.2);
   const O = S.occ;
   for (const q of O) q.w = 0;
   O[0].set(LX, ZC - 1.5, 4, 0.55 * up * (1 - fall));
@@ -637,6 +642,9 @@ function daytime(t, opening) {
     k = smoother(prog(t, 11.35, 12.25)),
     p = o.p.clone().lerp(V3(q[0], q[1], q[2]), k),
     tg = o.t.clone().lerp(V3(q[3], q[4], q[5]), k);
+  const arc = Math.sin(Math.PI * smooth(prog(clock.film, 13.6, 18.5))); // around the name, while the voice says what it is
+  p.x -= 7 * arc;
+  p.y -= 2.4 * arc;
   let fov = mix(o.fov, q[6], k),
     lens = 0.16;
   const d = prog(t, N.dive, N.in);
@@ -1247,12 +1255,22 @@ function network(t, night) {
 const ws = (s, at) => s.split(" ").map((w, i) => [w, at[i]]);
 export const CAP2 = [
   {
-    at: 12.74,
-    end: 15.62,
+    film: true,
+    at: 13.48,
+    end: 15.5,
+    y: 826,
+    size: 96,
+    ink: C.ink,
+    words: ws("Scam protection for Stellar wallets.", [0, 0.35, 0.87, 0.98, 1.32]),
+  },
+  {
+    film: true,
+    at: 15.74,
+    end: 18.62,
     y: 806,
     size: 84,
     ink: C.ink,
-    words: ws("Stop a scammer once, <br> warn every wallet that checks.", [0, 0.28, 0.33, 0.74, 0, 1.12, 1.42, 1.75, 2.1, 2.3]),
+    words: ws("Stop a scammer once, <br> warn every wallet that checks.", [0, 0.28, 0.33, 0.74, 0, 1.13, 1.46, 1.8, 2.17, 2.36]),
   },
   {
     at: 16.1,
@@ -1295,7 +1313,15 @@ export const CAP2 = [
       [0, 0.36, 0.42, 0.72, 1.08, 0, 1.83, 2.22, 2.35, 2.4, 2.84, 3.0, 3.26, 3.38],
     ),
   },
-  { at: 36.44, end: 37.82, y: 330, left: 880, size: 128, ink: C.ink, words: ws("Tolu shares <br> the warning.", [0, 0.37, 0, 0.74, 0.82]) },
+  {
+    at: 36.2,
+    end: 37.82,
+    y: 270,
+    left: 880,
+    size: 128,
+    ink: C.ink,
+    words: ws("Her daughter <br> shares <br> the warning.", [0, 0.17, 0, 0.55, 0, 0.93, 1.01]),
+  },
   {
     at: 39.62,
     end: 42.55,

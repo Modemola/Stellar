@@ -7,7 +7,6 @@ The model and its voices come from npm, so nothing else has to be downloaded:
 """
 
 import os
-import re
 
 import numpy as np
 import soundfile as sf
@@ -20,15 +19,16 @@ NARRATOR = "af_heart"
 # speed, words. sound.py says when each one starts.
 LINES = [
     (0.95, "Her money didn't leave."),
+    (0.95, "Her daughter blocks it."),
     (1.08, "One tap warns every wallet that checks."),
-    (0.95, "This is Pause. Stop a scammer once, warn every wallet that checks."),
+    (1.02, "This is Pause: scam protection for Stellar wallets. Stop a scammer once, warn every wallet that checks."),
     (1.00, "Everyday payments go straight through."),
     (0.95, "Families already pay this pharmacy."),
     (0.97, "Before money moves, the app asks a shared contract on Stellar."),
     (0.92, "Here, it answers: danger."),
     (0.95, "A warning is hard to fake."),
     (0.95, "Only a real payment counts, blocked by a family with money at stake."),
-    (0.95, "Tolu shares the warning."),
+    (0.97, "Her daughter shares the warning."),
     (0.95, "The link asks the network, not the person who sent it."),
     (1.00, "A different wallet asks too."),
     (0.95, "The pharmacy: clear."),
@@ -63,8 +63,6 @@ kokoro = load()
 
 def sounds(text):
     p = tokenizer.phonemize(text, "en-us")
-    if text.startswith("Tolu"):
-        p = re.sub(r"^t\S+", "tˈoʊluː", p)
     for a, b in SPELLING:
         p = p.replace(a, b)
     return p
