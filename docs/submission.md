@@ -23,7 +23,7 @@ Before pressing submit: `main` is merged, the live site is healthy (`cd scripts 
 
 **One line:** Pause holds a risky payment long enough for family to stop it, then warns every Stellar wallet that checks before paying the same account.
 
-**"Do it now, while I'm on the line. And don't tell your family."** A fake bank has talked Ada into sending $900, and she presses Send. Normally that money is gone for good. With Pause it waits, her daughter Tolu taps **Block** on her own phone, and the money comes back. **That one tap also warns any other wallet that checks our shared scam list, a contract on Stellar, before it pays the same account.** [Play it yourself in about a minute](https://stellar-pause.vercel.app/): no wallet, no sign-up, and every payment is a real Stellar testnet transaction. Or [watch it in 57 seconds](https://stellar-pause.vercel.app/pause.mp4); it needs no sound.
+**"Do it now, while I'm on the line. And don't tell your family."** A fake bank has talked Ada into sending $900, and she presses Send. Normally that money is gone for good. With Pause it waits, her daughter Tolu taps **Block** on her own phone, and the money comes back. **That one tap also warns any other wallet that checks our shared scam list, a contract on Stellar, before it pays the same account.** [Play it yourself in about a minute](https://stellar-pause.vercel.app/): no wallet, no sign-up, and every payment is a real Stellar testnet transaction. Or [watch the one-minute film](https://stellar-pause.vercel.app/pause.mp4); it also works with the sound off.
 
 ![Tolu's phone after she blocks the $900 "Bank Security Team" scam, and the warning picture she can share](https://stellar-pause.vercel.app/og.png)
 

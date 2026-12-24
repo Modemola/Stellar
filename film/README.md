@@ -8,6 +8,7 @@ How the demo film is made. None of this is part of the app: it needs no build, n
 | `scenes.js` | everything after it: the name, a normal day, inside the contract, hard to fake, the share, another wallet, the end |
 | `kit.js` | building blocks: time, solid letters, phones, wallets |
 | `look.js` | light, shadow, motion blur, focus: one shader for every solid thing |
+| `record.cjs` | plays the real app on testnet and records what the phones show |
 | `sound.py`, `voices.py` | the music, the effects and the two voices |
 | `draw.cjs`, `card.cjs`, `master.sh` | the steps below |
 
@@ -19,7 +20,7 @@ Needs Node, Python 3, ffmpeg and Playwright (`npm i -g playwright`). About an ho
 
 ```sh
 cd apps/family && npm ci && npm run build && npm run preview    # leave it running
-node apps/family/video/record.cjs film/footage                  # plays and records the story on testnet
+node film/record.cjs film/footage                               # plays and records the story on testnet
 
 cd film && npm ci --ignore-scripts
 (cd ../apps/family && npx vite --port 5202) &                   # for the next line only
