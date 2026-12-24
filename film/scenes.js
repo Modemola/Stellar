@@ -997,7 +997,7 @@ function question(t, cam) {
         a = t - at;
       c.visible = f > 0;
       c.rotation.set(-Math.PI / 2 + 0.12, 0, 0);
-      c.position.set(2.35 + 0.05 * (i % 2), -2.6 + i * 0.17 + (1 - f * f) * 7, 0.7);
+      c.position.set(2.35 + 0.05 * (i % 2), -1.72 + i * 0.17 + (1 - f * f) * 7, 0.7);
       c.scale.setScalar(1.25 * (1 + 0.15 * bump(a, 0.02, 0.08)));
     });
   }
@@ -1316,7 +1316,7 @@ export const CAP2 = [
     ink: C.ink,
     words: ws("A different <br> wallet <br> asks too.", [0.05, 0.1, 0, 0.44, 0, 0.68, 1.0]),
   },
-  { at: 44.42, end: 46.95, y: 62, left: 800, size: 104, ink: C.ink, words: ws("The pharmacy:", [0, 0.1]) },
+  { at: 44.42, end: 46.95, y: 62, left: 800, glide: 115, size: 104, ink: C.ink, words: ws("The pharmacy:", [0, 0.1]) },
   { at: 47.13, end: 47.45, y: 62, left: 815, size: 104, ink: C.ink, words: ws("The scammer:", [0, 0.12]), stay: 49.7 },
   {
     at: 50.45,
