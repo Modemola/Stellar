@@ -1,0 +1,10 @@
+node_modules/
+footage/
+frames/
+out/
+voices/
+card.png
+picture.mp4
+pause.mp4
+sound.wav
+__pycache__/

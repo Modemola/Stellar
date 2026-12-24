@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pause: the film</title>
+    <style>
+      @font-face {
+        font-family: SG;
+        src: url(fonts/schibsted-grotesk.woff2) format("woff2");
+        font-weight: 400 900;
+      }
+      * {
+        margin: 0;
+        box-sizing: border-box;
+      }
+      body {
+        background: #000;
+        overflow: hidden;
+        font-family: SG;
+      }
+      canvas {
+        position: absolute;
+        left: 0;
+        top: 0;
+        display: block;
+      }
+      #ui {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        transform-origin: 0 0;
+      }
+      .cap {
+        position: absolute;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        line-height: 1.1;
+        white-space: nowrap;
+      }
+      .cap span {
+        display: inline-block;
+        overflow: hidden;
+        padding: 0 0.04em 0.12em;
+        margin: 0 -0.04em -0.12em;
+        vertical-align: top;
+      }
+      .cap b {
+        display: inline-block;
+        transform-origin: 0 100%;
+        font-weight: inherit;
+      }
+      .url {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 640px;
+        text-align: center;
+        font-weight: 800;
+        font-size: 92px;
+        letter-spacing: -0.035em;
+        color: #141311;
+      }
+      .try {
+        position: absolute;
+        left: 50%;
+        top: 778px;
+        background: #141311;
+        color: #fff;
+        font-weight: 700;
+        font-size: 50px;
+        letter-spacing: -0.02em;
+        padding: 22px 58px 26px;
+        border-radius: 60px;
+        white-space: nowrap;
+        box-shadow: 0 18px 40px rgba(60, 45, 20, 0.28);
+      }
+      .sub {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 914px;
+        text-align: center;
+        font-weight: 600;
+        font-size: 42px;
+        letter-spacing: -0.02em;
+        color: #4c483f;
+      }
+      .sub span {
+        display: inline-block;
+        margin: 0 0.22em;
+      }
+      #note {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 30px;
+        text-align: center;
+        font-size: 22px;
+        font-weight: 500;
+        letter-spacing: -0.005em;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/+esm": "./node_modules/opentype.js/dist/opentype.module.js",
+          "three": "./node_modules/three/build/three.module.js",
+          "three/addons/": "./node_modules/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="ui"></div>
+    <script type="module" src="film.js"></script>
+  </body>
+</html>

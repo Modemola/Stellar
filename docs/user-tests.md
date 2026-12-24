@@ -62,10 +62,11 @@ Read each task out and say nothing else. Note how long each one takes and where 
 ## Questions after
 
 1. "Would you want this for someone in your family? Why or why not?"
-2. "How much would you trust it with real money, from 1 (not at all) to 5 (completely)?"
+2. "How much would you trust it with real money, from 1 (not at all) to 5 (completely)?" If it isn't a 5: "What would make it a 5?"
 3. "What was confusing, or what would you change?"
-4. "Who do you think should pay for something like this: you, your bank or wallet, or no one?"
-5. For the bank, fintech or wallet person only: "Would your company use a shared warning like this? What would stop it?"
+4. "After Tolu pressed Block, who else did that help?" (Don't hint. It shows whether the shared warning came across.)
+5. "Who do you think should pay for something like this: you, your bank or wallet, or no one?"
+6. For the bank, fintech or wallet person only: "Would your company use a shared warning like this? What would stop it?"
 
 ## Notes to copy for each tester
 
@@ -93,7 +94,7 @@ If two people get stuck in the same place, stop testing and fix that first.
 
 | Tester | Age band | Phone and browser | Finished alone? | Total time | Stuck at | Trust (1–5) | Found Share? Would send it to | Quote (with consent) |
 |---|---|---|---|---|---|---|---|---|
-| 1 (Dec 23) | not asked yet | Samsung Galaxy S10, browser not noted | Finished; not asked whether anyone helped | About 2 minutes, from the network: [paused](https://stellar.expert/explorer/testnet/tx/f8f89734366e6407c196d1aa118dab98959af41dd29fe7d06cfa710addf1db03), [blocked](https://stellar.expert/explorer/testnet/tx/b0eec89428d836d2bdbf7e5c8379eefbf8c9673bbdba5be7fd235a8146149f09) | Nothing reported | not asked yet | Shared it, back to us; not asked whether they found it alone | none yet |
+| 1 (Dec 23) | asked, not answered | Samsung Galaxy S10, Chrome | Finished; not asked whether anyone helped | About 2 minutes, from the network: [paused](https://stellar.expert/explorer/testnet/tx/f8f89734366e6407c196d1aa118dab98959af41dd29fe7d06cfa710addf1db03), [blocked](https://stellar.expert/explorer/testnet/tx/b0eec89428d836d2bdbf7e5c8379eefbf8c9673bbdba5be7fd235a8146149f09) | Nowhere; nothing was confusing | 3.5 | Yes, found it themselves; sent it to us | "I almost got scammed, but the app helped me secure my funds." |
 | 2 | | | | | | | | |
 | 3 | | | | | | | | |
 | 4 | | | | | | | | |
@@ -104,6 +105,13 @@ Problems found and what we changed:
 - (none yet)
 
 **Tester 1** is someone close to the team. It wasn't a watched session: they got the link in a chat, with a short description of the app. The run is the only one on the network in those minutes. It shows that the story works from start to finish on their phone, not what a stranger would think at first sight.
+
+Asked in the chat afterwards:
+
+- **What happened to the $900?** "I almost got scammed, but the app helped me secure my funds."
+- **Anything confusing?** "Nope."
+- **Would you want it for someone in the family?** "Yes, it would help protect us and secure our money."
+- **What we noticed:** they understood the rescue, and shared the warning without being told to. But in their own words they mentioned neither the guardian nor that the block warns other people, which is our main point. One answer isn't a pattern; we listen for it in the next sessions.
 
 ### Found in the tests
 
