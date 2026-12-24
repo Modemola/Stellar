@@ -118,7 +118,7 @@ function build() {
 
   // The money.
   S.gold = solid(
-    { color: "#f3b93a", rough: 0.24, metal: 0.82, shine: 3.2, rim: "#ffd98a", rimK: 0.35, fres: 2.4, glow: "#e08a12", glowK: 0.1 },
+    { color: "#f3b93a", rough: 0.24, metal: 0.82, shine: 1.4, rim: "#ffd98a", rimK: 0.35, fres: 2.4, glow: "#e08a12", glowK: 0.1 },
     { GRAD: 1 },
   );
   S.money = add(letters("$900", 2.3, { mat: S.gold, depth: 0.55, ls: -0.02 }));
