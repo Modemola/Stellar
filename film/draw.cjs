@@ -99,6 +99,11 @@ async function open(url) {
         "6000k",
         "-bufsize",
         "12000k",
+        // no more than level 4.2, so that older phones can play it
+        "-level",
+        "4.2",
+        "-refs",
+        "4",
         "-x264-params",
         // more care for the dark scenes, where a soft glow turns blocky first
         "aq-mode=3:aq-strength=1.1:zones=0,584,b=1.3/1449,2299,b=1.7/3045,3170,b=1.5/3180,3420,b=0.75",
