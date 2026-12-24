@@ -140,8 +140,23 @@ export function buildRest(card) {
   });
   const disc = new T.CylinderGeometry(0.42, 0.42, 0.13, 40);
   disc.rotateX(Math.PI / 2);
-  const coin = solid({ color: "#c4861c", rough: 0.55, metal: 0.3, rim: "#ffd98a", rimK: 0.2, fres: 2.4 });
-  S.coins = Array.from({ length: 36 }, () => prop(mesh(disc, coin)));
+  const coin = solid({
+    color: "#f0ae2c",
+    rough: 0.42,
+    metal: 0.4,
+    shine: 4,
+    rim: "#ffe2a0",
+    rimK: 0.25,
+    fres: 2.4,
+    glow: "#e08a12",
+    glowK: 0.16,
+  });
+  const edge = new T.TorusGeometry(0.385, 0.075, 10, 40);
+  S.coins = Array.from({ length: 36 }, () => {
+    const c = prop(mesh(disc, coin));
+    mesh(edge, coin, c);
+    return c;
+  });
 
   // Inside: other wallets in the dark, the wires between them, the contract.
   const rnd = seeded(77),
