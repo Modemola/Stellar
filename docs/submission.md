@@ -132,4 +132,4 @@ cd apps/family && npm ci && npm run dev    # open http://localhost:5200
 
 ### How it was built
 
-Built with the help of an AI coding assistant (Claude Code); each commit it helped write says so in its message. Licensed under Apache-2.0. Check everything with one command: `./check.sh` (add `--chain` to compare the deployed contracts with this code).
+Built with the help of an AI coding assistant. Licensed under Apache-2.0. Check everything with one command: `./check.sh` (add `--chain` to compare the deployed contracts with this code).

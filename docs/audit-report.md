@@ -2,7 +2,7 @@
 
 A complete pass over the product: map, baseline, correctness, every screen, design, speed, structure, second review. This file is the running log. Each finding says where it was, how it was reproduced, what changed and how the fix was checked. A check that could not be run is listed as such.
 
-Starting point: commit `a3fa954` (live on Dec 22). Work happens on `claude/new-session-jabxrq`.
+Starting point: commit `4164b38` (live on Dec 22).
 
 ## 1. The system
 
@@ -104,7 +104,7 @@ Measured on the production build at phone size with the CPU slowed 4×, medians 
 | Time the page was blocked while starting | 279 ms | 114 ms |
 | First live answer from the network | 1,302 ms | 1,034 ms |
 
-What did it: money and times are written by hand (`format.js`) because the browser's own formatter loads its whole language table on first use, a freeze of over 100 ms; start-up is split into short steps; a contract's interface is parsed once, not per page; reads no longer look up an account first, which halves their requests. Commit `cf6c9b9`.
+What did it: money and times are written by hand (`format.js`) because the browser's own formatter loads its whole language table on first use, a freeze of over 100 ms; start-up is split into short steps; a contract's interface is parsed once, not per page; reads no longer look up an account first, which halves their requests. Commit `ae0a4ec`.
 
 ### Contracts
 
@@ -233,7 +233,7 @@ Kept as it is: a warning that runs out after 30 days and starts anew within one 
 
 ## 4. Before and after
 
-| | Before (`a3fa954`) | After |
+| | Before (`4164b38`) | After |
 |---|---|---|
 | Contract tests | 106 | 201 |
 | App unit tests | 85 | 114 |
@@ -295,7 +295,7 @@ Speed, both builds side by side on the same quiet machine, CPU slowed 4×:
 | Repository description and website link | Fill them in: it is the first thing a judge sees on GitHub. |
 | Working notes that are public in `docs/` (plan, reviews) | Keep them: they show how the work was done, and nothing in them is secret. |
 | `min_age` on mainnet | 30 days instead of 7: smearing gets four times slower and honest families hardly notice. |
-| `CLAUDE.md` said a payment pauses "only when the network says the recipient is risky" | Corrected on Dec 23: unusual amounts pause too. |
+| The project rules said a payment pauses "only when the network says the recipient is risky" | Corrected on Dec 23: unusual amounts pause too. |
 
 ## 8. What would make it much better, by impact per day
 

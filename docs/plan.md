@@ -93,7 +93,7 @@ Two Soroban contracts plus two web apps.
 | — | *Cut:* muxed deposit addresses, phone push alerts, cash in/out, AI agent mode, AI coach, multi-language, social recovery, mainnet | | | | |
 
 ## Day-by-day (deadline Dec 29)
-| Day | Date | Claude builds | You do |
+| Day | Date | AI assistant builds | You do |
 |---|---|---|---|
 | 1 | Mon Dec 21 | Passkey test (timeboxed ½ day). Write contract interfaces + anti-gaming spec. Start `vault` | Check the deadline time and your eligibility; line up 5 testers for Dec 26–27 |
 | 2 | Tue Dec 22 | `vault` complete: pay / hold / undo / block / approve / auto-release / protected settings; tests | Read the anti-gaming table in plain words; push back on anything that feels off |

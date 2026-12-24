@@ -1,6 +1,6 @@
 # Code review and soak test (Dec 21)
 
-**Who the reviewers were:** separate AI agents (Claude Code) that hadn't written the code and started without our reasoning. They are not people outside the team or a professional audit firm; no such audit has been done yet.
+**Who the reviewers were:** separate AI agents that hadn't written the code and started without our reasoning. They are not people outside the team or a professional audit firm; no such audit has been done yet.
 
 Two reviewers that had not written the code each read one half of the project:
 - one read the three contracts;

@@ -141,4 +141,4 @@ It is read-only (no keys, no fees), checks the firewall's code against the hash 
 - Font: [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), © The Schibsted-Grotesk Project Authors, under the SIL Open Font License 1.1 ([`apps/family/src/fonts/OFL.txt`](apps/family/src/fonts/OFL.txt)); the built site serves the licence with the font.
 - Licence: Apache-2.0 ([`LICENSE`](LICENSE))
 
-Built with the help of an AI coding assistant (Claude Code); each commit it helped write says so in its message.
+Built with the help of an AI coding assistant.
