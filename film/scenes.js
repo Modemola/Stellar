@@ -3,6 +3,7 @@
 import * as T from "three";
 import { C, G, col, glow, solid } from "./look.js";
 import {
+  AGENT,
   BAR,
   BX,
   ORB,
@@ -79,6 +80,9 @@ export const N = {
   play: 55.35,
   end: 60,
 };
+/** The agent has five seconds of its own, in film time: everything else holds still for it (WAITS in kit.js). */
+const A = AGENT.from,
+  R = { shot: A - 0.3, land: A + 0.72, tap: A + 1.25, a1: A + 1.6, a2: A + 2.1, no: A + 2.75, done: A + 4.75 };
 const LX = BX,
   LY = 5.0,
   PHX = BX + 5.9,
@@ -366,6 +370,76 @@ export function buildRest(card) {
   );
   S.stopw = prop(letters("DANGER", 1.85, { mat: S.dm, depth: 0.7, ls: -0.005 }));
 
+  // An agent that pays on its own. Its eyes are the two bars.
+  S.bot = prop(new T.Group());
+  const shell = W("#f3eee6", { rough: 0.32, rim: "#8fd0ff", rimK: 0.22, fres: 2.8 }),
+    joint = W("#5b6470", { rough: 0.35, metal: 0.5 });
+  S.head = add(new T.Group(), S.bot);
+  mesh(slab(3.5, 2.75, 0.95, 1.35, 0.28, 16, 8), shell, S.head);
+  mesh(slab(2.9, 2.0, 0.66, 0.16, 0.07, 14), W("#0b0a09", { rough: 0.34, rim: "#7cc7ff", rimK: 0.12, fres: 3 }), S.head).position.z = 0.98;
+  S.eyem = W(C.blue, { rough: 0.25, glow: "#3fa4ff", glowK: 0.9 }, { BRIGHT: 1 });
+  S.eyes = [-1, 1].map((s) => {
+    const e = add(new T.Group(), S.head);
+    e.position.set(s * 0.46, 0.02, 1.1);
+    e.userData.s = s;
+    mesh(slab(0.44, 1.12, 0.219, 0.1, 0.03, 12), S.eyem, e);
+    const ear = mesh(new T.CylinderGeometry(0.52, 0.52, 0.34, 40).rotateZ(Math.PI / 2), joint, S.head);
+    ear.position.set(s * 1.86, 0, 0);
+    return e;
+  });
+  const mast = mesh(new T.CylinderGeometry(0.06, 0.08, 0.5, 16), joint, S.head);
+  mast.position.y = 1.6;
+  S.tipm = W(C.blue, { rough: 0.25, glow: "#3fa4ff", glowK: 0.9 });
+  mesh(new T.SphereGeometry(0.2, 28, 20), S.tipm, S.head).position.y = 1.98;
+  S.torso = add(new T.Group(), S.bot);
+  mesh(slab(2.3, 1.6, 0.72, 0.95, 0.24, 14, 8), shell, S.torso);
+  const chest = label(1.5, 0.9, (x, w, h) => text(x, "AI", w / 2, h / 2 + 6, "800 150px SG", "#141311", "center"));
+  chest.position.z = 0.73;
+  S.torso.add(chest);
+  S.hands = [-1, 1].map((s) => {
+    const h = mesh(slab(0.72, 0.9, 0.34, 0.3, 0.14, 12, 6), shell, S.bot);
+    h.userData.s = s;
+    return h;
+  });
+  S.botglow = prop(halo("#4aa8ff", 0, 13));
+  // Its three answers, in the words of the page.
+  S.says = [
+    ["#0f2a1e", "#2fd08a", "Would pay", "$30 to the pharmacy"],
+    ["#30240a", "#ffc24a", "Asks its human", "$120 to a new account"],
+    ["#33110c", "#ff5a3c", "Refuses", "$900 to the scammer", "#ffb3a3"],
+  ].map(([body, ink, big, small, soft = ink], i) => {
+    const g = prop(new T.Group()),
+      m = W(body, { rough: 0.32, rim: ink, rimK: 0.3, fres: 2.6, glow: ink, glowK: 0.03 });
+    mesh(slab(4.3, 1.36, 0.36, 0.2, 0.05, 10), m, g);
+    const p = label(4.3, 1.36, (x, w, h) => {
+      const cx = 122;
+      x.fillStyle = ink;
+      x.beginPath();
+      x.arc(cx, h / 2, 68, 0, 7);
+      x.fill();
+      x.strokeStyle = body;
+      x.lineWidth = 19;
+      x.lineCap = x.lineJoin = "round";
+      x.beginPath();
+      if (i === 0)
+        [
+          [-31, 3],
+          [-9, 26],
+          [32, -22],
+        ].forEach(([a, b], k) => x[k ? "lineTo" : "moveTo"](cx + a, h / 2 + b));
+      if (i === 2) for (const k of [1, -1]) (x.moveTo(cx - 25, h / 2 - 25 * k), x.lineTo(cx + 25, h / 2 + 25 * k));
+      x.stroke();
+      if (i === 1) text(x, "?", cx, h / 2 + 6, "800 108px SG", body, "center");
+      text(x, big, 222, h * 0.37, "800 76px SG", "#fff");
+      text(x, small, 222, h * 0.72, "600 50px SG", soft);
+    });
+    p.position.z = 0.165;
+    g.add(p);
+    g.userData.m = m;
+    g.userData.ink = ink;
+    return g;
+  });
+
   // The whole network: thousands of wallets that lie down and become the logo.
   const bi = [],
     bj = [],
@@ -400,7 +474,7 @@ export function buildRest(card) {
 }
 
 // ---------- the recording on each phone ----------
-export function footage2(t, rec) {
+export function footage2(t, rec, film) {
   const m = rec.marks,
     taps = rec.taps,
     send = taps.find((x) => x.sel === "#btn-send"),
@@ -413,6 +487,12 @@ export function footage2(t, rec) {
   else if (t > 35 && t < 40.4) f.tolu = ["story", share.t + (t - N.share) * (t > N.share ? 1.6 : 1)];
   if (t > 39 && t < 43.6) f.warnp = ["warn", rec.clips.warn[0].t + 0.12 + Math.max(0, t - 40.45)];
   if (t > 42.6) f.other = ["other", t < N.ask2 - 0.4 ? ph.t + (t - N.ask1) : sc.t + (t - N.ask2)];
+  // The three answers came within half a second. Here they come one by one, to be read.
+  if (film > A + 0.36)
+    f.other = [
+      "agent",
+      film < R.tap ? m.agent : film < R.a1 ? m.agent0 - 0.02 : film < R.a2 ? m.agent1 - 0.02 : film < R.no ? m.agent2 - 0.02 : m.agent2 + 1,
+    ];
   return f;
 }
 
@@ -463,6 +543,16 @@ const cam2 = [
   [52.7, XF + 0.3, 82, 34, XF, 0, 1, 38],
   [53.6, XF, 101, 6.0, XF, 0, ZL + 0.2, 36],
   [60, XF, 97, 5.8, XF, 0, ZL + 0.2, 36],
+];
+
+/** The camera for the agent, in film time: joins the path above at both ends. */
+const cam3 = [
+  ...[49.2, 49.5].map((t) => [t + A - 49.5, ...path(cam2, t)]),
+  [A + 0.95, X8 + 0.6, 3.5, 15.1, X8 + 0.85, 3.42, 3, 37],
+  [A + 2.5, X8 + 0.85, 3.45, 14.8, X8 + 0.9, 3.4, 3, 37],
+  [A + 3.0, X8 + 1.3, 3.5, 14.35, X8 + 1.02, 3.42, 3, 37],
+  [A + 4.7, X8 + 1.6, 3.4, 14.2, X8 + 1.05, 3.42, 3, 37],
+  ...cam2.filter(([t]) => t > 50 && t < 53).map(([t, ...k]) => [t + A + AGENT.by - 49.5, ...k]),
 ];
 
 const at3 = (o, x, y, z) => {
@@ -715,7 +805,8 @@ function inside(t, off) {
   S.side.visible = t < 36.6;
   S.big.visible = t > 35.5 && (t < N.solid + 0.16 || t > N.link + 0.1);
   S.dust.visible = night > 0;
-  const q = path(cam2, t),
+  const fm = clock.film,
+    q = fm > A && t < 51.6 ? path(cam3, fm) : path(cam2, t),
     p = V3(q[0], q[1], q[2]),
     tg = V3(q[3], q[4], q[5]);
   let foc = p.distanceTo(tg),
@@ -1113,27 +1204,36 @@ function network(t, night) {
   // Another wallet, another maker's phone. The tap is real; so is what comes back.
   const rise = settle(t - N.other - 0.05, 0.95, 6.5),
     small = 1 - smooth(prog(t, 50.8, 51.6)),
-    w2 = t - N.out;
+    w2 = t - N.out,
+    a = clock.film - A, // the agent's own time
+    t3 = clock.film - 3, // the same as t, but it never holds still
+    out = smooth(prog(a, 0.02, 0.5)); // the gate makes room
   if (small > 0) {
     at3(S.other, X8 - 3.9, mix(-3.7, 3.2, rise), 3);
-    S.other.rotation.set((1 - rise) * -0.4, 0.16 + 0.03 * Math.sin(t * 1.1) + (1 - rise) * 1.2, 0);
+    S.other.rotation.set(
+      (1 - rise) * -0.4,
+      0.16 + 0.03 * Math.sin(t3 * 1.1) + (1 - rise) * 1.2 - 2 * Math.PI * smoother(prog(a, 0.06, 0.66)),
+      0,
+    );
     S.other.scale.setScalar(Math.max(0.01, small));
     S.other.mat.uniforms.uGain.value = mix(0.97, 0.78, night);
-    Math.abs(t - N.ask2) < 0.4 ? touch(S.other, N.ask2, px(107, 231), t) : touch(S.other, N.ask1, px(259, 231), t);
+    if (a > 0) touch(S.other, R.tap - A, px(195, 538), a);
+    else Math.abs(t - N.ask2) < 0.4 ? touch(S.other, N.ask2, px(107, 231), t) : touch(S.other, N.ask1, px(259, 231), t);
   }
   // The same gate for everybody: the bars make way for the pharmacy and slam on the scammer.
-  if (t > N.bars - 0.32 && small > 0) {
+  if (t > N.bars - 0.32 && a < 0.6) {
     const ok = smooth(prog(t, N.clear - 0.24, N.clear)) * (1 - smoother(prog(t, N.ask2 - 0.05, N.ask2 + 0.3))),
       bad = smoother(prog(t, N.ask2 + 0.02, N.stop - 0.1)),
       pop = (at) => settle(t - at, 1.3, 8),
-      gone = Math.max(0.01, small);
+      gone = 1,
+      lift = 15 * inC(prog(a, 0, 0.45));
     const f0 = prog(t, N.bars - 0.3, N.bars),
       up = smooth(prog(t, N.ask2, N.ask2 + 0.24)),
       f1 = prog(t, N.stop - 0.15, N.stop),
       y = 11 * (1 - f0 * f0) + 9 * up * (1 - f1 * f1);
     S.bars.forEach((b, i) => {
       const s = i ? 1 : -1;
-      at3(b, XF + s * (1.4 + 1.55 * ok), y, ZL + 0.9 * bad);
+      at3(b, XF + s * (1.4 + 1.55 * ok), y + lift, ZL + 0.9 * bad);
       b.rotation.z = -s * 0.14 * Math.sin(Math.PI * prog(t, N.clear - 0.24, N.clear + 0.1));
       squash(b, gone, t > N.stop - 0.01 ? t - N.stop : t - N.bars);
     });
@@ -1141,39 +1241,43 @@ function network(t, night) {
     at3(
       S.cross,
       mix(XF - 3.7, XF, ok),
-      mix(-2.4, mix(1.2, 2.0, ok), pop(N.bars - 0.05)) + hopY(t, N.clear - 0.24, N.clear, 1.1) + hopY(t, N.ask2 - 0.05, N.ask2 + 0.3, 1.0),
+      mix(-2.4, mix(1.2, 2.0, ok), pop(N.bars - 0.05)) +
+        hopY(t, N.clear - 0.24, N.clear, 1.1) +
+        hopY(t, N.ask2 - 0.05, N.ask2 + 0.3, 1.0) -
+        3.4 * out,
       ZL - 0.2,
     );
     S.cross.scale.setScalar(gone * (0.62 + 0.36 * ok + 0.2 * bump(t - N.clear, 0.03, 0.16)));
-    S.cross.rotation.y = 0.3 * Math.sin(t * 0.9) + 2 * Math.PI * smooth(prog(t, N.clear - 0.24, N.clear + 0.25));
+    S.cross.rotation.y = 0.3 * Math.sin(t3 * 0.9) + 2 * Math.PI * smooth(prog(t, N.clear - 0.24, N.clear + 0.25));
     S.cross.material.uniforms.uEm.value.copy(col("#16c07a", 0.12 + 0.3 * bump(t - N.clear, 0.04, 0.2)));
     at3(
       S.orb,
       mix(XF + 3.7 + 1.7 * ok, XF, bad),
-      mix(-2, 1.0, pop(N.bars + 0.05)) + hopY(t, N.ask2 + 0.02, N.stop - 0.1, 1.4) + 0.7 * bad,
+      mix(-2, 1.0, pop(N.bars + 0.05)) + hopY(t, N.ask2 + 0.02, N.stop - 0.1, 1.4) + 0.7 * bad - 4.2 * out,
       ZL - 0.35 * bad,
     );
-    S.orb.scale.setScalar(gone * (0.8 + 0.12 * bad + 0.05 * Math.sin(t * 7) * bad));
+    S.orb.scale.setScalar(gone * (0.8 + 0.12 * bad + 0.05 * Math.sin(t3 * 7) * bad));
     S.orb.material.uniforms.uEm.value.copy(col("#ff2c18", 0.12 + 0.65 * night));
-    if (night > 0 && w2 < 0.6) {
+    if (night > 0) {
       at3(S.oglow, XF, 1.7, ZL - 0.6);
-      S.oglow.material.uniforms.uK.value = 0.4 * night * bad;
+      S.oglow.material.uniforms.uK.value = 0.4 * night * bad * (1 - out);
       at3(S.orings, XF, 1.7, ZL - 0.7);
-      S.orings.material.uniforms.uT.value = t;
-      S.orings.material.uniforms.uK.value = 0.7 * night * bad;
+      S.orings.material.uniforms.uT.value = t3;
+      S.orings.material.uniforms.uK.value = 0.7 * night * bad * (1 - out);
       at3(S.bglow, XF, 2.4, ZL - 1.2);
       S.bglow.scale.setScalar(15);
-      S.bglow.material.uniforms.uK.value = (0.14 + 0.9 * bump(t - N.stop, 0.016, 0.15)) * night;
+      S.bglow.material.uniforms.uK.value = (0.14 + 0.9 * bump(t - N.stop, 0.016, 0.15)) * night * (1 - out);
     }
     ripple(0, t, N.bars, XF, ZL, "#8fc4ee", 11, 0.55);
     ripple(2, t, N.clear, XF, ZL, "#16a56c", 15, 0.75);
     ripple(1, t, 46.25, XF, ZL, "#16a56c", 11, 0.4, 1.2);
-    S.occ[4].set(X8 - 3.9, 3, 1.3, 0.55 * rise * small);
-    S.occ[5].set(XF - 1.4 - 1.55 * ok, ZL, 0.35, 0.6 * f0 * small * (1 - up * (1 - f1)));
-    S.occ[6].set(XF + 1.4 + 1.55 * ok, ZL, 0.35, 0.6 * f0 * small * (1 - up * (1 - f1)));
+    S.occ[5].set(XF - 1.4 - 1.55 * ok, ZL, 0.35, 0.6 * f0 * (1 - out) * (1 - up * (1 - f1)));
+    S.occ[6].set(XF + 1.4 + 1.55 * ok, ZL, 0.35, 0.6 * f0 * (1 - out) * (1 - up * (1 - f1)));
   }
+  if (t > N.bars - 0.32) S.occ[4].set(X8 - 3.9, 3, 1.3, 0.55 * rise * small);
+  if (a > 0 && small > 0) agent(clock.film, small, night);
   // The answer, as big as it should be.
-  const word = (g, at, end, slam) => {
+  const word = (g, at, end, slam, t) => {
     if (t < at - 0.2 || t > end + 0.6) {
       g.visible = false;
       return;
@@ -1199,10 +1303,10 @@ function network(t, night) {
       }
     });
   };
-  word(S.clear, N.clear, N.ask2, false);
-  word(S.stopw, N.stop, 50.0, true);
+  word(S.clear, N.clear, N.ask2, false, t);
+  word(S.stopw, N.stop, 49.53, true, t3);
   S.dm.uniforms.uEm.value.copy(col("#ff2410", 0.16 + 0.5 * bump(t - N.stop, 0.02, 0.2)));
-  if (t > N.stop) {
+  if (t > N.stop && a < 0.6) {
     G.uShockC.value.copy(col(C.hot));
     const s = t - N.stop;
     G.uShock.value.set(XF, ZL, 1 + 32 * s, 1.0 * Math.exp(-s * 2.4) * night);
@@ -1249,6 +1353,108 @@ function network(t, night) {
     ripple(1, t, 56.4, XF - 24.3, ZL - 11.2, "#8fc4ee", 70, 0.4, 2.0);
     ripple(3, t, 58.8, XF - 24.3, ZL - 11.2, "#8fc4ee", 70, 0.5, 2.0);
   }
+}
+
+/** An AI agent with three payments to make. It asks the same contract, and listens. */
+function agent(t, small, night) {
+  const X = mix(X8 + 5.15, XF, smoother(prog(t, R.done, A + 5.3))), // the light starts under its feet
+    Z = ZL,
+    a = t - A,
+    no = smooth(prog(t, R.no - 0.12, R.no + 0.06)) * (1 - smooth(prog(t, R.done - 0.35, R.done))),
+    yes = kick(t - R.a1, 2.6, 5),
+    hm = smooth(prog(t, R.a2 - 0.05, R.a2 + 0.12)) * (1 - smooth(prog(t, R.no - 0.25, R.no - 0.08))),
+    asks = smooth(prog(t, R.tap - 0.3, R.tap)) * (1 - smooth(prog(t, R.no - 0.2, R.no))),
+    joy = hopY(t, A + 5.0, A + 5.42, 1.0) + hopY(t, A + 5.46, A + 5.8, 0.5);
+  // It drops in, lands on its hands' width of air, and stays afloat.
+  const fall = prog(t, R.land - 0.34, R.land),
+    down = t - R.land,
+    y =
+      11 * (1 - fall * fall) -
+      0.42 * Math.max(0, kick(down, 1.9, 6)) +
+      (down > 0 ? 0.07 * Math.sin(t * 2.6) * smooth(prog(down, 0.5, 1)) : 0) +
+      joy,
+    q = down > 0 ? 0.16 * Math.exp(-down * 8) * Math.cos(down * 30) : -0.08 * fall;
+  // The head: looks at the page, nods, wonders, and then shakes: no.
+  const shake =
+      t > R.no
+        ? Math.sin(2 * Math.PI * 2.35 * (t - R.no)) * smooth(prog(t, R.no, R.no + 0.08)) * (1 - smooth(prog(t, R.no + 0.95, R.no + 1.35)))
+        : 0,
+    look = asks * (1 - no);
+  if (fall > 0) {
+    at3(S.bot, X, y * 1, Z);
+    S.bot.scale.set(small * (1 + 0.6 * q), small * (1 - q), small * (1 + 0.6 * q));
+    S.bot.rotation.y = -0.2 - 0.12 * look + 0.1 * no;
+    S.head.position.set(0, 3.55 + 0.05 * Math.sin(t * 2.6 + 0.7) - 0.16 * Math.max(0, yes), 0);
+    S.head.rotation.set(0.06 + 0.34 * Math.max(0, yes) - 0.05 * no, -0.34 * look + 0.5 * shake, -0.17 * hm + 0.05 * shake);
+    S.torso.position.set(0, 1.18, -0.05);
+    S.torso.rotation.y = 0.12 * shake;
+    const wave = smooth(prog(t, R.done + 0.05, R.done + 0.3)),
+      up = Math.max(no, 0);
+    S.hands.forEach((h) => {
+      const s = h.userData.s,
+        stop = s < 0 ? up : 0; // the hand nearest the scam goes up
+      h.position.set(
+        s * (1.72 + 0.14 * wave) - 0.25 * stop,
+        1.12 + 0.07 * Math.sin(t * 2.6 + 1.4 + s) + 1.0 * stop + 1.15 * wave * (s > 0 ? 1 : 0.6) + 0.14 * yes,
+        0.35 + 1.15 * stop,
+      );
+      h.rotation.set(0, 0, s * -0.12 + s * wave * (-0.35 + 0.35 * Math.sin(t * 17)));
+      h.scale.setScalar(1 + 0.25 * stop + 0.12 * bump(t - R.no, 0.03, 0.12));
+    });
+    // The eyes: on, a blink, wide, narrow.
+    const on = smooth(prog(t, R.land + 0.02, R.land + 0.12)) * (1 - bump(t - R.land - 0.16, 0.02, 0.03)),
+      blink = [A + 1.42, A + 2.42, A + 4.6].reduce((k, b) => k * (1 - 0.92 * Math.sin(Math.PI * prog(t, b, b + 0.13))), 1);
+    S.eyes.forEach((e) => {
+      const s = e.userData.s;
+      e.scale.set(1 + 0.1 * no, Math.max(0.05, (0.12 + 0.88 * on) * blink * mix(1, 0.62, no) * (1 + 0.12 * hm * s)), 1);
+      e.rotation.z = s * -0.36 * no;
+      e.position.x = s * (0.46 + 0.05 * no) - 0.16 * look;
+    });
+    S.eyem.uniforms.uCol.value.copy(col(C.blue)).lerp(col("#ff5a3c"), no);
+    S.eyem.uniforms.uEm.value.copy(col("#3fa4ff", 0.9 * on)).lerp(col("#ff2410", 1.1), no);
+    const ping = asks * (0.5 + 0.5 * Math.sin(t * 21));
+    S.tipm.uniforms.uEm.value.copy(col("#3fa4ff", 0.35 + 1.5 * ping)).lerp(col("#ff2410", 1.1), no);
+    at3(S.botglow, X, 3.2, Z - 2.2);
+    S.botglow.material.uniforms.uC.value.copy(col("#4aa8ff")).lerp(col("#ff3a20"), no);
+    S.botglow.material.uniforms.uK.value =
+      night * small * smooth(prog(down, 0, 0.2)) * (0.2 + 0.12 * asks + 0.2 * no + 0.5 * bump(t - R.no, 0.02, 0.18));
+    S.occ[5].set(X, Z, 1.5, 0.6 * fall * small);
+  }
+  // It asks: light runs along the floor to the phone.
+  if (asks > 0) wire(0, X - 0.6, -0.6, X8 - 3.4, -0.6, 0.9, "#8fd0ff", 1.1 * asks, t * 1.9, 3);
+  // Each answer jumps out of its row on the page.
+  S.says.forEach((g, i) => {
+    const at = [R.a1, R.a2, R.no][i],
+      u = prog(t, at - 0.2, at + 0.06),
+      e = smooth(u),
+      b = t - at - 0.06,
+      off = inC(prog(t, R.done + 0.12 - i * 0.07, R.done + 0.5 - i * 0.07)),
+      from = V3(X8 - 3.9, 3.2, 3).add(px(195, [330, 443, 557][i]));
+    if (u <= 0 || off >= 1) return;
+    const k = b > 0 ? kick(b, 3.1, 7) : 0,
+      last = i === 2 ? 1 : 0;
+    at3(
+      g,
+      mix(from.x, X8 + 0.12 + 0.14 * last * no, e) + 0.06 * Math.sin(t * 1.3 + i) + 0.35 * k,
+      mix(from.y, 4.95 - i * 1.6, e) + 0.55 * Math.sin(Math.PI * u) + 0.03 * Math.sin(t * 1.9 + i * 2) - 9 * off,
+      mix(3.3, 3.5 + 0.35 * last * no, e) + 0.9 * Math.sin(Math.PI * u),
+    );
+    g.scale.setScalar(mix(0.42, 1 + 0.06 * last * no - 0.05 * (1 - last) * no, e) * (1 + 0.05 * bump(b, 0.02, 0.09)));
+    g.rotation.set(0.5 * off, 0.13 * e + (1 - e) * 0.5 + 0.1 * k, last * 0.03 * shake);
+    g.userData.m.uniforms.uEm.value.copy(col(g.userData.ink, 0.03 + 0.26 * bump(b, 0.02, 0.14) + 0.1 * last * no));
+  });
+  if (t > R.no) {
+    const s = t - R.no;
+    G.uShockC.value.copy(col(C.hot));
+    G.uShock.value.set(X, Z, 1 + 26 * s, 0.9 * Math.exp(-s * 2.8) * night);
+  }
+  // Its own light: white on the shell, then red.
+  const k = smooth(prog(a, 0.1, 0.7));
+  light(1, X - 1, 7.4, 8.5, 6.5, "#fff1e2", 1.25 * k);
+  light(2, X + 3.4, 4.4, 5.2, 5, no > 0.02 ? C.hot : "#4aa8ff", (1.2 + 1.8 * no) * k);
+  light(3, X8 - 1.5, 4.0, 8.0, 5, "#fff4e4", 0.8 * k);
+  light(4, X - 2.6, 3.0, 5.4, 4, no > 0.02 ? C.hot : "#4aa8ff", (0.7 + 1.2 * no) * k);
+  G.uRimR.value.copy(col("#4aa8ff", 0.7)).lerp(col(C.hot, 0.8), no);
 }
 
 // ---------- words on top ----------
@@ -1344,7 +1550,27 @@ export const CAP2 = [
     words: ws("A different <br> wallet <br> asks too.", [0.05, 0.1, 0, 0.44, 0, 0.68, 1.0]),
   },
   { at: 44.42, end: 46.95, y: 62, left: 800, glide: 115, size: 104, ink: C.ink, words: ws("The pharmacy:", [0, 0.1]) },
-  { at: 47.13, end: 47.45, y: 62, left: 815, size: 104, ink: C.ink, words: ws("The scammer:", [0, 0.12]), stay: 49.7 },
+  { film: true, at: 50.13, end: 50.45, y: 62, left: 815, size: 104, ink: C.ink, words: ws("The scammer:", [0, 0.12]), stay: 52.5 },
+  {
+    film: true,
+    at: A + 0.38,
+    end: A + 2.22,
+    y: 44,
+    left: 590,
+    size: 96,
+    ink: "#fff",
+    words: ws("An AI agent asks first, too.", [0, 0.13, 0.51, 0.91, 1.25, 1.53]),
+  },
+  {
+    film: true,
+    at: A + 2.42,
+    end: A + 4.7,
+    y: 54,
+    left: 590,
+    size: 78,
+    ink: "#fff",
+    words: ws("And it refuses to pay the scammer.", [0, 0.14, 0.23, 0.84, 0.93, 1.16, 1.23]),
+  },
   {
     at: 50.45,
     end: 52.75,
