@@ -17,6 +17,10 @@ updates:
   - package-ecosystem: npm
     directory: /spikes/passkey
     schedule: { interval: weekly }
+    # An early experiment, kept as it was: same Vite as the app.
+    ignore:
+      - dependency-name: vite
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

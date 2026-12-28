@@ -1,4 +1,4 @@
-name: contracts
+name: Tests
 
 on:
   push:

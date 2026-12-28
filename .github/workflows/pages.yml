@@ -1,4 +1,4 @@
-name: app
+name: Publish site
 
 on:
   push:
