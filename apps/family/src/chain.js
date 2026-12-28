@@ -621,7 +621,7 @@ export function checkBuilt(built, contractId, method, wallet) {
 }
 
 /** The same for creating Ada's passkey wallet: one new contract, running the
- * audited smart-account code, whose only signer is one passkey, checked by
+ * pinned smart-account code, whose only signer is one passkey, checked by
  * the known passkey verifier. */
 export function checkNewWallet(built, feeKey) {
   const ops = built.operations;
