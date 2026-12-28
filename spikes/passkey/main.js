@@ -1,7 +1,7 @@
 import { SmartAccountKit, MemoryStorage } from "smart-account-kit";
 import { Keypair, contract, Networks } from "@stellar/stellar-sdk";
 const RPC = "https://soroban-testnet.stellar.org";
-const TEST_CONTRACT = "CBTHYEXSAQXK74DG6EH3AOVYOH45MXYJC7Z7KNPUUJNGTRN5PAGAO6EN"; // spike contract from docs/spike.md
+const TEST_CONTRACT = "CBTHYEXSAQXK74DG6EH3AOVYOH45MXYJC7Z7KNPUUJNGTRN5PAGAO6EN"; // spike contract from docs/history/spike.md
 const NATIVE = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 const log = (...a) => { document.getElementById("log").textContent += a.join(" ") + "\n"; console.log(...a); };
 window.__result = { stage: "start" };

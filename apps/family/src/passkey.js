@@ -5,7 +5,7 @@
 //
 // The smart account is OpenZeppelin's audited stellar-accounts contract,
 // deployed through smart-account-kit 0.11.1 (the route proven in
-// docs/spike.md, every transaction in deployments/testnet-passkey.json).
+// docs/history/spike.md, every transaction in deployments/testnet-passkey.json).
 // Fees are paid by Ada's throwaway testnet key, which never signs for her
 // money: only the passkey can.
 import { rpc } from "@stellar/stellar-sdk";
