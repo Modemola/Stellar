@@ -33,6 +33,21 @@ You play Ada, and your account owns the vault. The app asks your wallet to appro
 
 A three-step strip at the top ("The network checks", "Risky payments pause", "Other wallets are warned") lights up as the story reaches each step.
 
+## How Pause uses Stellar
+
+The money, the rules and the shared warnings are all on Stellar. Pause has no server: the app is a web page that talks to the network, and any other app can use the same contracts.
+
+| Stellar feature | What it does in Pause | See it |
+|---|---|---|
+| **Contracts that call contracts** | Every payment from a vault asks the firewall *inside the payment itself*, so no app can skip the check. A guardian's block gives the money back and records the warning in one transaction; if the firewall refuses the warning, the money still goes back. | `judge` and `block` in [`contracts/vault`](../contracts/vault/src/lib.rs), [a block](https://stellar.expert/explorer/testnet/tx/6a8ef2787eeee92f3a652ebbf0bea55a6f1962d212183328821317cf9a5f174d) |
+| **Free reads** | Any wallet can ask about an account by simulating `check`: no fee, no signature, no account. | [Partner page](https://stellar-pause.vercel.app/partner.html) |
+| **Passkey accounts** | A contract account can own Ada's vault, and a contract checks each signature she makes with Face ID or a fingerprint. | [A $900 payment approved on an iPhone](https://stellar.expert/explorer/testnet/tx/e9a606667f71293c7e03acaed86fb2242caed2a4859323524da567b4a5a9e6d6) |
+| **Ordinary Stellar tokens** | The vault moves money through the standard token interface. On testnet that is our test dollar; on mainnet it would be USDC, with the same code. | [`mainnet.md`](mainnet.md) |
+| **Multisig accounts** | The firewall's admin is a normal Stellar account that needs 2 of 3 keys. We hold all three on testnet; partner wallets should hold them on mainnet. | `npm run verify` |
+| **Fee-bump transactions** | When a call costs more than an ordinary transaction's fee field can hold, a second throwaway account pays, never the visitor's own wallet. | [`fees.js`](../apps/family/src/fees.js) |
+
+**Why it belongs here:** a warning is only useful if every wallet can read it before paying, for free, from a record no single company can quietly edit. **What it can't do:** stop an ordinary Stellar payment. It protects money in a vault, or in any wallet that checks the firewall.
+
 ## Why it is hard to game
 
 The tests check each of these (`contracts/*/src/test.rs` and `attacks.rs`):
