@@ -1,6 +1,6 @@
 # Plan: Pause (stop a scammer once, warn every wallet that checks)
 
-*The plan we worked from, last revised on Dec 20, 2026 (only its headline has changed since). What exists today is in the [README](../README.md). Deadline **Dec 29** (DoraHacks countdown is the official clock).*
+*The plan we worked from, last revised on Dec 20, 2026 (only its headline has changed since). What exists today is in the [README](../../README.md). Deadline **Dec 29** (DoraHacks countdown is the official clock).*
 **Judging (official, /100):** Working product 30 · Innovation 25 · Market fit 25 · Code quality 20. Judges clone, build and run; unconfirmable claims count as not done; video optional.
 
 
@@ -21,7 +21,7 @@ Holds, limits and guardians on their own aren't the claim; the network-driven, s
 ## Architecture
 Two Soroban contracts plus two web apps.
 
-**1. `vault`: holds users' money and enforces the rules** (route decided in `docs/spike.md`)
+**1. `vault`: holds users' money and enforces the rules** (route decided in [`spike.md`](spike.md))
 - Balances are kept inside the contract per owner (owner = any Stellar address: passkey smart account, normal wallet or demo key).
 - `pay(owner, to, amount)` asks the firewall for a verdict:
   - **clear** → sent instantly;
