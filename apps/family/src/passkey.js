@@ -3,8 +3,8 @@
 // contract whose only signer is the passkey on her device. Loaded only when
 // someone chooses it, so the default demo never downloads this code.
 //
-// The smart account is OpenZeppelin's audited stellar-accounts contract,
-// deployed through smart-account-kit 0.11.1 (the route proven in
+// The smart account is OpenZeppelin's stellar-accounts contract (an earlier
+// version was audited, this one wasn't: docs/proof.md), deployed through smart-account-kit 0.11.1 (the route proven in
 // docs/history/spike.md, every transaction in deployments/testnet-passkey.json).
 // Fees are paid by Ada's throwaway testnet key, which never signs for her
 // money: only the passkey can.

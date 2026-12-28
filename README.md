@@ -8,6 +8,8 @@
 
 With Pause the payment waits. Her daughter Tolu taps **Block** on her own phone, and the money comes back. **That one tap also warns any other wallet that checks our shared scam list, a contract on Stellar, before it pays the same account.**
 
+**Who it's for:** families where someone could be talked into a payment, and the wallets that serve them.
+
 ![Left: Tolu's phone after she blocks a $900 "Bank Security Team" scam: "You stopped a $900 scam. Your block joins 32+ families on Stellar", with a red "Share the warning" button. Right: the picture it shares: "DANGER. Don't pay Bank Security Team. Blocked by 32+ families on Stellar. Check it live: stellar-pause.vercel.app/warn.html".](docs/img/block.png)
 
 *Real screens from the live app. Almost all of the 32+ families are our own test runs, and so are most of the ones in the live count.*
@@ -74,6 +76,11 @@ There is no server of ours: the money, the rules and the warnings are all on Ste
 - **One person counts once,** however many accounts they guard.
 - **One family can't smear a business.** One block warns about a stranger; a shop that families already pay needs blocks from two of them.
 - **A warning only ever pauses a payment.** It never takes money, and a guardian can't either.
+
+**What it uses from Stellar in 2026**
+
+- **Address-bound signatures** ([CAP-71](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0071-02.md), Protocol 27, July): when Ada signs with a passkey, her approval is tied to her own account, so it can't be reused for another. [This Face ID payment](https://stellar.expert/explorer/testnet/tx/e9a606667f71293c7e03acaed86fb2242caed2a4859323524da567b4a5a9e6d6) carries one, and the app checks it before sending. We don't use the other half of CAP-71, delegated signing.
+- **Protocol 30** (November): all four contracts are built with its SDK, soroban-sdk 30.1, and run on it.
 
 Every rule and its test, and how Pause uses Stellar: [`docs/how-it-works.md`](docs/how-it-works.md). What it can't do yet: [`docs/threat-model.md`](docs/threat-model.md).
 

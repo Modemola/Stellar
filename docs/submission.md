@@ -64,6 +64,8 @@ The money, the rules and the shared warnings are all on Stellar. There is no ser
 - **Contracts that call contracts:** every payment from a vault asks the firewall inside the payment itself, so no app can skip the check. A guardian's block gives the money back and records the warning in [one transaction](https://stellar.expert/explorer/testnet/tx/6a8ef2787eeee92f3a652ebbf0bea55a6f1962d212183328821317cf9a5f174d).
 - **Free reads:** any wallet can ask about an account with no fee, no signature and no account of its own.
 - **Passkey accounts:** a contract checks each signature Ada makes with Face ID or a fingerprint ([a $900 payment approved on an iPhone](https://stellar.expert/explorer/testnet/tx/e9a606667f71293c7e03acaed86fb2242caed2a4859323524da567b4a5a9e6d6)).
+- **New in 2026: address-bound signatures** ([CAP-71](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0071-02.md), Protocol 27, July): when Ada signs with a passkey, her approval is tied to her own account, so it can't be reused for another. [This Face ID payment](https://stellar.expert/explorer/testnet/tx/e9a606667f71293c7e03acaed86fb2242caed2a4859323524da567b4a5a9e6d6) carries one, and the app checks it before sending. We don't use the other half of CAP-71, delegated signing.
+- **New in 2026: Protocol 30** (November): all four contracts are built with its SDK, soroban-sdk 30.1, and run on it.
 - **Ordinary Stellar tokens:** a test dollar on testnet, USDC on mainnet, with the same contract code.
 - **Multisig accounts:** the firewall's admin needs 2 of 3 keys. We hold all three on testnet; partner wallets should hold them on mainnet.
 
