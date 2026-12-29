@@ -127,6 +127,6 @@ It needs no keys and costs nothing. The exit code is the decision: 0 pay, 2 ask 
 | [`prototype`](prototype), [`spikes`](spikes) | Early experiments, kept for the record; the app doesn't use them |
 | [`check.sh`](check.sh) | Every check in one command |
 
-Want to help? [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Want to help? [`CONTRIBUTING.md`](CONTRIBUTING.md). Using a coding agent? [`AGENTS.md`](AGENTS.md).
 
 Built for Stellar Hacks: Full Orbit, with the help of an AI coding assistant. Licensed under [Apache-2.0](LICENSE). The font is [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), © The Schibsted-Grotesk Project Authors, under the [SIL Open Font License 1.1](apps/family/src/fonts/OFL.txt).
